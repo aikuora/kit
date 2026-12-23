@@ -291,7 +291,7 @@ tasks:
 
   links-external:
     command: 'lychee --no-progress --include-fragments --exclude-path node_modules --exclude-path target .'
-    inputs: ['**/*.md']
+    inputs: ['**/*.md', 'lychee.toml']
     options:
       runInCI: false
 

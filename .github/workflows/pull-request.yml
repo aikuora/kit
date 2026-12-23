@@ -96,6 +96,8 @@ jobs:
       # diagrams' Chrome, it needs no unprivileged user namespace.
       - id: browser
         run: |
+          # A failing query fails the step rather than reading as no browser test.
+          set -o pipefail
           tests=$(moon query tasks --affected --upstream deep --downstream deep \
             'project=[ui,sites,ui-docs] && task=test' < /dev/null \
             | jq -r '.tasks | to_entries[] | .key as $p | .value | keys[] | "\($p):\(.)"')

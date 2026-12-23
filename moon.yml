@@ -318,8 +318,9 @@ tasks:
   # operator, creates a project that trusts the engine's Dex, deploys the end-to-end project three
   # times and then every example, with this repository's SDK. `engine:fetch` checks the engine out
   # first, and `typecheck` builds both packages, which the deploys' builds import. `aikuora login`
-  # uses the system's keychain. Its inputs are only what it builds and deploys, since `main.yml`
-  # runs it for a push that changes one of them and skips it otherwise.
+  # uses the system's keychain. Its inputs are only what it builds and deploys, and the tools
+  # `.prototools` pins to build them, since `main.yml` runs it for a push that changes one of them
+  # and skips it otherwise.
   e2e:
     command: "sh tools/cargo.sh nextest run -p cli --locked --test-threads 1 -E 'binary(~e2e)'"
     deps: ['engine:fetch', '~:typecheck']

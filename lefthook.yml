@@ -12,7 +12,7 @@ pre-commit:
       stage_fixed: true
 
     - name: format-typescript
-      glob: '*.ts'
+      glob: '*.{ts,tsx}'
       run: pnpm exec vp fmt {staged_files}
       stage_fixed: true
 

@@ -13,8 +13,8 @@ name: release
 
 on:
   push:
-    # The packages' release tags. The same patterns are in the `tag` step below and in the
-    # `release` environment's tag policy, and all three change together.
+    # The packages' release tags. The same patterns are in the `tag` step below, in the `release`
+    # environment's tag policy and in the release tags' ruleset, and all four change together.
     tags: ['sdk-v*', 'client-v*', 'ui-v*', 'sites-v*']
   workflow_dispatch:
 

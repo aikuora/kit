@@ -70,7 +70,7 @@ jobs:
   # request merges. It acts as a GitHub App, because a pull request opened with the workflow's own
   # token starts no workflow, and the release pull request could then never pass its CI. It stays
   # skipped until the repository variable RELEASES is `on`, which docs/releases.md's one-time steps
-  # set once both packages trust this repository on npm.
+  # set in the same sitting as they make npm trust this repository for each package it releases.
   release-please:
     name: release pull request and tags
     if: vars.RELEASES == 'on'

@@ -81,6 +81,6 @@ Besides its configuration, the repository holds:
 | Document | What it answers |
 |---|---|
 | [docs/checks.md](docs/checks.md) | What does each check reject, when does the CI run it, and how do the hooks run them? |
-| [docs/releases.md](docs/releases.md) | How are `@aikuora/sdk` and `@aikuora/client` released? |
+| [docs/releases.md](docs/releases.md) | How is a package released to npm: `@aikuora/sdk`, `@aikuora/client`, `@aikuora/ui` and, once first published, `@aikuora/sites`? |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How do I propose a change? |
 | [TRADEMARKS.md](TRADEMARKS.md) | What may I do with Aikuora's names and logos? |

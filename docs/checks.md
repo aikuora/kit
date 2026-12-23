@@ -13,6 +13,13 @@ on what its row says.
 | `client-test` | a failing test of `@aikuora/client`, with Vitest, on the platform API's client `typecheck` generates |
 | `notes-web-test` | a failing test of the notes example's web app, its server's against stand-ins of the provider and the platform, and its pages', with Vitest, on the `@aikuora/client` `typecheck` builds |
 | `notes-web-build` | a build of the notes web app's pages that fails |
+| `ui:typecheck`, `sites:typecheck`, `ui-docs:typecheck` | a TypeScript type error in `@aikuora/ui`, in `@aikuora/sites` or in the documentation of `@aikuora/ui`; the last two are checked against the packages they import as built from the same commit |
+| `ui:build` | `@aikuora/ui` that does not build |
+| `ui:test` | a failing test of `@aikuora/ui`, which draws its components in Chromium and reads what the browser computes |
+| `sites:build`, `sites:test` | `@aikuora/sites` that does not build, or a failing test of it, which draws its shell and its documentation layout in Chromium |
+| `sites:pack` | what `npm pack --dry-run` lists for `@aikuora/sites` when it holds a file that is not built output, nothing built, or an export that points to a file it would not ship |
+| `ui-docs:build` | the documentation of `@aikuora/ui` that does not build into a static site; TypeScript's compiler reads the props of each component from its types here |
+| `ui-docs:test` | a failing test of the documentation, which serves the built site under `/ui/` in Chromium: a page that does not load with every asset, a request outside `/ui/`, a header control that does not set the mode of the whole site, or an accessibility violation (axe) in any example, in either theme and either mode |
 | `clippy` | any Clippy lint of `Cargo.toml` and `clippy.toml`, with every feature of every crate: unsafe code, `unwrap`, a function over 60 lines, nesting over 4, more than 5 parameters, a lint silenced without a reason, a tracing macro, a direct TCP connection, printing to the terminal |
 | `deny` | a dependency with a license outside the list, from an unknown source, with an advisory, or a banned crate: an HTTP client or a TLS listener outside `link`, or a model library or OpenTelemetry anywhere |
 | `filesize` | a code file over 400 lines without its tests |
@@ -37,8 +44,9 @@ on what its row says.
 | `contracts` | a copy in `contracts/engine/` that differs by one byte from the file of the same name in the engine's `contracts/external/` at the commit `tools/engine/engine.sh` pins, or a copy of a file that commit lacks; `engine:fetch` first clones that commit into `target/engine`, from the network the first time |
 
 Every check judges the files git tracks or would track, so it skips what `.gitignore` leaves out:
-`target/`, where the engine's checkout lives, `node_modules/` and moon's cache. Only `contracts`
-reads that checkout, to compare the copies with it.
+`target/`, where the engine's checkout lives, `node_modules/`, moon's cache, and what the SDKs and
+the React packages build or generate. Only `contracts` reads that checkout, to compare the copies
+with it.
 
 `target/tools/bin/checks <check> <root>`, the binary of `tools/checks` that the tasks build, runs
 the checks of the repository's own code on any repository root: it prints one `path:line: rule:
@@ -64,16 +72,18 @@ GitHub Actions runs the same moon tasks, at four moments:
 
 | When | Workflow | What runs | What it holds back |
 |---|---|---|---|
-| Every push to a pull request | `pull-request.yml` | `moon ci` over what the change affects: every check above. The `checks`, `documents` and `workflows` jobs run only the tasks they name and what they need, never a task that depends on them (`--downstream none`), so the end-to-end test never runs there. The `packages` job runs `boundaries`, `licenses`, `colors`, `brand`, `drawing` and `packages-test`, and also the tasks that depend on them | The pull request: its four jobs must pass before it enters `main` |
+| Every push to a pull request | `pull-request.yml` | `moon ci` over what the change affects: every check above. The `checks`, `documents` and `workflows` jobs run only the tasks they name and what they need, never a task that depends on them (`--downstream none`), so the end-to-end test never runs there. The `packages` job runs `boundaries`, `licenses`, `colors`, `brand`, `drawing`, `packages-test` and every task of `ui`, `sites` and `ui-docs`, and also the tasks that depend on them, however far, each as changed as the task it depends on (`--downstream deep --include-relations`), so a change to `ui` runs the tests of `sites` and of the documentation; it installs Chromium, with the runner's libraries, only when moon answers, by the same rules, that the change affects `ui:test`, `sites:test` or `ui-docs:test` | The pull request: its four jobs must pass before it enters `main` |
 | Every pull request, when opened, pushed to or its title edited | `pull-request-title.yml` | `committed` over the subject the squash will write on `main`: the title followed by ` (#N)` | The pull request, like the four jobs above |
 | Every push to `main` | `main.yml` | Saves the build cache that pull requests and the nightly run restore, runs the end-to-end test (`e2e`) only when the push changes one of its inputs in `moon.yml`, what it builds and deploys (`moon ci` comparing the pushed commit with the one `main` held before it), and, only once the repository variable `RELEASES` is `on`, lets release-please update its release pull request and, once that pull request merges, tag each package and draft its Release ([releases.md](releases.md)) | Nothing: the change is already on `main`, and a failure shows on its commit |
-| Every night, only if `main` changed since the last successful night, or by hand | `nightly.yml` | Regardless of what changed: `check`, `coverage`, `packages-coverage` and `links-external`, then `e2e`, with `CI` unset, since moon skips a task marked `runInCI: false` whenever `CI` is set | Nothing: a failure shows on the run |
+| Every night, only if `main` changed since the last successful night, or by hand | `nightly.yml` | Regardless of what changed, once Chromium, which the React packages' tests draw in, is installed with the runner's libraries: `check`, `coverage`, `packages-coverage` and `links-external`, then `e2e`, with `CI` unset, since moon skips a task marked `runInCI: false` whenever `CI` is set | Nothing: a failure shows on the run |
 | A release, started by each release tag release-please pushes | `release.yml` | `check` and `e2e`, with `CI` unset so moon runs `check`: every check and test, the end-to-end test included; then the tagged package is packed and published ([releases.md](releases.md)) | The publication: a failure publishes nothing, and a rehearsal started by hand publishes nothing either |
 
 The pre-commit hook formats the staged Rust and TypeScript files, runs the checks the staged files
-affect, except the notes web app's tests and build, `published` and `drawing`, which `check` and
-the pull request run, and scans them for secrets; the commit-msg hook validates the message with
-`committed.toml`.
+affect, and scans them for secrets; the commit-msg hook validates the message with
+`committed.toml`. Of the React packages' tasks the hook runs only `ui:typecheck`: their builds, the
+type checks of `sites` and `ui-docs`, which wait for a build, and their tests, which draw in
+Chromium, are left to `check` and the pull request, like the notes web app's tests and build,
+`published` and `drawing`.
 
 ## The end-to-end test
 

@@ -1,7 +1,9 @@
 # Every pull request runs the checks a change affects, with the same moon tasks a developer runs.
 # Jobs only set up the machine and call moon. Caches are restored here and saved only from main.
 # Each job but `packages` runs the tasks it names and what they need, never the tasks that depend
-# on them (`--downstream none`); `packages` runs those too.
+# on them (`--downstream none`); `packages` runs those too, however far (`--downstream deep`), each
+# as changed as the task it depends on (`--include-relations`), so a change to `ui` also runs the
+# tasks of `sites` and of the documentation.
 name: pull request
 
 on:
@@ -65,11 +67,19 @@ jobs:
           repo:typecheck repo:sdk-test repo:client-test repo:notes-web-test repo:notes-web-build
           repo:engine-test
 
-  # The checks of the packages in packages/, run by Node from tools/packages, and their tests.
+  # The React packages in packages/: the Node checks that judge them, run from tools/packages, with
+  # those checks' tests, and every task of `ui`, `sites` and the documentation, `ui-docs`.
   packages:
     name: React packages
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
+    # The two revisions both moon commands below compare: the pull request's base branch and the
+    # merge commit the checkout holds. `moon ci` would read them from GitHub on its own; `moon
+    # query` would not, and would compare with the default branch, `main`, whatever the pull
+    # request's base.
+    env:
+      MOON_BASE: ${{ github.base_ref }}
+      MOON_HEAD: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,9 +89,26 @@ jobs:
           cache: false
       - run: proto install node && proto install pnpm
       - run: pnpm install --frozen-lockfile
+      # The tests of `ui`, `sites` and the documentation draw in Chromium, which needs the runner's
+      # libraries as well as the browser. moon answers which of them the change affects by the
+      # rules of the `moon ci` below, the tasks that depend on a changed one included, and nothing
+      # is installed when none is. Playwright starts Chromium without its sandbox, so, unlike the
+      # diagrams' Chrome, it needs no unprivileged user namespace.
+      - id: browser
+        run: |
+          tests=$(moon query tasks --affected --upstream deep --downstream deep \
+            'project=[ui,sites,ui-docs] && task=test' < /dev/null \
+            | jq -r '.tasks | to_entries[] | .key as $p | .value | keys[] | "\($p):\(.)"')
+          echo "Browser tests the change affects: ${tests:-none}"
+          if [ -n "$tests" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.browser.outputs.needed == 'true'
+        run: pnpm --filter @aikuora/ui exec playwright install --with-deps chromium
       - run: >-
-          moon ci repo:boundaries repo:licenses repo:colors repo:brand repo:drawing
-          repo:packages-test
+          moon ci --downstream deep --include-relations repo:boundaries repo:licenses repo:colors
+          repo:brand repo:drawing repo:packages-test ui:typecheck ui:build ui:test sites:typecheck
+          sites:build sites:pack sites:test ui-docs:typecheck ui-docs:build ui-docs:test
 
   workflows:
     name: workflow files

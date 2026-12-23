@@ -1,8 +1,13 @@
 # `repo`, at the root, holds the checks and tests of the one Rust workspace and its units; `engine`
-# runs the engine the repository is tested against, on this machine.
+# runs the engine the repository is tested against, on this machine; each React package in
+# packages/ is a project of its own, with its build, its types and its tests, and so is the
+# documentation of `@aikuora/ui`.
 projects:
   repo: '.'
   engine: 'tools/engine'
+  ui: 'packages/ui'
+  sites: 'packages/sites'
+  ui-docs: 'packages/ui/docs'
 
 vcs:
   client: 'git'

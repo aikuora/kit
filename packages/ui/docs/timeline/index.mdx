@@ -1,0 +1,41 @@
+import * as examples from "./examples.tsx";
+
+# Timeline
+
+What happened, as a log a person scans: moments on one rail, newest first.
+
+## Usage
+
+`Timeline.Root` holds `Timeline.Group`s, each a period such as a day: its `Timeline.Heading`, with
+quieter words in `detail`, then its `Timeline.List` of moments. Each `Timeline.Item` sets its `time`
+in a narrow column and its `mark` on the rail, and holds what happened; `Timeline.Text` says it in a
+sentence, with what it touched in `aside`. The rail runs from each moment to the next and stops at
+the last.
+
+<Example of={examples.Log} title="AndesCRM's actions" />
+
+### Marks and density
+
+`mark` takes a <Doc to="/status/">Status</Doc> mark, or a small tile of what the moment touched.
+`dense` leaves less room under a moment, for a long log of short ones. A `Timeline.List` stands on
+its own where there is one period.
+
+<Example of={examples.Tiles} title="By system" />
+
+### Raised moments
+
+`raised` lifts what happened onto a card, for a moment that holds more, such as a version and its
+changes; `time` then names it, such as "v4".
+
+<Example of={examples.Versions} title="Versions of a policy" />
+
+## API
+
+<Api of="Timeline" />
+
+## Accessibility
+
+A group is a `section` under a heading, and its moments an ordered list, each saying its time first.
+The rail is hidden from a screen reader; a mark says its status when given a `label`, and a status
+is also told by the moment's words. The words reach AA contrast, plain and raised, in both themes
+and both modes.

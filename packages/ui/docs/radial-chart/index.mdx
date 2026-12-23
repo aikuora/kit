@@ -1,0 +1,30 @@
+import * as examples from "./examples.tsx";
+
+# RadialChart
+
+How far one value went toward a total, such as the reviews done of the month's goal, as a ring 160
+pixels across with the share in its middle.
+
+## Usage
+
+`value` is how far it went, `total` where it ends and `unit` what both are. The ring's track is a
+step of the surface, and the share is drawn on it in the first chart color, from the top clockwise.
+In its middle the share is the figure, as a percent, with the value of the total under it.
+
+<Example of={examples.Goal} title="Reviews done this month" />
+
+### Past the total
+
+Past its total the ring is drawn whole and the percent goes on, as "112%".
+
+<Example of={examples.Past} title="Past the month's plan" />
+
+## API
+
+<Api of="RadialChart" />
+
+## Accessibility
+
+The chart is a `figure` named by `label`. The ring is hidden from a screen reader, which reads the
+share and the value of the total from the middle. The share reaches 3:1 contrast on the ground and
+the words AA in both themes and both modes. In forced colors the share takes the text color.

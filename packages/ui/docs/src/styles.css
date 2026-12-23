@@ -1,0 +1,14 @@
+/* The documentation draws as a builder with Tailwind does: Tailwind's own styles, the package's
+   theme mapped into them, the compiled styles of the package and of the kit, and Aikuora's theme. */
+@import "tailwindcss";
+@import "@aikuora/ui/theme.css";
+@import "@aikuora/ui/styles.css";
+@import "@aikuora/ui/themes/aikuora.css";
+@import "@aikuora/sites/styles.css";
+
+@source "./**/*.{ts,tsx}";
+@source "../*/*.{mdx,tsx}";
+
+body {
+  margin: 0;
+}

@@ -1,0 +1,43 @@
+import * as examples from "./examples.tsx";
+
+# FocusLayout
+
+A page given whole to one task, as a consent screen is: no sections around it, only where the
+person came from and a way back, one column that reads from top to bottom, and the decision held at
+the foot of the screen, always in reach. Approving, entering a key, signing in.
+
+## Usage
+
+`FocusLayout.Root` is the page, on the theme's ground, lit from above. `FocusLayout.Header` holds
+`FocusLayout.Back`, the way back after a cross, `FocusLayout.Context`, what the task is about, in
+the middle, and `FocusLayout.End`, such as the person signed in. `FocusLayout.Body` is the page's
+`main`, one narrow column, or a wider one with `wide`. `FocusLayout.Heading` holds the task's
+`Eyebrow`, its `Title`, the question it asks, and its `Lead`. Each `FocusLayout.Section` shows a
+part of the task under its `SectionTitle`. `FocusLayout.Footer` holds the decision at the foot of
+the screen: a `Note` and the `Actions`, which share the width on a phone.
+
+<Example of={examples.Approval} title="Approving what a version asks" />
+
+A task that is done says so, and leaves one way on.
+
+<Example of={examples.Done} title="A key sealed" />
+
+A task with no way back, such as an invitation, leaves `Back` out; the context stays in the middle.
+The column takes any width a `className` sets.
+
+<Example of={examples.Invitation} title="An invitation, in a narrower column" />
+
+On this page the examples draw their body as a `div` and their title as an `h2` through `render`,
+since the page has its own `main` and `h1`.
+
+## API
+
+<Api of="FocusLayout" />
+
+## Accessibility
+
+The header is the page's `header`, the body its `main` and the title its one `h1`, so a screen
+reader finds each. The way back is a link reached with Tab, with the theme's focus ring; on a phone
+its words are left out of sight and kept for a screen reader, and its cross is never read. The
+footer comes after the body in the document, so the decision is read after what it is about. Every
+word reaches AA contrast in both themes and both modes.

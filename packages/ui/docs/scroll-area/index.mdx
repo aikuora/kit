@@ -1,0 +1,30 @@
+import * as examples from "./examples.tsx";
+
+# ScrollArea
+
+A region that scrolls with no bar drawn, fading at an edge while there is more beyond it. This site's
+pages' list and its "On this page" are both one.
+
+## Usage
+
+`ScrollArea` scrolls what is taller than the height you give it. `render` draws it as the element
+that scrolls, such as a `NavList.Root`, so a list of links is its own scroller. An edge fades only
+while there is more content past it: at the top, the bottom fades; scrolled to the end, only the top
+does; and a region that fits draws no fade at all.
+
+<Example of={examples.Changes} title="A list longer than its box" />
+
+### The current item
+
+When the region holds an item marked `aria-current`, such as the page a visitor is on, it scrolls so
+that item is in view when it is first drawn and whenever the mark moves, without scrolling the page.
+
+## API
+
+<Api of="ScrollArea" />
+
+## Accessibility
+
+No bar is drawn, yet the region scrolls as any other: by the wheel, by touch, and by the keyboard, as
+the focus moves through what it holds, each link coming into view as it takes the focus. The fade
+hints that there is more, and never hides the item that has the focus or the current one.

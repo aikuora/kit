@@ -1,0 +1,51 @@
+import * as examples from "./examples.tsx";
+
+# ConnectionMap
+
+Where something reaches, as a map: a source on one side, the hub every line passes through in the
+middle, and each target on the other, each line drawn by its state.
+
+## Usage
+
+`source` and `hub` each take a `name`, a `caption` and a `tile`. `targets` lists what the lines
+reach: each with an `id`, its name, caption and tile, the `state` of its line and that state in
+words in `stateLabel`. `label` names the map. The lines are measured from where the nodes are drawn,
+so they follow the nodes as the map changes size.
+
+<Example of={examples.Reach} title="Where AndesCRM's AI reaches" />
+
+### The lines
+
+`state` is `live`, `waiting`, `blocked`, `pending` or `off`. A live line carries moving traffic, a
+waiting one is dashed in the waiting ink, a blocked one dotted in the failure's ink, and a pending or
+off one is the strong rule. `onLine` sets a figure or a few words on a target's line, such as "137
+today". `legend` says under the map what each kind of line means, in the builder's words.
+
+### Narrow
+
+The map reads across when it has room, and top to bottom as a tree under 720 pixels of its own
+width, not the screen's; the figures on the lines are then left to the screen reader.
+
+<Example of={examples.Narrow} title="In a narrow column" />
+
+### Links and focus
+
+`href` makes a target a link, such as to its own page, and `render` draws that link with a
+router's own link, such as `render={<Link to="/systems/crm" />}`, so following it keeps the visit in
+the page. `focus` rings the target a page is about in the accent, and a `pending` target is only an
+edge, not yet there.
+
+<Example of={examples.Focused} title="One system's page" />
+
+## API
+
+<Api of="ConnectionMap" />
+
+## Accessibility
+
+The map is a `figure` named by `label`. The lines are drawn only, hidden from a screen reader, which
+reads the nodes as a list: the source, the hub, then each target with its name, its state in words
+and the figure on its line. A state is told by its words and the line's pattern, never by color
+alone. A target with `href` is a link the keyboard reaches, which draws the theme's focus ring. For
+whoever asks for less motion the traffic on a live line stays still. The words reach AA contrast in
+both themes and both modes.

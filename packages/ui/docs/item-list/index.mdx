@@ -1,0 +1,39 @@
+import * as examples from "./examples.tsx";
+
+# ItemList
+
+A list of things one to a row, such as the apps that sign people in or the actions an agent may
+take: each a mark, a name or an identifier, a detail line and an action.
+
+## Usage
+
+`ItemList.Root` is the list, its rows parted by the rule. Each `ItemList.Item` holds
+`ItemList.Mark`, a glyph or a letter on a small <Doc to="/tile/">Tile</Doc>, an edge alone unless
+`look` says otherwise, then `ItemList.Content`, with `ItemList.Name` and `ItemList.Detail` under it,
+then `ItemList.Action`, at the row's end. A name that is an identifier, such as a client id, takes
+`mono`: it is set in the code font and breaks anywhere, so a long one stays whole on a phone.
+
+<Example of={examples.Apps} title="Apps, each with its client id" />
+
+A button that hides its words on a phone keeps an `aria-label`, so it is still named. The action can
+also be a word about the row, or a button in the accent for what waits for the person.
+
+<Example of={examples.Actions} title="What an agent may do" />
+
+### With no item
+
+Draw `ItemList.Empty` in place of the list while it has no item: why, and what that means, inside an
+edge of the rule, after its `icon`.
+
+<Example of={examples.Empty} title="No item yet" />
+
+## API
+
+<Api of="ItemList" />
+
+## Accessibility
+
+The list is a `ul` that says its role, `list`, which Safari drops from a list drawn without bullets,
+so a screen reader says how many rows it has. The mark is hidden from it, since the row's name says
+what the row is; the glyph of an empty list is hidden too. Each action is reached with Tab and draws
+the theme's focus ring. The words reach AA contrast in both themes and both modes.

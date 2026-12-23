@@ -1,0 +1,42 @@
+import * as examples from "./examples.tsx";
+
+# Composer
+
+Where a person writes a message to an agent and sends it, held, with the reason said in the field,
+while the agent cannot take one.
+
+## Usage
+
+`Composer.Root` is a form that holds `Composer.Input`, a field of two lines unless `rows` says
+otherwise, where Enter starts a new line, and `Composer.Send`, a button in the accent with an arrow,
+or the glyph you give it. `onSend` receives the message trimmed; the composer never sends an empty
+one, and its button stays off until there is something to send. Once sent, it empties itself.
+
+<Example of={examples.Free} title="A composer" />
+
+### Held
+
+While the agent works on its answer, or waits for the person to answer it, set `held` to the
+reason: the field and its button turn off, and the field says the reason in place of its
+placeholder.
+
+<Example of={examples.Held} title="Held until the person answers" />
+
+### A message kept outside
+
+Keep the message yourself with `value` and `onValueChange`, so another control can fill it, such as
+a suggestion. The composer then leaves emptying it to you, in `onSend`.
+
+<Example of={examples.Kept} title="Filled by a suggestion" />
+
+## API
+
+<Api of="Composer" />
+
+## Accessibility
+
+The field has no visible label, so `Composer.Input` is named by `label`, "Message" unless you word
+it, and `Composer.Send`, which shows a glyph alone, by its own `label`, "Send". Both are reached with
+Tab and draw the theme's focus ring; the button sends with Enter or Space. What is written, and the
+reason a held composer gives, reach AA contrast at rest, under the pointer and focused, in both
+themes and both modes.

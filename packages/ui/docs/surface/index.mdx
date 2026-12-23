@@ -1,0 +1,23 @@
+import * as examples from "./examples.tsx";
+
+# Surface
+
+A region lifted off the ground by one fill step, never by an outline.
+
+## Usage
+
+`Surface` draws a box on the theme's ground. Its `tone` picks the fill step: `base`, `raised`,
+`overlay` or `sunk`. Its `padding` is `md`, or `none` when the content decides its own.
+
+<Example of={examples.Tones} title="Tones" />
+<Example of={examples.Padding} title="Without padding" />
+
+## API
+
+<Api of="Surface" />
+
+## Accessibility
+
+A surface is a plain box with no role of its own, so it adds nothing for assistive technology to
+announce. The text drawn on every tone, including the light that lifts a raised one, reaches AA
+contrast in both themes and both modes.

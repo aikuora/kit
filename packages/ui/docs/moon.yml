@@ -1,0 +1,47 @@
+# The documentation of `@aikuora/ui`: a static site, served under `/ui/`, built with `@aikuora/sites`.
+layer: "application"
+
+project:
+  title: "ui-docs"
+  description: "The documentation of @aikuora/ui."
+
+taskOptions:
+  shell: false
+
+fileGroups:
+  site:
+    - "*/*.mdx"
+    - "*/examples.tsx"
+    - "src/**/*"
+    - "build/**/*"
+    - "vite.config.ts"
+    - "tsconfig.json"
+    - "package.json"
+
+tasks:
+  dev:
+    command: "pnpm exec vite dev"
+    deps: ["ui:build", "sites:build"]
+    options:
+      cache: false
+      runInCI: false
+      persistent: true
+
+  build:
+    command: "pnpm exec vite build"
+    deps: ["ui:build", "sites:build"]
+    inputs: ["@group(site)", "/tsconfig.json"]
+    outputs: ["dist"]
+
+  # The route tree TanStack Start writes when it builds is part of what the types read.
+  typecheck:
+    command: "pnpm exec tsc --noEmit -p tsconfig.json"
+    deps: ["~:build"]
+    inputs: ["@group(site)", "tests/**/*", "/tsconfig.json"]
+
+  # Serves the built site under /ui/ in Chromium: every page with its assets, the mode control, and
+  # an accessibility scan over every example in both themes and both modes.
+  test:
+    command: "pnpm exec vp test run --config vitest.config.ts"
+    deps: ["~:build", "ui:browsers"]
+    inputs: ["tests/**/*", "vitest.config.ts", "build/**/*", "/pnpm-lock.yaml"]

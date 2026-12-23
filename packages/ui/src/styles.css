@@ -1,0 +1,11 @@
+/* The compiled styles of `@aikuora/ui`: the neutral theme, and the utilities its components use.
+   Tailwind's classes carry the `ak` prefix so they never meet a builder's own, and sit in the
+   `components` layer so a builder's utilities override them. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(ak);
+@import "tailwindcss/utilities.css" layer(components) source(none);
+@import "./theme.css";
+@import "./themes/neutral/neutral.css";
+
+@source "./**/*.{ts,tsx}";
+@source not "./**/*.test.{ts,tsx}";

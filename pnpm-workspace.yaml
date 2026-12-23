@@ -1,5 +1,8 @@
-# The repository's devtools at the root, and the Node packages of its units.
+# The repository's devtools at the root, the Node packages of its units, and each package's
+# documentation site in its docs/ folder.
 packages:
+  - "packages/*"
+  - "packages/*/docs"
   - "sdks/*/*"
   - "cli/tests/deployed"
   - "examples/*/aikuora"

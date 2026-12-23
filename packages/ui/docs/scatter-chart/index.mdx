@@ -1,0 +1,41 @@
+import * as examples from "./examples.tsx";
+
+# ScatterChart
+
+How two values of the same things go together, such as the packages and the load time of each
+framework, as a dot per thing over two value axes.
+
+## Usage
+
+`points` holds the things, each a `key`, a `label` and its `x` and `y`; `x` and `y` say what each
+axis measures, each a `label` and a `unit`. Both axes go from zero to a round value past the
+highest, named at round values, the vertical one with a dotted guide each. What each axis measures
+is written over the plot, the vertical one at its start and the horizontal one at its end. Each
+point is a dot in the dim line.
+
+`mark` is the key of the point that matters, drawn in the first chart color in a ring.
+
+<Example of={examples.Frameworks} title="Packages and load time" />
+
+### Density
+
+`density` sets how much room the chart takes. `comfortable`, the default, draws it 224 px tall with
+its vertical axis named at about three round steps, so its guides stand well apart; `compact` draws
+it 128 px tall at about four, for a small place such as a card or the side of a panel.
+
+### No point marked
+
+Without `mark` every point is drawn alike.
+
+<Example of={examples.Unmarked} title="Size and calls" />
+
+## API
+
+<Api of="ScatterChart" />
+
+## Accessibility
+
+The chart is a `figure` named by `label`. What it draws is hidden from a screen reader, which reads
+each point's two values from a table in its place, a row per point. The points reach 3:1 contrast
+on the ground and the words AA in both themes and both modes. In forced colors the points take the
+text color.

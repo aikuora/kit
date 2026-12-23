@@ -1,0 +1,35 @@
+import * as examples from "./examples.tsx";
+
+# CalendarHeatmap
+
+How busy each day of a period was, such as the runs of each day since September, as a square per day
+in a column per week, the busier the further along the chart's levels of one hue.
+
+## Usage
+
+`period` holds the first and the last day, `from` and `to`, each as `YYYY-MM-DD`, and `days` the
+value of each day that held something, by its date; `unit` says what the values are and `measure`
+names what they count. `today` is the day of now, outlined in the ink. Each day is a 12-pixel
+square, sunk into the surface when it held nothing and otherwise one of the chart's four levels of
+one hue by its share of the busiest. The name of each month is over the week it starts in.
+
+<Example of={examples.Runs} title="Runs per day since September" />
+
+### Where the week starts
+
+A week starts on the day the region of the <Doc to="/locale/">Locale</Doc> starts it: Monday for
+`en`, Sunday for `en-US`. The days of the first and last weeks outside the period are left unseen.
+
+<Example of={examples.Sunday} title="Weeks from Sunday" />
+
+## API
+
+<Api of="CalendarHeatmap" />
+
+## Accessibility
+
+The chart is a `figure` named by `label`. What it draws is hidden from a screen reader, which reads
+a table in its place of the days that held something, each by its whole date with its value, and of
+today, `aria-current="date"`, though it held nothing. Each step of the squares reaches 3:1 contrast
+on the ground and the words AA in both themes and both modes. In forced colors each day keeps its
+edge.

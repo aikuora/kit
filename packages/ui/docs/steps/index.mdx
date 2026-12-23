@@ -1,0 +1,41 @@
+import * as examples from "./examples.tsx";
+
+# Steps
+
+A short sequence and where the person is in it: the steps done, the current one with its action,
+and those to come, numbered in order.
+
+## Usage
+
+`Steps.Root` is an ordered list and each `Steps.Item` a step, whose `state` is `done`, `current` or
+`todo`. A done step shows a tick, the current one its number lit in the accent, and one to come its
+number in a ring. `Steps.Title` names the step, `Steps.Detail` says what it means, and
+`Steps.Action` holds what takes the current step, such as a <Doc to="/button/">Button</Doc>.
+
+<Example of={examples.Setup} title="Connecting AndesCRM's systems" />
+
+### Down a rail
+
+`direction="across"`, the default, lays the steps side by side as cards once there is room, the
+current one raised, and down on a phone. `direction="down"` hangs them from one rail that stops at
+the last step, for steps with more to say, such as a process under way.
+
+<Example of={examples.Revoking} title="Revoking a key" />
+
+### The state in other words
+
+Before each step's words a screen reader hears its state: "Done:", "Current step:" or "To do:".
+`stateLabel` words it otherwise, such as in the page's language.
+
+<Example of={examples.Worded} title="States in Spanish" />
+
+## API
+
+<Api of="Steps" />
+
+## Accessibility
+
+The steps are an ordered list, so a screen reader says how many there are and where each falls. The
+current one carries `aria-current="step"`, and each says its state in words before its own, so the
+state is never told by the mark or its color alone; the marks themselves are hidden from it. The
+words reach AA contrast in both directions, in both themes and both modes.

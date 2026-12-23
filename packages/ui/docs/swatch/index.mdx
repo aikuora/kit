@@ -1,0 +1,23 @@
+import * as examples from "./examples.tsx";
+
+# Swatch
+
+A dot of an accent, beside the accent's name, such as in this site's header, where the theme and the
+accent of every example are chosen.
+
+## Usage
+
+`Swatch.Root` draws the accent of the theme around it. Wrap it in a `Theme` with other tokens to
+show another accent; `size` makes it larger.
+
+<Example of={examples.Accents} title="Accents to choose from" />
+
+## API
+
+<Api of="Swatch" />
+
+## Accessibility
+
+The dot is drawn, never read: it is hidden from a screen reader, and the words beside it, or the name
+of the control it sits in, say which accent it is. A ring in the theme's strong rule keeps a pale
+accent's edge in view in both modes.

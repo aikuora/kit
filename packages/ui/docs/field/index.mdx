@@ -1,0 +1,53 @@
+import * as examples from "./examples.tsx";
+
+# Field
+
+One control with its label, what it is for and why its value was refused, joined so that a screen
+reader says each with the control.
+
+## Usage
+
+`Field.Root` holds the field. `Field.Label` names its control, `Field.Control` is the input, which
+takes an input's own props, and `Field.Description` says what it is for or what happens to what is
+entered. The control is drawn on the theme's field: its edge, its ground and its focus ring.
+
+<Example of={examples.Credential} title="A connector's credential" />
+
+### A secret
+
+`type="password"` hides what is typed. `autoComplete="off"` tells the browser the value is not one
+to offer from what it remembers, nor one to remember, and `spellCheck={false}` keeps the value away
+from the spelling checker.
+
+### A refused value
+
+`invalid` on `Field.Root` marks the value refused, as a server's answer would, and shows
+`Field.Error`: the failure's mark and its words, under the control, whose edge takes the failure's
+ink. In the browser, `validate` on the root, or the control's own constraints such as `required`,
+refuse a value when `validationMode` says: on submit, on blur or on change. An error with no words
+of its own says those of the check that refused the value.
+
+<Example of={examples.Invalid} title="A key that is too short" />
+
+### A field that is turned off
+
+`disabled` on `Field.Root` turns the control off: it lies flat and muted, the keyboard passes over
+it, and its label and description stay readable.
+
+<Example of={examples.Disabled} title="A revoked key" />
+
+`size` on `Field.Control`, `sm`, `md` or `lg`, sets its height from the control scale, so it lines
+up with a <Doc to="/button/">Button</Doc> of the same size.
+
+## API
+
+<Api of="Field" />
+
+## Accessibility
+
+The label is a `label` element tied to the control, so a click on it focuses the control. The
+control is described by its description and, while the value is refused, by its error, and it
+carries `aria-invalid`; a screen reader says them as the control is focused. The control is reached
+with Tab and draws the theme's focus ring; a disabled one is skipped. The label, the description,
+the error and the value reach AA contrast at rest, under the pointer, focused and refused, in both
+themes and both modes, and a refusal is told by a mark and by words, never by color alone.

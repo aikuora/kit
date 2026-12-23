@@ -1,0 +1,70 @@
+import * as examples from "./examples.tsx";
+
+# Aikuora UI
+
+`@aikuora/ui` is a set of React components that take their whole look from a theme: the neutral
+one when you set none, Aikuora's when you ask for it, or your own. It holds what the page where a
+person approves an effect needs: a button, a surface, the facts of an effect, a status pill and a
+page frame; and what a documentation site needs: tabs, a dialog, a menu, a command palette, a page
+index, keys, an accent's swatch, a mode switch, a list of pages, and the prose, code, examples and
+reference tables a page of documentation is made of.
+
+## Install
+
+```sh
+pnpm add @aikuora/ui
+```
+
+The components need React 19. Import the package's styles once, at the root of your app, and
+Aikuora's theme if you want it:
+
+```ts
+import "@aikuora/ui/styles.css";
+import "@aikuora/ui/themes/aikuora.css";
+```
+
+## Usage
+
+Every component is made of parts under one name, such as `Button.Root`. Wrap your app, or any part
+of it, in a `Theme` to choose the theme and the mode.
+
+<Example of={examples.FirstComponent} title="A button in Aikuora's theme" />
+
+## Where to go next
+
+- <Doc to="/theming/">Theming</Doc> explains how a theme and a mode set every value a component draws.
+- Every component has a page with live examples, the props read from its types and its accessibility, in alphabetical order:
+  <Doc to="/access-list/">AccessList</Doc>, <Doc to="/action-item/">ActionItem</Doc>,
+  <Doc to="/activity-strip/">ActivityStrip</Doc>, <Doc to="/app-bar/">AppBar</Doc>,
+  <Doc to="/avatar/">Avatar</Doc>, <Doc to="/bar-chart/">BarChart</Doc>,
+  <Doc to="/breadcrumbs/">Breadcrumbs</Doc>, <Doc to="/button/">Button</Doc>,
+  <Doc to="/calendar-heatmap/">CalendarHeatmap</Doc>, <Doc to="/code-block/">CodeBlock</Doc>,
+  <Doc to="/command/">Command</Doc>, <Doc to="/comparison-chart/">ComparisonChart</Doc>,
+  <Doc to="/connection-map/">ConnectionMap</Doc>, <Doc to="/count/">Count</Doc>,
+  <Doc to="/dialog/">Dialog</Doc>, <Doc to="/disclosure/">Disclosure</Doc>,
+  <Doc to="/example/">Example</Doc>, <Doc to="/facts/">Facts</Doc>, <Doc to="/field/">Field</Doc>,
+  <Doc to="/flow/">Flow</Doc>, <Doc to="/focus-layout/">FocusLayout</Doc>,
+  <Doc to="/frame/">Frame</Doc>, <Doc to="/funnel-chart/">FunnelChart</Doc>,
+  <Doc to="/glyphs/">Glyphs</Doc>, <Doc to="/heatmap-chart/">HeatmapChart</Doc>,
+  <Doc to="/kbd/">Kbd</Doc>, <Doc to="/key-card/">KeyCard</Doc>,
+  <Doc to="/line-chart/">LineChart</Doc>, <Doc to="/locale/">Locale</Doc>,
+  <Doc to="/menu/">Menu</Doc>, <Doc to="/meter/">Meter</Doc>,
+  <Doc to="/mini-chart/">MiniChart</Doc>, <Doc to="/mode-switch/">ModeSwitch</Doc>,
+  <Doc to="/nav-list/">NavList</Doc>, <Doc to="/notice/">Notice</Doc>,
+  <Doc to="/page-header/">PageHeader</Doc>, <Doc to="/panel/">Panel</Doc>,
+  <Doc to="/pie-chart/">PieChart</Doc>, <Doc to="/pill/">Pill</Doc>,
+  <Doc to="/progress-bar/">ProgressBar</Doc>, <Doc to="/prose/">Prose</Doc>,
+  <Doc to="/quote/">Quote</Doc>, <Doc to="/radar-chart/">RadarChart</Doc>,
+  <Doc to="/radial-chart/">RadialChart</Doc>, <Doc to="/reference-table/">ReferenceTable</Doc>,
+  <Doc to="/scatter-chart/">ScatterChart</Doc>, <Doc to="/scroll-area/">ScrollArea</Doc>,
+  <Doc to="/segmented-bar/">SegmentedBar</Doc>, <Doc to="/stat/">Stat</Doc>,
+  <Doc to="/statement/">Statement</Doc>, <Doc to="/status/">Status</Doc>,
+  <Doc to="/steps/">Steps</Doc>, <Doc to="/surface/">Surface</Doc>,
+  <Doc to="/swatch/">Swatch</Doc>, <Doc to="/tabs/">Tabs</Doc>, <Doc to="/tag-list/">TagList</Doc>,
+  <Doc to="/tile/">Tile</Doc>, <Doc to="/timeline/">Timeline</Doc>, <Doc to="/toc/">Toc</Doc>,
+  <Doc to="/toggle-group/">ToggleGroup</Doc> and <Doc to="/trail/">Trail</Doc>.
+- The <Doc to="/showcase/">approval page</Doc> shows them all together.
+
+Every page draws in the mode you set with the moon and the sun in the header, and every example in
+the theme and the accent you choose beside them; ⌘K, or Ctrl K, searches the pages. The sixteen
+accents are for trying a component only: the package ships none of them as a preset.

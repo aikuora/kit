@@ -1,0 +1,16 @@
+{
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["es2024", "dom", "dom.iterable"],
+    "jsx": "react-jsx",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    // TanStack Start's own packages type-check against modules they do not declare (Babel, the
+    // bundlers' types), and `@types/mdx` expects a global `JSX` that React 19 no longer has.
+    "skipLibCheck": true,
+    "types": ["vite/client", "mdx"],
+    // Lets the type of the virtual module `virtual:ui-api` name the build's own types.
+    "paths": { "docs-build/*": ["./build/*"] }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "build/**/*.ts", "*/examples.tsx", "tests/**/*.ts", "vite.config.ts", "vitest.config.ts"]
+}

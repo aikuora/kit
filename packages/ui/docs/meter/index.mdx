@@ -1,0 +1,47 @@
+import * as examples from "./examples.tsx";
+
+# Meter
+
+How much of a limit is used, such as the tokens a plan spent this month, as a thin bar under its
+label and its share.
+
+## Usage
+
+`label` says what it measures, `value` how much is used and `max` the limit. At the end of the
+label's line the share used is a percent, in the language of the <Doc to="/locale/">Locale</Doc>
+around it, and under them a thin sunken track holds a bar in the first chart color as long as that
+share.
+
+<Example of={examples.Tokens} title="Tokens this month" />
+
+### Past the limit
+
+Past its limit the bar stays full and the percent goes on, as "112%". The meter draws no state by
+its color: nearing the limit is said by whoever places it, with an icon and words, such as
+a <Doc to="/notice/">Notice</Doc>.
+
+<Example of={examples.Past} title="Past today's limit" />
+
+### The amounts in words
+
+`valueText` says the amounts to a screen reader in place of the percent.
+
+<Example of={examples.Said} title="Emails sent today" />
+
+### Several limits
+
+Meters stacked compare one limit each. A limit of zero is empty while nothing is used of it, and
+full, at 100%, once anything is.
+
+<Example of={examples.Limits} title="Each system's limit" />
+
+## API
+
+<Api of="Meter" />
+
+## Accessibility
+
+The root is a `meter`, named by its label, with its value and its maximum. A screen reader hears
+the percent drawn, or `valueText` when it is given; the drawn percent is hidden from it, so nothing
+is said twice. The bar reaches 3:1 contrast on its track and the words AA in both themes and both
+modes, and in forced colors the bar keeps its edge.

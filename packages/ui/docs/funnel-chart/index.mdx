@@ -1,0 +1,26 @@
+import * as examples from "./examples.tsx";
+
+# FunnelChart
+
+How many go on at each step of a path, such as those who signed up and then came back, as a bar per
+step as long as its share of the first.
+
+## Usage
+
+`steps` holds two to eight steps in order, each a `key`, a `label` and a value; `unit` says what the
+values are and `measure` names what they count, such as "People". Each row has the step's name,
+muted, its bar in the first chart color, and its value at the end in the code font. Every bar is
+one color, since a funnel is one series.
+
+<Example of={examples.Adoption} title="Adoption" />
+
+## API
+
+<Api of="FunnelChart" />
+
+## Accessibility
+
+The chart is a `figure` named by `label`. What it draws is hidden from a screen reader, which reads
+each step and its value from a table in its place, headed by `measure`. The bars reach 3:1 contrast
+on the ground and the words AA in both themes and both modes. In forced colors the bars take the
+text color.

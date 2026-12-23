@@ -1,0 +1,58 @@
+import * as examples from "./examples.tsx";
+
+# ApprovalCard
+
+A request to approve an effect, such as an AI agent asking to write somewhere for a person: the
+question, then each value exactly as it would leave, and the answers.
+
+## Usage
+
+`ApprovalCard.Root` takes the approval's `state`: `waiting`, `approving`, `approved`, `rejected` or
+`expired`. `ApprovalCard.Header` holds `ApprovalCard.Icon`, a glyph of what the effect does,
+`ApprovalCard.Status`, where it stands in your words, and `ApprovalCard.Title`, the question.
+
+`ApprovalCard.Lead` says what follows, and `ApprovalCard.Body` holds it: an `ApprovalCard.Value` for
+each value that leaves, exactly as it leaves, as JSON, with its `name` and where it `travel`s, in a
+well sunk below the card; the words the effect's developers wrote, in a <Doc to="/quote/">Quote</Doc>;
+`ApprovalCard.Details`; and `ApprovalCard.Answers`, with `ApprovalCard.Reject` and
+`ApprovalCard.Approve`. `ApprovalCard.Note` says, at the foot, what happens.
+
+<Example of={examples.Waiting} title="Waiting for an answer" />
+
+### The detail of the request
+
+The card opens on the question and what leaves. The detail of the request, such as the tool, the
+method and the address, folds under `ApprovalCard.Details`, a <Doc to="/disclosure/">Disclosure</Doc>
+closed until the person opens it, "Details" unless `label` words it; its `hint` says for whom it is.
+
+### Each state
+
+While the approval is being made, `ApprovalCard.Approve` turns and `ApprovalCard.Reject` turns off.
+Once it is approved, rejected or expired, the answers leave the card, its icon keeps an edge alone,
+and the note loses its shield; say in your words what was sent, or that nothing was.
+
+<Example of={examples.Approving} title="Approving" />
+<Example of={examples.Approved} title="Approved" />
+<Example of={examples.Rejected} title="Rejected" />
+<Example of={examples.Expired} title="Expired, with no answer" />
+
+### In a conversation
+
+An agent asks for an approval in its turn: set the card in its
+<Doc to="/agent-turn/">AgentTurn</Doc>, after what it said.
+
+<Example of={examples.InATurn} title="Asked in a conversation" />
+
+## API
+
+<Api of="ApprovalCard" />
+
+## Accessibility
+
+The card is an article named by its question, so a conversation that holds many reads as a list of
+them. The status is said in words after a mark of its own shape, never by color alone, and a screen
+reader is told when it changes, as when the approval it was waiting for is made. The details open
+with Enter or Space, and say whether they are open. Each value is read as it leaves, quotes
+included. The answers are buttons, reached with Tab, which draw the theme's focus ring; the one
+being made tells assistive technology it is busy and keeps the focus. The words reach AA contrast in
+every state, in both themes and both modes.

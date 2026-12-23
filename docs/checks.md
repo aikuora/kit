@@ -21,7 +21,7 @@ on what its row says.
 | `complexity` | a function with a cyclomatic complexity over 10 (lizard) |
 | `duplication` | a duplicated block over 50 tokens (jscpd) |
 | `layers` | in a module of `cli`, `domain` using another layer or doing I/O, `application` using `adapters`, `ports` using `application` or `adapters`, or a module using another module's layers instead of its `mod.rs` |
-| `boundaries` | an import in a package's `src/` under `packages/` that breaks a rule of `.dependency-cruiser.mjs`: a cycle, a package importing `@aikuora/sdk` or `@aikuora/client`, by its bare name or resolved to their folders in `sdks/` (`knows-nothing-about-the-engine`), a component reaching into another component's files instead of its `index.ts`, `@aikuora/sites`' shell importing anything but React, `@aikuora/ui` and its own files (TanStack, another framework or the `docs` entry), or shipped code importing a dev dependency. With no `packages/` folder there is nothing to cruise, and it passes |
+| `boundaries` | an import in a package's `src/` under `packages/` that breaks a rule of `.dependency-cruiser.mjs`: a cycle, a package importing `@aikuora/sdk` or `@aikuora/client`, by its bare name or resolved to their folders in `sdks/` (`knows-nothing-about-the-engine`), a component reaching into another component's files instead of its `index.ts`, `@aikuora/sites`' shell importing anything but React, `@aikuora/ui` and its own files (TanStack, another framework or the `docs` entry), or shipped code importing a dev dependency |
 | `licenses` | a production dependency of a package published to npm, any in `packages/` or `sdks/` not marked private, whose license is outside the list `deny` holds crates to; the two font packages of Aikuora's theme alone may carry the SIL Open Font License, since fonts are files the package ships, not code it links |
 | `colors` | a literal color (a hexadecimal, `oklch(` or another color function, a named color, or a palette class such as `bg-white`) in a file of `packages/ui/src/`, `@aikuora/ui`'s sources, outside `src/themes/` and its tests: every color comes from a theme's token |
 | `brand` | the word "engine", in any case, in the path or the text of a file of `packages/ui/src/` outside `src/themes/aikuora/` and its tests: only Aikuora's theme may name the engine |
@@ -52,7 +52,7 @@ the check cannot run. `filesize`, `complexity` and `duplication` judge code with
 folder, with the same output and exit codes. `colors`, `brand` and `drawing` leave tests out:
 `*.test.*` files and `tests/` folders. `pack` judges what `npm pack --dry-run` lists for the
 package: a file that is not built output, nothing built, or an export that points to a file it
-would not ship. No task runs `pack`.
+would not ship. `sites:pack` runs it on `packages/sites`.
 
 dependency-cruiser parses TypeScript with its own TypeScript 6 (`packageExtensions` in
 `pnpm-workspace.yaml`), since TypeScript 7.0's API lacks what it needs; the type check runs on

@@ -1,0 +1,36 @@
+import * as examples from "./examples.tsx";
+
+# Menu
+
+A list of actions or choices a button opens, beside it. This site's header chooses the theme and the
+accent of every example with one.
+
+## Usage
+
+`Menu.Root` holds the menu's state, `Menu.Trigger` is its button, which takes any button's look
+through `render`, and `Menu.Popup` is its box, below the button and aligned to its end unless `side`
+and `align` say otherwise. A `Menu.Item` is an action; a `Menu.RadioGroup` holds choices, each a
+`Menu.RadioItem`, of which its `value` is the chosen one. `Menu.Group` and `Menu.GroupLabel` name a
+group of items, and `Menu.Separator` sets groups apart. `Menu.TriggerIcon` is the chevron at the end
+of a trigger that says it opens a menu.
+
+<Example of={examples.Sort} title="Choosing an order" />
+
+### Where it draws
+
+The box is drawn at the end of the document, beside its button, in the theme, the mode and the
+overrides of the `Theme` around the button, and never taller than the screen: a long menu scrolls.
+Choosing a `Menu.RadioItem` closes the menu, unless its `closeOnClick` is false.
+
+## API
+
+<Api of="Menu" />
+
+## Accessibility
+
+The button says it opens a `menu` and whether it is open. Enter, Space or the down arrow open the
+menu with the focus on its first item; the arrow keys move through the items, typing a letter jumps
+to the next item that starts with it, Enter or Space takes the focused item, and Escape closes the
+menu, giving the focus back to its button. A choice is a `menuitemradio` that says whether it is
+checked, and a group is named by its label. Its words reach AA contrast in both themes and both
+modes.

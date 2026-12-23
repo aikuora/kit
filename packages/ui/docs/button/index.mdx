@@ -1,0 +1,40 @@
+import * as examples from "./examples.tsx";
+
+# Button
+
+A button that draws an action. Its `variant` says how strongly it calls for attention, and its
+`size` how much room it takes.
+
+## Usage
+
+`Button.Root` is the button. Use `primary` for the one action a page asks for, `secondary` for the
+others, and `ghost` for the quiet ones. `danger` is for the one action that destroys or takes
+something back, such as revoking a key, in the theme's danger fill; use it only where the page
+says plainly what will happen.
+
+<Example of={examples.Variants} title="Variants" />
+<Example of={examples.Sizes} title="Sizes" />
+
+While `loading` is true the button shows a spinner, ignores clicks and tells assistive technology
+it is busy. A disabled button keeps its place in the page and draws muted.
+
+<Example of={examples.States} title="Loading and disabled" />
+
+`render` changes the element a button draws, and the button keeps its look: a link that looks and
+behaves like a button.
+
+<Example of={examples.AsLink} title="A link drawn as a button" />
+
+`square` makes a button as wide as it is high, for a glyph alone; give it an `aria-label`, since it
+shows no words. As the `render` of a menu's trigger, a button stays pressed while its menu is open.
+
+## API
+
+<Api of="Button" />
+
+## Accessibility
+
+The button is a native button, reached with Tab and pressed with Enter or Space, and it draws a
+visible focus ring in every theme and mode. Its label reaches AA contrast in every state: resting,
+hovered, pressed and disabled, the danger fill included. A loading button sets `aria-busy`, and
+stays focusable so keyboard users do not lose their place.

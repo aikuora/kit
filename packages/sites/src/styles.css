@@ -1,0 +1,25 @@
+/* The compiled styles of `@aikuora/sites`: the utilities its components use, drawn from the theme
+   `@aikuora/ui` sets around them. Tailwind's classes carry the `sk` prefix so they never meet a
+   builder's own or `@aikuora/ui`'s, and sit in the `components` layer so a builder's utilities
+   override them. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(sk);
+@import "tailwindcss/utilities.css" layer(components) source(none);
+@import "@aikuora/ui/theme.css";
+
+@source "./**/*.{ts,tsx}";
+@source not "./**/*.test.{ts,tsx}";
+
+/* The document's own ground: the theme's, in the mode the layout sets on it, so a page pulled past
+   its top or its end never shows the browser's white. */
+html[data-ui-theme] {
+  background-color: var(--ui-bg);
+}
+
+/* A heading or a region the page moves the focus to from a script, after a visit from the search or
+   the page's index, takes it so a screen reader and the next Tab start there; it is no control, so
+   it draws no ring. Only such targets: a heading or a landmark given `tabindex="-1"`, never a
+   control, whose ring always shows. */
+:is(h1, h2, h3, h4, h5, h6, main, article, section)[tabindex="-1"]:focus {
+  outline: none;
+}

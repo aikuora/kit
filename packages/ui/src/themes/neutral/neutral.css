@@ -1,0 +1,212 @@
+/* The neutral theme, the one every component draws with no theme set: plain greys, one calm blue,
+   and the system's own fonts. Light is its default; `data-ui-mode="dark"` sets the dark one. Its
+   selectors weigh nothing, so any theme set on the same element wins. */
+@layer theme {
+  :where(:root, [data-ui-theme="neutral"]) {
+    color-scheme: light;
+    --ui-font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --ui-font-code: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --ui-step--1: 0.8rem;
+    --ui-step-0: 1rem;
+    --ui-step-1: 1.25rem;
+    --ui-step-2: 1.5625rem;
+    --ui-step-3: 1.953rem;
+    --ui-step-4: 2.441rem;
+    --ui-step-5: 3.052rem;
+    --ui-step-6: 3.815rem;
+    --ui-step-7: 4.768rem;
+    --ui-step-8: 5.96rem;
+    --ui-display: clamp(var(--ui-step-5), calc(1rem + 5.2vw), var(--ui-step-8));
+    --ui-weight-display: 600;
+    --ui-weight-body: 400;
+    --ui-weight-medium: 500;
+    --ui-tracking-display: -0.03em;
+    --ui-tracking-heading: -0.02em;
+    --ui-tracking-title: -0.005em;
+    --ui-text-meta: 13px;
+    --ui-text-nav: 14px;
+    --ui-text-body: 15px;
+    --ui-text-title: 16px;
+    --ui-text-lead: 18px;
+    --ui-blur-overlay: 16px;
+    --ui-blur-scrim: 4px;
+    --ui-space-1: 4px;
+    --ui-space-2: 8px;
+    --ui-space-3: 12px;
+    --ui-space-4: 16px;
+    --ui-space-5: 24px;
+    --ui-space-6: 32px;
+    --ui-space-7: 48px;
+    --ui-space-8: 64px;
+    --ui-space-9: 96px;
+    --ui-space-10: 128px;
+    --ui-radius-sm: 6px;
+    --ui-radius-md: 8px;
+    --ui-radius-lg: 12px;
+    --ui-radius-xl: 16px;
+    --ui-radius-pill: 999px;
+    --ui-control-sm: 32px;
+    --ui-control-md: 36px;
+    --ui-control-lg: 44px;
+    --ui-duration-fast: 100ms;
+    --ui-duration: 160ms;
+    --ui-ease: cubic-bezier(0.2, 0, 0, 1);
+    --ui-focus-width: 2px;
+    --ui-focus-offset: 2px;
+    --ui-nav-height: 56px;
+    /* A chart's series, in their order: the accent's mark, then the mark's hue turned by 90, 180
+       and 270 degrees, so the palette follows the accent and keeps in harmony with it. Each of the
+       three takes the mark's lightness raised by a step of its own, wrapped around the band from
+       0.25 to 0.645, dark enough for the light ground, at a chroma of its own, so the four keep
+       apart in lightness as well as hue. With the theme's accent and each one the documentation
+       offers, any two series are 15 or more apart in OKLab (times 100), and 8 or more under
+       simulated protanopia, deuteranopia and tritanopia, and the three stand at 3:1 or more on the
+       ground and the surfaces; the mark's contrast is the accent's own. An accent of your own,
+       other than these, can bring two series close. These are the three as the theme's accent gives
+       them, fixed, for browsers that can't derive a color with mod() (Chrome before 125, Safari
+       before 18, Firefox before 128); the rest take them from the mark, in the @supports rule
+       below. */
+    --ui-chart-1: var(--ui-accent-mark);
+    --ui-chart-2: oklch(0.525 0.19 352);
+    --ui-chart-3: oklch(0.295 0.145 82);
+    --ui-chart-4: oklch(0.395 0.205 172);
+    /* How much a cell of a heatmap holds, in four levels of one hue: the accent's mark, then three
+       steps of it toward the ink, each at 3:1 or more on the ground and the surfaces. */
+    --ui-chart-level-1: var(--ui-accent-mark);
+    --ui-chart-level-2: color-mix(in oklab, var(--ui-accent-mark) 68%, var(--ui-ink));
+    --ui-chart-level-3: color-mix(in oklab, var(--ui-accent-mark) 40%, var(--ui-ink));
+    --ui-chart-level-4: color-mix(in oklab, var(--ui-accent-mark) 14%, var(--ui-ink));
+    --ui-gutter: 16px;
+    --ui-page-width: 720px;
+    --ui-near-black: oklch(0.13 0 0);
+    --ui-accent-hover: color-mix(in oklab, var(--ui-accent), white 12%);
+    --ui-accent-press: color-mix(in oklab, var(--ui-accent), black 14%);
+    --ui-accent-glow: color-mix(in oklab, var(--ui-accent-mark) 40%, transparent);
+    --ui-fill-disabled: color-mix(in oklab, var(--ui-ink) 6%, transparent);
+    --ui-shadow-accent-press: inset 0 1px 2px oklch(0 0 0 / 0.25);
+    --ui-status-ok: oklch(0.62 0.12 150);
+    --ui-status-bad: oklch(0.58 0.2 27);
+    --ui-status-wait: oklch(0.75 0.14 80);
+    --ui-bg: oklch(0.985 0 0);
+    --ui-bg-raised: oklch(1 0 0);
+    --ui-ink: oklch(0.21 0 0);
+    --ui-muted: oklch(0.45 0 0);
+    --ui-subtle: oklch(0.56 0 0);
+    --ui-rule: oklch(0 0 0 / 0.1);
+    --ui-rule-strong: oklch(0 0 0 / 0.2);
+    --ui-line: oklch(0.3 0 0);
+    --ui-line-dim: oklch(0.6 0 0);
+    --ui-hatch: oklch(0.65 0 0);
+    --ui-accent: oklch(0.5 0.19 262);
+    --ui-on-accent: oklch(1 0 0);
+    --ui-accent-mark: var(--ui-accent);
+    --ui-surface-sunk: oklch(0.955 0 0);
+    --ui-surface-1: oklch(1 0 0);
+    --ui-surface-2: oklch(0.975 0 0);
+    --ui-surface-3: oklch(0.95 0 0);
+    --ui-surface-overlay: oklch(1 0 0 / 0.92);
+    --ui-scrim: oklch(0 0 0 / 0.3);
+    --ui-hover: oklch(0 0 0 / 0.05);
+    --ui-press: oklch(0 0 0 / 0.09);
+    --ui-text-disabled: oklch(0.62 0 0);
+    --ui-highlight: oklch(1 0 0 / 0);
+    --ui-highlight-strong: oklch(1 0 0 / 0);
+    --ui-highlight-top: oklch(1 0 0 / 0);
+    --ui-field-bg: oklch(1 0 0);
+    --ui-field-edge: oklch(0 0 0 / 0.2);
+    --ui-field-edge-hover: oklch(0 0 0 / 0.35);
+    --ui-flow: oklch(0 0 0 / 0.3);
+    --ui-contact: 0 0 0 1px oklch(0 0 0 / 0.08);
+    --ui-shadow-1: 0 1px 2px oklch(0 0 0 / 0.08);
+    --ui-shadow-2: 0 1px 2px oklch(0 0 0 / 0.08), 0 8px 24px -8px oklch(0 0 0 / 0.16);
+    --ui-shadow-3: 0 2px 6px oklch(0 0 0 / 0.1), 0 24px 48px -16px oklch(0 0 0 / 0.24);
+    --ui-shadow-control: 0 0 0 1px oklch(0 0 0 / 0.12), 0 1px 2px oklch(0 0 0 / 0.06);
+    --ui-shadow-press: inset 0 1px 2px oklch(0 0 0 / 0.12);
+    --ui-shadow-well: inset 0 1px 2px oklch(0 0 0 / 0.08);
+    --ui-shadow-accent: 0 1px 2px oklch(0 0 0 / 0.2);
+    --ui-light: linear-gradient(transparent, transparent);
+    --ui-stage-light: linear-gradient(transparent, transparent);
+    --ui-surface-press: oklch(0.92 0 0);
+    --ui-surface-raised: oklch(1 0 0);
+    --ui-focus: var(--ui-accent);
+    --ui-status-ok-ink: oklch(0.48 0.12 150);
+    --ui-status-bad-ink: oklch(0.5 0.2 27);
+    --ui-status-wait-ink: oklch(0.5 0.12 80);
+    --ui-danger: oklch(0.53 0.2 27);
+    --ui-on-danger: oklch(1 0 0);
+    --ui-danger-hover: color-mix(in oklab, var(--ui-danger), black 8%);
+    --ui-danger-press: color-mix(in oklab, var(--ui-danger), black 14%);
+  }
+
+  :where(:root, [data-ui-theme="neutral"]):where([data-ui-mode="dark"]) {
+    color-scheme: dark;
+    --ui-bg: oklch(0.17 0 0);
+    --ui-bg-raised: oklch(0.2 0 0);
+    --ui-ink: oklch(0.96 0 0);
+    --ui-muted: oklch(0.72 0 0);
+    --ui-subtle: oklch(0.58 0 0);
+    --ui-rule: oklch(1 0 0 / 0.12);
+    --ui-rule-strong: oklch(1 0 0 / 0.22);
+    --ui-line: oklch(0.88 0 0);
+    --ui-hatch: oklch(0.5 0 0);
+    --ui-accent: oklch(0.72 0.14 262);
+    --ui-on-accent: oklch(0.13 0 0);
+    /* The same turns on the dark ground, wrapped around the band from 0.535 to 0.94, light enough
+       to stand at 3:1 on it; fixed here as the theme's accent gives them. */
+    --ui-chart-2: oklch(0.89 0.115 352);
+    --ui-chart-3: oklch(0.625 0.13 82);
+    --ui-chart-4: oklch(0.57 0.22 172);
+    --ui-surface-sunk: oklch(0.14 0 0);
+    --ui-surface-1: oklch(0.2 0 0);
+    --ui-surface-2: oklch(0.24 0 0);
+    --ui-surface-3: oklch(0.28 0 0);
+    --ui-surface-overlay: oklch(0.24 0 0 / 0.92);
+    --ui-scrim: oklch(0 0 0 / 0.55);
+    --ui-hover: oklch(1 0 0 / 0.06);
+    --ui-press: oklch(1 0 0 / 0.1);
+    --ui-text-disabled: oklch(0.5 0 0);
+    --ui-field-bg: oklch(0.15 0 0);
+    --ui-field-edge: oklch(1 0 0 / 0.18);
+    --ui-field-edge-hover: oklch(1 0 0 / 0.32);
+    --ui-flow: oklch(1 0 0 / 0.3);
+    --ui-contact: 0 0 0 0 transparent;
+    --ui-shadow-1: 0 1px 2px oklch(0 0 0 / 0.4);
+    --ui-shadow-2: 0 1px 2px oklch(0 0 0 / 0.4), 0 8px 24px -8px oklch(0 0 0 / 0.6);
+    --ui-shadow-3: 0 2px 6px oklch(0 0 0 / 0.4), 0 24px 48px -16px oklch(0 0 0 / 0.7);
+    --ui-shadow-control: 0 0 0 1px oklch(1 0 0 / 0.12), 0 1px 2px oklch(0 0 0 / 0.3);
+    --ui-shadow-press: inset 0 1px 2px oklch(0 0 0 / 0.4);
+    --ui-shadow-well: inset 0 1px 2px oklch(0 0 0 / 0.35);
+    --ui-shadow-accent: 0 1px 2px oklch(0 0 0 / 0.4);
+    --ui-surface-press: oklch(0.18 0 0);
+    --ui-surface-raised: oklch(0.24 0 0);
+    --ui-status-ok-ink: oklch(0.74 0.14 150);
+    --ui-status-bad-ink: oklch(0.72 0.17 27);
+    --ui-status-wait-ink: oklch(0.82 0.13 85);
+    --ui-danger: oklch(0.7 0.17 27);
+    --ui-on-danger: oklch(0.13 0 0);
+    --ui-danger-hover: color-mix(in oklab, var(--ui-danger), white 10%);
+    --ui-danger-press: color-mix(in oklab, var(--ui-danger), black 6%);
+  }
+
+  /* Where the browser can derive a color with mod(), the three take the mark's hue, turned, and its
+     lightness, stepped. */
+  @supports (color: oklch(from currentcolor calc(mod(l, 1)) c calc(h + 90))) {
+    :where(:root, [data-ui-theme="neutral"]) {
+      --ui-chart-2: oklch(from var(--ui-accent-mark) calc(0.25 + mod(l - 0.25 + 0.025, 0.395)) 0.19 calc(h + 90));
+      --ui-chart-3: oklch(from var(--ui-accent-mark) calc(0.25 + mod(l - 0.25 + 0.19, 0.395)) 0.145 calc(h + 180));
+      --ui-chart-4: oklch(from var(--ui-accent-mark) calc(0.25 + mod(l - 0.25 + 0.29, 0.395)) 0.205 calc(h + 270));
+    }
+
+    :where(:root, [data-ui-theme="neutral"]):where([data-ui-mode="dark"]) {
+      --ui-chart-2: oklch(from var(--ui-accent-mark) calc(0.535 + mod(l - 0.535 + 0.17, 0.405)) 0.115 calc(h + 90));
+      --ui-chart-3: oklch(from var(--ui-accent-mark) calc(0.535 + mod(l - 0.535 + 0.31, 0.405)) 0.13 calc(h + 180));
+      --ui-chart-4: oklch(from var(--ui-accent-mark) calc(0.535 + mod(l - 0.535 + 0.255, 0.405)) 0.22 calc(h + 270));
+    }
+  }
+
+  @media (min-width: 640px) {
+    :where(:root, [data-ui-theme="neutral"]) {
+      --ui-gutter: 32px;
+    }
+  }
+}

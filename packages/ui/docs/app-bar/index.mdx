@@ -1,0 +1,43 @@
+import * as examples from "./examples.tsx";
+
+# AppBar
+
+The bar across the top of an app that governs one thing, such as a project: who it is, its
+sections, and the few things that cross every section, such as a search, an inbox and the person.
+
+## Usage
+
+`AppBar.Root` holds the bar and stays at the top while the page scrolls, over the page seen
+through it, blurred. `AppBar.Brand` says who the app is: a mark, `AppBar.Divider`, a slanted rule,
+`AppBar.Owner`, who owns what it governs, and `AppBar.Name`, what it governs. `AppBar.Nav` holds a
+link for each section, `AppBar.Item`, and `current` marks the section the person is on with an
+underline in the ink. `AppBar.Tools` holds what crosses every section, at the bar's end.
+
+<Example of={examples.Console} title="A project's console, on its overview" />
+
+Wide, the bar is one line. Narrow, under 1180 pixels of the bar's own width, so also inside a
+narrower frame, the sections drop to a second line that scrolls sideways, so every section stays one
+tap away and the page keeps its whole width; a phone leaves the owner out, where the name is what
+the person needs.
+
+### Without an owner
+
+A bar may name only what it governs, and its mark may be letters on a <Doc to="/tile/">Tile</Doc>. Two navigations on one page are told apart by their
+`aria-label`.
+
+<Example of={examples.NameOnly} title="A name alone, on another section" />
+
+## API
+
+<Api of="AppBar" />
+
+## Accessibility
+
+The bar is the page's `header`, and its sections are a `nav` named by its `aria-label`. The current
+section carries `aria-current="page"`, so a screen reader says which it is, and the underline shows
+it without color. Each section is a link reached with Tab, whose focus ring is drawn inside its
+edge, so the scrolling row never clips it. The slanted rule and the owner's slash are drawn and
+never read. A tool with a glyph alone needs an `aria-label`; one with a count says what it counts,
+such as "Inbox, 2 need you". The person's button is named by the `label` of
+the <Doc to="/avatar/">Avatar</Doc> inside it, not by an `aria-label` that would leave out the initials
+it shows. Every word reaches AA contrast in both themes and both modes. 

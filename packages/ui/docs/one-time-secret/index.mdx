@@ -1,0 +1,44 @@
+import * as examples from "./examples.tsx";
+
+# OneTimeSecret
+
+A secret shown only this once, such as an app's secret just made, with a button that copies it and
+a warning that it will not be shown again.
+
+## Usage
+
+`OneTimeSecret.Root` takes the secret as its `value`. `OneTimeSecret.Value` shows it whole in a
+<Doc to="/code-block/">CodeBlock</Doc> that wraps it, under its `label`; a click selects all of it.
+`OneTimeSecret.Copy` is the button that puts it on the clipboard, its words yours and alone until
+it copies, and the line beside it; `OneTimeSecret.Notice` warns that it is shown only now, in your
+words or its own.
+
+<Example of={examples.Shown} title="A secret just made" />
+
+### Copied
+
+Once the secret is on the clipboard, the button says so with a tick, and the line beside it says
+`copiedNote`, "It’s on your clipboard." unless yours says more. Keep whether it was copied yourself
+with `copied` and `onCopiedChange`, or start it as copied with `defaultCopied`.
+
+<Example of={examples.Copied} title="Copied" />
+
+When the browser refuses to copy, as a page served without TLS does, the line says `failedNote`, in
+the failure's ink: that it could not be copied, and to select it and copy it by hand.
+
+### On a phone
+
+The secret breaks inside its block, anywhere, rather than scroll, so no part of it hides.
+
+<Example of={examples.Narrow} title="A long secret on a narrow screen" />
+
+## API
+
+<Api of="OneTimeSecret" />
+
+## Accessibility
+
+The secret is a `pre`, which a screen reader reads as written. The copy button is reached with Tab,
+draws the theme's focus ring and copies with Enter or Space; what its line says, copied or refused,
+is told to a screen reader through a live region. The warning is said in words, after a glyph
+hidden from a screen reader. The words reach AA contrast in both themes and both modes.

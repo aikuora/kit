@@ -1,0 +1,22 @@
+import * as examples from "./examples.tsx";
+
+# Quote
+
+Words someone else wrote, shown exactly as they wrote them and attributed, never as the page's own.
+
+## Usage
+
+`Quote.Root` holds the quote, `Quote.Text` the words, which it sets between quotation marks, and
+`Quote.Source` who wrote them. Use it for a text the page shows but did not write, such as how a
+developer describes an action, so the person knows who said it.
+
+<Example of={examples.Attributed} title="A developer's description" />
+
+## API
+
+<Api of="Quote" />
+
+## Accessibility
+
+The quote is a `figure` whose `blockquote` holds the words and whose `figcaption` says who wrote
+them, so a screen reader ties the two. The words reach AA contrast in both themes and both modes.

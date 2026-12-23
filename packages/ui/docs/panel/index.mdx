@@ -1,0 +1,33 @@
+import * as examples from "./examples.tsx";
+
+# Panel
+
+A region of a page with a small head: the unit a page that reads as a document is composed of.
+
+## Usage
+
+`Panel.Root` is the region, a `section`. `Panel.Header` holds its `Panel.Title`, a figure or a
+state beside it, `Panel.Meta`, and `Panel.Link`, the way to the whole of what the panel sums up,
+at the head's end. `Panel.Body` holds what the panel shows.
+
+<Example of={examples.Customers} title="The customers of a project" />
+
+`tone` sets the region's ground: `base` lifts it on the base surface, `sunk` sinks it into the
+ground for what is quieter, and `plain` draws no surface, for a panel inside another region.
+
+<Example of={examples.Tones} title="Base, sunk and plain" />
+
+A body with no head above it keeps the room a head would leave. A phone leaves the meta out, where
+room is short.
+
+<Example of={examples.NoHeader} title="A body alone" />
+
+## API
+
+<Api of="Panel" />
+
+## Accessibility
+
+The panel is a `section` with an `h2`, so a screen reader lists it among the page's headings. Its
+link is reached with Tab and draws the theme's focus ring; its chevron is drawn and never read. The
+words reach AA contrast on every tone, in both themes and both modes.

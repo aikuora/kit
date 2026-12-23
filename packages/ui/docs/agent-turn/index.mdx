@@ -1,0 +1,37 @@
+import * as examples from "./examples.tsx";
+
+# AgentTurn
+
+An agent's turn in a conversation, such as an AI assistant's: everything it said and asked for, in
+a row, under one mark.
+
+## Usage
+
+`AgentTurn.Root` holds the turn. `AgentTurn.Mark` is the agent's round mark in the accent, a spark
+unless you give it another glyph. `AgentTurn.Content` is the column beside it: `AgentTurn.Name`,
+who speaks, then each piece of the turn under the last. `AgentTurn.Text` is what the agent said,
+kept as it was written, line breaks included.
+
+<Example of={examples.Words} title="What the agent said" />
+
+`AgentTurn.Content` holds any piece of the turn: buttons that suggest what to ask, an
+<Doc to="/approval-card/">ApprovalCard</Doc> for each effect the agent asks to make, or
+<Doc to="/working/">Working</Doc> while it prepares its answer.
+
+<Example of={examples.Suggestions} title="A first turn, with what to ask" />
+
+### In a conversation
+
+Set each person's <Doc to="/chat-message/">ChatMessage</Doc> and each agent's turn one under the
+other; the person's sit at the end of the line, the agent's at its start.
+
+<Example of={examples.Conversation} title="A conversation, the agent working" />
+
+## API
+
+<Api of="AgentTurn" />
+
+## Accessibility
+
+The mark is hidden from a screen reader, since `AgentTurn.Name` says who speaks, and the turn reads
+in the order it is drawn. The words reach AA contrast in both themes and both modes.

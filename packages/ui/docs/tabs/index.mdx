@@ -1,0 +1,36 @@
+import * as examples from "./examples.tsx";
+
+# Tabs
+
+Panels shown one at a time, each named by a tab, for views of one thing that a page has room for
+only one of.
+
+## Usage
+
+`Tabs.Root` holds the tabs and their panels; `Tabs.List` is the row of tabs, each `Tabs.Tab` shows
+the `Tabs.Panel` of the same `value`. The first tab's panel shows unless `defaultValue` names
+another, or `value` with `onValueChange` holds the choice in your own state.
+
+<Example of={examples.Effect} title="Views of a change" />
+
+### A tab that cannot be chosen
+
+A `disabled` tab keeps its place in the row, drawn muted, and the arrow keys pass over it.
+
+<Example of={examples.Disabled} title="A disabled tab" />
+
+### Panels that stay in the page
+
+A hidden panel leaves the document. `keepMounted` keeps it there, hidden, when what it holds must
+stay: a form's fields, or a source block a search reads.
+
+## API
+
+<Api of="Tabs" />
+
+## Accessibility
+
+The row is a `tablist`, each tab a `tab` and each panel a `tabpanel` named by its tab. Tab moves the
+focus into the row, to the tab shown, and out of it to the panel; the arrow keys move along the row,
+Home and End to its ends, and Enter or Space shows the focused tab's panel. Each tab draws the focus
+ring of the theme, and its words reach AA contrast chosen or not, in both themes and both modes.

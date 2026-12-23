@@ -1,0 +1,43 @@
+import * as examples from "./examples.tsx";
+
+# Glyphs
+
+The small drawings the components and pages draw beside words: on a 16-unit grid, a 1.5 stroke in
+the color of the text around them.
+
+## Usage
+
+Each glyph is a component that takes a `className`, which sets its size and its color through the
+text's; it is 16 pixels until told otherwise. A glyph never stands for words: the words beside it,
+or the name of the control around it, say what it means.
+
+### Things
+
+What a page names: a message, a date, a key, a place that keeps something, a person, an
+organization, a version, an AI.
+
+<Example of={examples.Things} title="Things" />
+
+### Signs
+
+What a page shows beside words: where something leads, when, what is looked at or changed, what is
+taken back.
+
+<Example of={examples.Signs} title="Signs" />
+
+### Controls
+
+What controls draw, the package's own and yours: search, a menu, closing, a tick, a warning,
+copying, sending, the modes, and a part that waits.
+
+<Example of={examples.Controls} title="Controls" />
+
+## API
+
+<Api of="MailGlyph" />
+
+## Accessibility
+
+Every glyph is hidden from assistive technology and never takes the focus, so a screen reader reads
+only the words beside it or the name of the control it sits in. Give a button that shows a glyph
+alone an `aria-label`.

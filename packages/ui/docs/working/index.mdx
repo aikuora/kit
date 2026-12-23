@@ -1,0 +1,30 @@
+import * as examples from "./examples.tsx";
+
+# Working
+
+A sign that something is under way, such as an agent preparing its answer, which a screen reader is
+told.
+
+## Usage
+
+`Working.Root` draws a turning ring and its words, "Working on it…" unless yours say otherwise. Draw
+it while the work goes on, and take it away when it ends.
+
+<Example of={examples.Alone} title="Working" />
+
+In a conversation, it is the agent's turn while the agent prepares it: set it in an
+<Doc to="/agent-turn/">AgentTurn</Doc>, under its name.
+
+<Example of={examples.InATurn} title="An agent working" />
+
+## API
+
+<Api of="Working" />
+
+## Accessibility
+
+The ring and the words drawn are hidden from a screen reader, which is told the words through a live
+region of their own, polite, so it finishes what it was reading first. The region is in the page
+before its words arrive, since a region drawn with its words already in it is announced by some
+screen readers and not by others. The ring stands still for whoever asks for less motion, and the
+words reach AA contrast in both themes and both modes.

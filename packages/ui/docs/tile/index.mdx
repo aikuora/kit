@@ -1,0 +1,39 @@
+import * as examples from "./examples.tsx";
+
+# Tile
+
+A small lit square that holds a glyph or a letter and stands for something: a system an app
+reaches, the app itself, the kind of a fact. Systems are drawn in the theme, never in their brands'
+colors.
+
+## Usage
+
+`Tile.Root` holds its glyph, which takes the size the tile gives it. A letter stands for a provider
+that has no glyph.
+
+<Example of={examples.Systems} title="An app and the systems it reaches" />
+
+`size` runs from `xs`, beside a line of small text, to `xl`, at the head of a system's own page.
+
+<Example of={examples.Sizes} title="Sizes" />
+
+`look` is `raised`, a lit step of the surface, `outline`, only an edge, for what is quieter or not
+there yet, or `accent`; a status, `success`, `failure` or `waiting`, draws the status's tint under
+its ink, for the mark beside a fact that changes something. `shape="round"` draws it as a circle.
+
+<Example of={examples.Looks} title="Looks and shapes" />
+
+`status` sets a small status mark on the tile's corner, such as a system that waits for a person.
+
+<Example of={examples.WithStatus} title="A status on the corner" />
+
+## API
+
+<Api of="Tile" />
+
+## Accessibility
+
+A tile is hidden from a screen reader, since the words beside it name what it stands for; give it a
+`label` when nothing does, and it becomes an image named by it. Its letters reach AA contrast in
+the raised, outline and accent looks, and the glyph of a status look 3:1 against its tint, in both
+themes and both modes. The mark on its corner tells its status by its shape.

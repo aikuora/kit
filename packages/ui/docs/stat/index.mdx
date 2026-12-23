@@ -1,0 +1,36 @@
+import * as examples from "./examples.tsx";
+
+# Stat
+
+One figure a page reports, such as the actions of today, with what it is and what explains it.
+
+## Usage
+
+`Stat.Label` says what the figure is. `Stat.Value` is the figure, large and with its digits all as
+wide, and a `Stat.Unit` inside it says what it counts, smaller and quieter, so the figure stays what
+reads first. `Stat.Detail` explains it: the period it covers, or what it leaves out.
+
+<Example of={examples.Systems} title="Systems live" />
+
+### With a drawing
+
+After its parts a stat holds a small drawing of its figure, such as
+a <Doc to="/mini-chart/">MiniChart</Doc>.
+
+<Example of={examples.WithChart} title="Actions with their days" />
+
+### In a row
+
+Stats side by side give a page's figures at a glance; each needs only a label and a value.
+
+<Example of={examples.Row} title="The day at a glance" />
+
+## API
+
+<Api of="Stat" />
+
+## Accessibility
+
+The parts are plain text in reading order: a screen reader says the label, the figure with its unit,
+then the detail. Their words reach AA contrast in both themes and both modes. `render` draws a part
+as another element, such as a heading for the label where the figure heads a section.

@@ -1,0 +1,46 @@
+import * as examples from "./examples.tsx";
+
+# ComparisonChart
+
+Some options set side by side by one measure at a time, such as frameworks by load time, size and
+maturity, so the person picks one.
+
+## Usage
+
+`items` holds the options, each a `key` and a `label`, and `metrics` the measures, each a `key`, a
+`label`, a `unit`, whether `more` or `less` is `better`, and a value per item by its key. Over the
+rows a <Doc to="/toggle-group/">ToggleGroup</Doc> chooses the measure shown when there is more than
+one; `metric`, `defaultMetric` and `onMetricChange` keep it where the page wants. Each row has its
+label, a bar as long as its share of the highest and its value, the best of the measure in the
+first chart color and the others in the dim line. Under the rows the words of `words` say which way
+is better.
+
+With `onSelect` each row is a button, and `selected` the key of the item picked, whose row is
+pressed and lit.
+
+<Example of={examples.Frameworks} title="Pick a framework" />
+
+### Density
+
+`density` sets how much room the rows take: `comfortable`, the default, draws each row 40 px high
+and 8 px from the next; `compact` draws it at a small control's height, 32 px, and 4 px from the
+next, for a small place such as a card.
+
+### Nothing to pick
+
+Without `onSelect` the rows are plain, and with one measure there is no choice over them.
+
+<Example of={examples.Plain} title="Systems by calls" />
+
+## API
+
+<Api of="ComparisonChart" />
+
+## Accessibility
+
+The chart is a group named by `label`. The choice of the measure is a group of toggle buttons, the
+one shown `aria-pressed`, moved through with the arrows. Each row says its label and its value; a
+row that can be picked is a button, `aria-pressed` while its item is the one picked, chosen with a
+click, Enter or Space, and draws the focus ring. The bars reach 3:1 contrast on the ground and the
+words AA in both themes and both modes. In forced colors the bars take the text color and the
+picked row keeps its edge.

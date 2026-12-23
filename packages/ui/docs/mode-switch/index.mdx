@@ -1,0 +1,25 @@
+import * as examples from "./examples.tsx";
+
+# ModeSwitch
+
+The choice of the mode, dark or light: a moon and a sun in one small group, the chosen one lit. This
+site's header sets the mode of the whole site with one.
+
+## Usage
+
+`ModeSwitch.Root` shows `mode` as chosen and calls `onModeChange` with the mode a person chooses.
+Keep the mode in your own state, and pass it to the `Theme` it sets. Name it with `aria-label`
+when the page has another, as this example does beside the header's.
+
+<Example of={examples.Mode} title="Setting a box's mode" />
+
+## API
+
+<Api of="ModeSwitch" />
+
+## Accessibility
+
+It is a `radiogroup` named "Mode" unless its `aria-label` says otherwise, of two radio buttons
+named "Dark" and "Light", the chosen one checked. Tab reaches it once, on the chosen mode; the arrow
+keys move the choice and the focus, and a click chooses too. Each glyph is hidden from a screen
+reader, since its button carries the name, and the focused one draws the theme's focus ring.

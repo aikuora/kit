@@ -1,0 +1,33 @@
+import * as examples from "./examples.tsx";
+
+# NavList
+
+A site's list of pages, in groups, the page the visitor is on raised. This site's sidebar is one.
+
+## Usage
+
+`NavList.Root` is the navigation, named by its `aria-label`. Each `NavList.Group` has a
+`NavList.Title` and a `NavList.List` of `NavList.Item`s, the links; `current` marks the visitor's
+page. An item's `render` draws it with a router's own link, which keeps the visit in the page.
+
+<Example of={examples.Pages} title="A site's pages" />
+
+### On a narrow screen
+
+`NavList.Toggle` is the button that opens the list as a sheet: three bars, or a cross while it is
+open. Give it `open` and the `aria-controls` of the list; where the sheet draws is the site's
+layout.
+
+<Example of={examples.Toggle} title="Opening the list" />
+
+## API
+
+<Api of="NavList" />
+
+## Accessibility
+
+The list is a `navigation` landmark of links, and the visitor's page says `aria-current="page"`. A
+link's focus ring is drawn inside its edge, so a list that scrolls never clips it, first link or
+last, and it never covers the next one. The toggle says whether the list is open with
+`aria-expanded`. Every link reaches AA contrast in both themes and both modes, and a phone gives
+each one more room for a finger.

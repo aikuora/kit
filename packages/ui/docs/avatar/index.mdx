@@ -1,0 +1,28 @@
+import * as examples from "./examples.tsx";
+
+# Avatar
+
+A person, as their initials in a small round chip: who approved, who deployed, who is signed in.
+
+## Usage
+
+`Avatar.Root` takes the person's `initials`. Beside their name it is hidden from a screen reader,
+since the name says who they are.
+
+<Example of={examples.Person} title="Beside a name" />
+
+`size` runs from `xs`, inside a line of small text, to `lg`. Alone, with no name beside it, give it
+a `label` with the person's name.
+
+<Example of={examples.Sizes} title="Sizes, each named" />
+
+## API
+
+<Api of="Avatar" />
+
+## Accessibility
+
+An avatar is hidden from a screen reader unless it has a `label`, and then it is an image named by
+the person's name. Its initials reach AA contrast in both themes and both modes. As the trigger of a
+person's menu, the avatar inside the button carries the person's name in its `label`, and the
+button takes its name from it.

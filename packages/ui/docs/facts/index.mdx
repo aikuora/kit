@@ -1,0 +1,31 @@
+import * as examples from "./examples.tsx";
+
+# Facts
+
+The facts of a thing, each a label and its value: what an effect will write, who it runs as, and
+who asked for it.
+
+## Usage
+
+`Facts.Root` holds the list, each `Facts.Item` one fact, made of a `Facts.Label` and a
+`Facts.Value`. Set a value in the code font with `mono`, for a path, an address or an identifier.
+
+<Example of={examples.Effect} title="The facts of an effect" />
+
+### As a table
+
+`layout="table"` sets labels and values in two columns, read as rows, for many short facts such as
+how a system is reached; its values are a size smaller. On a phone it stacks them again,
+each label over its value. It sits well inside a <Doc to="/disclosure/">Disclosure</Doc>.
+
+<Example of={examples.Table} title="How a system is reached" />
+
+## API
+
+<Api of="Facts" />
+
+## Accessibility
+
+Facts are a description list: `dl`, `dt` and `dd`, so a screen reader announces each label with its
+value and counts the items. A value is plain text, never an icon or a color alone, and every text
+reaches AA contrast in both themes and both modes.

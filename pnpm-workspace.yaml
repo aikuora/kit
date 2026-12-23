@@ -24,3 +24,10 @@ overrides:
   # versions jco 1.43.0 asks for.
   tar: 8.1.7
   minimatch: 11.0.12
+packageExtensions:
+  # dependency-cruiser reads TypeScript's imports through the TypeScript compiler's API, which 7.0
+  # lacks and 7.1 brings back; until then it parses with its own TypeScript 6, while the type check
+  # stays on the 7.0 the standards pin.
+  dependency-cruiser:
+    dependencies:
+      typescript: 6.0.3

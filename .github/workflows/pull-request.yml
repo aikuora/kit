@@ -1,7 +1,7 @@
 # Every pull request runs the checks a change affects, with the same moon tasks a developer runs.
 # Jobs only set up the machine and call moon. Caches are restored here and saved only from main.
-# Each job runs the tasks it names and what they need, never the tasks that depend on them
-# (`--downstream none`).
+# Each job but `packages` runs the tasks it names and what they need, never the tasks that depend
+# on them (`--downstream none`); `packages` runs those too.
 name: pull request
 
 on:
@@ -64,6 +64,24 @@ jobs:
           moon ci --downstream none repo:links repo:diagrams repo:ts-format-check repo:ts-lint
           repo:typecheck repo:sdk-test repo:client-test repo:notes-web-test repo:notes-web-build
           repo:engine-test
+
+  # The checks of the packages in packages/, run by Node from tools/packages, and their tests.
+  packages:
+    name: React packages
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          cache: false
+      - run: proto install node && proto install pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: >-
+          moon ci repo:boundaries repo:licenses repo:colors repo:brand repo:drawing
+          repo:packages-test
 
   workflows:
     name: workflow files

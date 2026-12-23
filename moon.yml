@@ -23,6 +23,9 @@ fileGroups:
     - 'tools/checks/Cargo.toml'
     - 'Cargo.lock'
     - 'rust-toolchain.toml'
+  # The same for the Node checks of the packages in packages/.
+  node-checks:
+    - 'tools/packages/**/*'
 
 taskOptions:
   shell: false
@@ -63,7 +66,7 @@ tasks:
 
   ts-lint:
     command: 'pnpm exec vp lint --deny-warnings'
-    inputs: ['**/*.ts', '**/*.tsx', 'vite.config.ts', 'package.json']
+    inputs: ['**/*.ts', '**/*.tsx', '.dependency-cruiser.mjs', 'vite.config.ts', 'package.json']
 
   # Both packages are built first, `@aikuora/sdk`'s types generated from the tool interface and the
   # project format, and `@aikuora/client`'s from the platform API, so they cannot drift; then the
@@ -95,6 +98,7 @@ tasks:
       - 'examples/**/*.{ts,tsx}'
       - 'examples/**/{tsconfig*,package}.json'
       - 'tools/engine/**/*.ts'
+      - 'tools/packages/**/*.ts'
       - 'tsconfig.json'
       - 'package.json'
       - 'contracts/engine/tool.wit'
@@ -216,8 +220,51 @@ tasks:
 
   # The tests of the engine's script, with Vitest through Vite+.
   engine-test:
-    command: 'pnpm exec vp test run'
+    command: 'pnpm exec vp test run tools/engine/'
     inputs: ['tools/engine/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
+
+  # The tests of the Node checks in tools/packages, with Vitest through Vite+.
+  packages-test:
+    command: 'pnpm exec vp test run tools/packages/'
+    inputs: ['tools/packages/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
+
+  # The line coverage of the Node checks' tests, measured nightly.
+  packages-coverage:
+    command: 'pnpm exec vp test run --coverage tools/packages/'
+    inputs: ['tools/packages/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
+    options:
+      runInCI: false
+
+  # The module boundaries of each package in packages/, with the rules of .dependency-cruiser.mjs.
+  # The shell expands the folders: dependency-cruiser's own search follows the links between
+  # workspace packages in `node_modules` round in circles. dependency-cruiser fails on a folder
+  # that does not exist, so with no packages/ there is nothing to cruise and the task passes.
+  boundaries:
+    script: '[ ! -d packages ] || pnpm exec depcruise --config .dependency-cruiser.mjs packages/*/src'
+    inputs: ['packages/*/src/**/*', '.dependency-cruiser.mjs', 'tsconfig.json', 'pnpm-lock.yaml']
+
+  # What a package published to npm ships, from packages/ or sdks/, carries a license of the
+  # standards' list; pnpm reads it from the installed packages, so it needs no network.
+  licenses:
+    command: 'node tools/packages/main.ts licenses .'
+    inputs: ['packages/*/package.json', 'sdks/*/*/package.json', 'pnpm-lock.yaml', '@group(node-checks)']
+
+  # No literal color outside the themes: every color a component draws comes from a token.
+  colors:
+    command: 'node tools/packages/main.ts colors .'
+    inputs: ['packages/*/src/**/*', '@group(node-checks)']
+
+  # A site draws no control of its own: its buttons, fields, menus, keys, glyphs, tables and frames
+  # come from @aikuora/ui, and its classes only lay out. The kit for sites and the kit's own
+  # documentation are both sites.
+  drawing:
+    command: 'node tools/packages/main.ts drawing .'
+    inputs: ['packages/sites/src/**/*', 'packages/ui/docs/src/**/*', '@group(node-checks)']
+
+  # Only Aikuora's theme may name the engine.
+  brand:
+    command: 'node tools/packages/main.ts brand .'
+    inputs: ['packages/*/src/**/*', '@group(node-checks)']
 
   # The copies of the engine's contracts in contracts/engine equal, byte for byte, the files of the
   # commit tools/engine/engine.sh pins, which `engine:fetch` checks out first.
@@ -309,6 +356,11 @@ tasks:
       - '~:complexity'
       - '~:duplication'
       - '~:layers'
+      - '~:boundaries'
+      - '~:licenses'
+      - '~:colors'
+      - '~:brand'
+      - '~:drawing'
       - '~:published'
       - '~:osv'
       - '~:secrets'
@@ -317,6 +369,7 @@ tasks:
       - '~:workflows'
       - '~:test'
       - '~:engine-test'
+      - '~:packages-test'
       - '~:contracts'
     options:
       cache: false

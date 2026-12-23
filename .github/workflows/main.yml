@@ -1,7 +1,7 @@
 # A pull request merges only when it is up to date with main, so its checks already ran on the
 # result. A push to main saves the caches every pull request restores, runs the end-to-end test,
-# which costs too much for every pull request, and, once the repository variable RELEASES is `on`,
-# keeps release-please's pull request current.
+# which costs too much for every pull request, when the push changes what it builds or deploys,
+# and, once the repository variable RELEASES is `on`, keeps release-please's pull request current.
 name: main
 
 on:
@@ -38,12 +38,19 @@ jobs:
       - run: sh tools/cargo.sh clippy --workspace --all-targets --all-features --locked
       - run: sh tools/cargo.sh nextest run --workspace --all-features --locked --no-run
 
+  # Runs the end-to-end test only when the push changes one of repo:e2e's inputs, what it builds
+  # and deploys: moon compares the pushed commit with the one main held before it, and otherwise
+  # runs nothing and the job passes. When the next push cancels a run, that run's changes are not
+  # compared again; the nightly run, which runs the test every night main changed, covers them.
   e2e:
     name: end-to-end test
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # moon diffs from the merge base of the two commits, which a shallow clone lacks.
+          fetch-depth: 0
       - uses: ./.github/actions/rust
       - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
         with:
@@ -54,7 +61,10 @@ jobs:
           shared-key: rust
           save-if: false
       - run: pnpm install --frozen-lockfile
-      - run: moon run repo:e2e
+      - run: moon ci --downstream none repo:e2e
+        env:
+          MOON_BASE: ${{ github.event.before }}
+          MOON_HEAD: ${{ github.sha }}
 
   # Opens or updates the one release pull request, and tags and drafts each Release once that pull
   # request merges. It acts as a GitHub App, because a pull request opened with the workflow's own

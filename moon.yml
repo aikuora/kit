@@ -71,7 +71,8 @@ tasks:
   # and every example, its apps included, are checked against what they built. `@aikuora/client`'s
   # orval configuration is checked on its own, without the declarations of orval and its
   # dependencies, which import optional packages, or their types, that this repository does not
-  # install.
+  # install. Its inputs are only the folders it builds or checks, so TypeScript anywhere else
+  # builds neither package.
   typecheck:
     script: |
       pnpm --filter @aikuora/sdk --silent run build
@@ -87,14 +88,19 @@ tasks:
         pnpm exec tsc --noEmit -p "$example/tsconfig.json" || exit 1
       done
     inputs:
-      - '**/*.ts'
-      - '**/*.tsx'
-      - '**/tsconfig*.json'
+      - 'sdks/**/*.{ts,tsx}'
+      - 'sdks/**/{tsconfig*,package}.json'
+      - 'cli/tests/deployed/**/*.{ts,tsx}'
+      - 'cli/tests/deployed/**/{tsconfig*,package}.json'
+      - 'examples/**/*.{ts,tsx}'
+      - 'examples/**/{tsconfig*,package}.json'
+      - 'tools/engine/**/*.ts'
+      - 'tsconfig.json'
+      - 'package.json'
       - 'contracts/engine/tool.wit'
       - 'contracts/engine/project.schema.json'
       - 'contracts/engine/platform.openapi.json'
       - 'contracts/engine/sealed.schema.json'
-      - '**/package.json'
 
   # The SDK's tests, with Vitest through Vite+, on the types generated as `typecheck` makes them.
   sdk-test:
@@ -266,16 +272,17 @@ tasks:
   # operator, creates a project that trusts the engine's Dex, deploys the end-to-end project three
   # times and then every example, with this repository's SDK. `engine:fetch` checks the engine out
   # first, and `typecheck` builds both packages, which the deploys' builds import. `aikuora login`
-  # uses the system's keychain.
+  # uses the system's keychain. Its inputs are only what it builds and deploys, since `main.yml`
+  # runs it for a push that changes one of them and skips it otherwise.
   e2e:
     command: "sh tools/cargo.sh nextest run -p cli --locked --test-threads 1 -E 'binary(~e2e)'"
     deps: ['engine:fetch', '~:typecheck']
     inputs:
       - '@group(rust)'
-      - '**/*.ts'
       - 'cli/**/*'
+      - 'crates/**/*'
+      - 'sdks/**/*'
       - 'examples/**/*'
-      - 'sdks/typescript/sdk/**/*'
       - 'contracts/**/*'
       - 'tools/engine/**/*'
       - 'package.json'

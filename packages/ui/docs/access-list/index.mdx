@@ -1,0 +1,25 @@
+import * as examples from "./examples.tsx";
+
+# AccessList
+
+Who can read something, party by party, each with its answer: the reassurance said as a list a
+person can check, rather than as a promise in a paragraph.
+
+## Usage
+
+`AccessList.Root` holds the parties, each an `AccessList.Item` with `AccessList.Who`, an
+`AccessList.Detail` that says why, and `AccessList.Answer` at the row's end. `sees` marks the party
+who can read it with a held lock; the others have an eye struck through, and their answer, such as
+"Never", reads first.
+
+<Example of={examples.WhoCanRead} title="Who can read a key once it is saved" />
+
+## API
+
+<Api of="AccessList" />
+
+## Accessibility
+
+The parties are a list, so a screen reader counts them and reads each one's name, detail and
+answer. The marks only repeat the answer, so they are hidden from it. The words reach AA contrast in
+both themes and both modes.

@@ -1,17 +1,18 @@
 # Kit
 
-Kit holds everything a builder installs or imports: the `aikuora` CLI, the SDKs, the templates and
-examples, and `relay`. It is [Apache-2.0](LICENSE), and reaches Aikuora Engine, the open engine
-inside Aikuora, only through its published contracts. Today it holds the CLI, the SDKs
-`@aikuora/sdk` and `@aikuora/client`, and the examples, which are also the templates; `relay` is
-not here yet. The names and logos stay Aikuora's: [TRADEMARKS.md](TRADEMARKS.md).
+Kit holds everything a builder installs or imports: the `aikuora` CLI, the SDKs, the React packages,
+the templates and examples, and `relay`. It is [Apache-2.0](LICENSE), and reaches Aikuora Engine,
+the open engine inside Aikuora, only through its published contracts. Today it holds the CLI, the
+SDKs `@aikuora/sdk` and `@aikuora/client`, the React packages `@aikuora/ui` and `@aikuora/sites`,
+and the examples, which are also the templates; `relay` is not here yet. The names and logos stay
+Aikuora's: [TRADEMARKS.md](TRADEMARKS.md).
 
 ## How to run it
 
 Install proto, the C toolchain with git (on a Mac, `xcode-select --install`) and Docker, with a
 running engine and the Compose plugin, from any provider. The repository installs everything else,
-Rust and Node included. Every command runs from the repository's root and works as written in a
-clean clone.
+Rust, Node and the Chromium the React packages' tests draw in included. Every command runs from the
+repository's root and works as written in a clean clone.
 
 | Task | Command |
 |---|---|
@@ -21,11 +22,16 @@ clean clone.
 | Build the command line, as `target/debug/aikuora` | `cargo build -p cli` |
 | Run the unit and contract tests and the checks' fixture tests | `moon run repo:test` |
 | Run the end-to-end test of deploys, the examples included, against the engine in Docker, signing in with the system's keychain | `moon run repo:e2e` |
-| Build both SDKs and type-check every TypeScript project | `moon run repo:typecheck` |
+| Build both SDKs and type-check every TypeScript project outside `packages/` | `moon run repo:typecheck` |
+| Type-check the React packages and the documentation of `@aikuora/ui`, building what they import first | `moon run ui:typecheck sites:typecheck ui-docs:typecheck` |
 | Run the tests of `@aikuora/sdk` and of `@aikuora/client` | `moon run repo:sdk-test repo:client-test` |
 | Run the notes example's web app's tests, and build its pages | `moon run repo:notes-web-test repo:notes-web-build` |
 | Run the tests of the engine's script | `moon run repo:engine-test` |
 | Run the tests of the Node checks in `tools/packages` | `moon run repo:packages-test` |
+| Build `@aikuora/ui` into `packages/ui/dist`, what npm receives | `moon run ui:build` |
+| Run the tests of `@aikuora/ui`, of `@aikuora/sites` and of the documentation, in Chromium | `moon run ui:test sites:test ui-docs:test` |
+| Serve the documentation of `@aikuora/ui` while you edit it | `moon run ui-docs:dev` |
+| Build the documentation into a static site, to serve under `/ui/` | `moon run ui-docs:build` |
 | Check that the copies in `contracts/engine` equal the engine's contracts | `moon run repo:contracts` |
 | Start the engine on this machine, and print how to sign in to it | `moon run engine:up` |
 | Print the host ports of the engine's services | `moon run engine:ports` |
@@ -53,6 +59,8 @@ worktrees never share one.
 | [cli](cli/README.md) | `cli` | `aikuora`, the command line a builder starts a project from a template, signs in, creates projects, deploys them and reads their agent sessions' traces with |
 | [sdk](sdks/typescript/sdk/README.md) | `sdks/typescript/sdk` | `@aikuora/sdk`: a project's connectors, tools, model providers, models and agents in TypeScript, and the build that bundles them |
 | [client](sdks/typescript/client/README.md) | `sdks/typescript/client` | `@aikuora/client`, which trades an app's end user's ID token for a platform token and talks to a project's agents as that person; `@aikuora/client/react` draws, with the app's own components, what the platform shows a person to answer |
+| [ui](packages/ui/README.md) | `packages/ui` | `@aikuora/ui`: React components that take their whole look from a theme; its documentation is the private project `@aikuora/ui-docs`, in `packages/ui/docs` |
+| [sites](packages/sites/README.md) | `packages/sites` | `@aikuora/sites`: what every Aikuora site shares, its shell and its documentation layout; built to be released, and not on npm yet |
 | [examples](examples/README.md) | `examples` | The projects a builder starts from, which `aikuora init` copies as templates: `starter`, a tool that reads an external system with a credential it never sees, and `notes`, an agent whose writes wait for a person's approval, with a web app on `@aikuora/client` |
 | [link](crates/link/README.md), a module of `cli` | `crates/link` | Not a unit: a crate of its own that only `cli` uses, for HTTP to the one base URL its caller gives, and nowhere else |
 | [protocol](crates/protocol/README.md), a module of `cli` | `crates/protocol` | Not a unit: a crate of its own that only `cli` uses, for the engine's sealed credential format, which `cli` writes |

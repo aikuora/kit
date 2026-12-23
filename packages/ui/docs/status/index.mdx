@@ -1,0 +1,39 @@
+import * as examples from "./examples.tsx";
+
+# Status
+
+A state as a small round mark that never relies on color alone, alone or with its words: what is
+live, what waits for a person, what is blocked.
+
+## Usage
+
+`Status.Root` says a status in words after its mark, both in the status's ink: `success`,
+`failure`, `waiting`, or `neutral` for none. It sits beside a heading, on a row or on a card.
+
+<Example of={examples.Words} title="A status and its words" />
+
+`Status.Mark` is the mark alone: a tick, a cross, a clock's hands, or an empty ring, on a faint tint
+of the status's color. Give it a `label` when no words beside it say the status, as in a row of
+marks for several systems.
+
+<Example of={examples.Marks} title="Marks that stand alone" />
+
+`size` sets the mark's size, from `sm`, beside a line of text, to `xl`, at the top of a page that
+reports one outcome.
+
+<Example of={examples.Sizes} title="Sizes" />
+
+`live` draws a slow pulse around the mark, for something going on now.
+
+<Example of={examples.Live} title="Something live now" />
+
+## API
+
+<Api of="Status" />
+
+## Accessibility
+
+Each status has a mark of its own shape, so the color is never the only sign. Beside words, the
+mark is hidden from a screen reader, since the words say the status; alone, it is an image named by
+its `label`. The words reach AA contrast and the marks 3:1 against what is under them, in both
+themes and both modes. The pulse of a live mark stops for whoever asks for less motion.

@@ -1,0 +1,35 @@
+import * as examples from "./examples.tsx";
+
+# HeatmapChart
+
+How busy each pair of two things was, such as the runs of each hour of each day, as a grid of cells,
+the busier the further along the chart's levels of one hue.
+
+## Usage
+
+`rows` and `columns` name the two things, and `values` holds a row of values per row, one per
+column; `unit` says what they are. A cell with nothing is sunk into the surface; any other is one
+of the chart's four levels of one hue by its share of the busiest, from the first, the accent's
+mark, to the fourth, nearest the ink. The rows are named on the left and the columns over the grid, in the code font.
+
+`mark` is the index of the column that matters, such as the hour now, named in the ink.
+
+<Example of={examples.Hours} title="Runs by hour" />
+
+### No column marked
+
+Without `mark` every column is named alike.
+
+<Example of={examples.Unmarked} title="Time waiting by system" />
+
+## API
+
+<Api of="HeatmapChart" />
+
+## Accessibility
+
+The chart is a `figure` named by `label`. What it draws is hidden from a screen reader, which reads
+every value from a table in its place, a row per row and a column per column, the marked one
+`aria-current`. Each step of the cells reaches 3:1 contrast on the ground and the words AA in both
+themes and both modes. In forced colors each cell keeps its edge, solid when it held something and
+dashed when it held nothing.

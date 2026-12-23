@@ -1,0 +1,32 @@
+import * as examples from "./examples.tsx";
+
+# Trail
+
+How one action went, as a short chain of steps: who asked, who approved, where it went and what
+came back.
+
+## Usage
+
+`Trail.Root` holds `Trail.Step`s, each a few words after a chevron from the one before. `label` sets
+quieter words before a step's own, such as "Asked by", and `status` says how the step ended in that
+status's ink. The steps wrap onto more lines where there is no room.
+
+<Example of={examples.Sent} title="An email sent" />
+
+### How it ended
+
+`status` is `success`, `failure`, `waiting` or `neutral`; a step with none is in the ink. The words
+always say the outcome, so it is never told by the color alone.
+
+<Example of={examples.Stopped} title="A call stopped" />
+
+<Example of={examples.Waiting} title="An action waiting" />
+
+## API
+
+<Api of="Trail" />
+
+## Accessibility
+
+A screen reader reads the steps as one line of words, each label before its step. The chevrons are
+hidden from it. The words reach AA contrast in each status's ink, in both themes and both modes.

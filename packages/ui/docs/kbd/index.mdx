@@ -1,0 +1,37 @@
+import * as examples from "./examples.tsx";
+
+# Kbd
+
+A key to press, drawn as a cap, such as the ones a command palette's footer lists, or a
+combination, such as ⌘ K.
+
+## Usage
+
+`Kbd.Root` is one key: a `<kbd>` holding its cap's letter, word or symbol. `Kbd.Group` is keys
+pressed together: a `<kbd>` holding a `Kbd.Root` for each, as HTML writes a combination. A cap's
+`size` follows the text beside it: `sm` by a control's or a footer's small text, as here, and `md`,
+the default, in a paragraph.
+
+<Example of={examples.Keys} title="The keys of a palette" />
+
+### Keys pressed together
+
+<Example of={examples.Combination} title="A shortcut" />
+
+### Symbols
+
+A cap that shows a symbol the component knows, ⌘, ⌥, ⇧, ⌃, ↵, the arrows, ⌫, ⇥, ⎋ or `esc`, is read
+by the key's name: ↵ is "Enter", ⌘ is "Command" and ↑ is "Up arrow". For any other symbol, `label`
+gives the name to read.
+
+## API
+
+<Api of="Kbd" />
+
+## Accessibility
+
+Each key is a `<kbd>`, the element HTML has for what a person types. A symbol's cap is hidden from a
+screen reader, which reads the key's name instead, so a footer that shows ↵ to open is read as
+"Enter to open". Where a control already tells its shortcut through `aria-keyshortcuts`, as the
+command palette's search trigger does, hide its caps with `aria-hidden`, so the shortcut is not read
+twice. The caps reach AA contrast in both themes and both modes.

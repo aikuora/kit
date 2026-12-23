@@ -1,0 +1,60 @@
+import * as examples from "./examples.tsx";
+
+# BarChart
+
+How much there was in each of a few periods, such as the tokens of the last 14 days, as bars from
+one baseline over a value axis, the period that matters in the first chart color.
+
+## Usage
+
+`categories` names each period as the person reads it, the oldest first, and `series` holds one to
+four series, each a `key`, a `label` and one value per category. `unit` says what the values are: a
+`count`, a `duration` in seconds, `bytes` or a `percent` from 0 to 1. `label` names the chart. The
+value axis goes from zero to a round value past the highest, named at round values with a dotted
+guide each; a count or bytes are named only at whole values. Under the plot as many categories are
+named as fit, the first, the last and the one marked among them. A chart says its figures in the
+language of the <Doc to="/locale/">Locale</Doc> around it.
+
+`mark` is the index of the category that matters, such as today: with one series its bar is drawn
+in the first chart color and the others in the dim line, and its name in the ink.
+
+<Example of={examples.Tokens} title="Tokens per day" />
+
+### Several series
+
+Two to four series stack in each bar, a part per series in its chart color, with a gap between the
+parts, and a legend centered under the chart names each one.
+
+<Example of={examples.Stacked} title="Publications by language" />
+
+### Density
+
+`density` sets how much room the chart takes. `comfortable`, the default, draws it 224 px tall with
+its value axis named at about three round steps, so its guides stand well apart; `compact` draws it
+128 px tall at about four, for a small place such as a card or the side of a panel.
+
+### Charts side by side
+
+`max` sets a value the axis reaches at least, so charts with the same `max` share their scale and
+compare.
+
+<Example of={examples.Shared} title="Calls per system, on one scale" />
+
+### Nothing yet
+
+With every value zero the axis names zero alone and no bar is drawn, so the chart reads as none
+rather than missing. A value below zero draws no bar either; the table still says it.
+
+<Example of={examples.Nothing} title="No failed runs" />
+
+## API
+
+<Api of="BarChart" />
+
+## Accessibility
+
+The chart is a `figure` named by `label`. What it draws is hidden from a screen reader, which reads
+every series and its values from a table in its place, a column per category and the marked one
+`aria-current`; the legend is hidden too, since the table's rows name the series. The bars reach
+3:1 contrast on the ground and the words AA in both themes and both modes. In forced colors every
+mark takes the text color.

@@ -1,0 +1,26 @@
+import * as examples from "./examples.tsx";
+
+# Breadcrumbs
+
+Where a page that is reached by going into another sits: the places above it, then the page.
+
+## Usage
+
+`Breadcrumbs.Root` holds the places, from the outermost. Each is a `Breadcrumbs.Item`: with
+`href`, a link to that place; without, the page the person is on, in the ink.
+
+<Example of={examples.SystemPage} title="A system's page, one level down" />
+Two trails on one page are told apart by their `aria-label`.
+
+<Example of={examples.Deeper} title="Two levels down, with a name of its own" />
+
+## API
+
+<Api of="Breadcrumbs" />
+
+## Accessibility
+
+The trail is a `nav` named "Breadcrumb", or the words of its `aria-label`, holding an ordered list,
+so a screen reader says how many places it has. The page itself carries `aria-current="page"`. The
+chevrons between places are drawn and never read. Each link is reached with Tab and draws the
+theme's focus ring, and the words reach AA contrast in both themes and both modes.

@@ -1,0 +1,4 @@
+/* A builder's own Tailwind stylesheet, which imports the package's mapping of the theme. */
+@import "tailwindcss";
+@import "../theme.css";
+@source inline("bg-surface-1 text-ink rounded-ui-md p-ui-4 font-code");

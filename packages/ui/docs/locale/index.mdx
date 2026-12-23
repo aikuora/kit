@@ -1,0 +1,28 @@
+import * as examples from "./examples.tsx";
+
+# Locale
+
+The person a page speaks to: the language in which the components under it say their figures, with
+no prop on each.
+
+## Usage
+
+A page places one `Locale` at its root. `language` is a BCP 47 tag, such as `es` or `es-CL`, which
+picks the words of each unit, how digits are grouped and the day a week starts on. A `Locale` inside
+another wins over it for what is under it. It draws nothing of its own.
+
+Every chart, the <Doc to="/meter/">Meter</Doc> and whatever else says a figure needs one: drawn
+outside every `Locale` it throws, so a page rendered on a server never says its figures in the
+server's language and hydrates in the browser's. `useLocale` reads the locale around a component of
+your own.
+
+<Example of={examples.Languages} title="The same figures in two languages" />
+
+## API
+
+<Api of="Locale" />
+
+## Accessibility
+
+It sets no `lang` attribute: set it on the document, or on the element around a part in another
+language, so a screen reader reads its words in that language's voice.

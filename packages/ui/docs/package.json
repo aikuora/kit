@@ -1,0 +1,32 @@
+{
+  "name": "@aikuora/ui-docs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The documentation of @aikuora/ui, built with @aikuora/sites.",
+  "type": "module",
+  "dependencies": {
+    "@aikuora/sites": "workspace:*",
+    "@aikuora/ui": "workspace:*",
+    "@tanstack/react-router": "1.171.0",
+    "@tanstack/react-start": "1.170.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@mdx-js/rollup": "3.1.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/mdx": "2.0.14",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "playwright": "1.66.0",
+    "shiki": "4.6.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.4",
+    "vite-plus": "1.10.0",
+    "vitest": "5.1.2"
+  }
+}

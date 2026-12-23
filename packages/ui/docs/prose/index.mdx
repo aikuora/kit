@@ -1,0 +1,34 @@
+import * as examples from "./examples.tsx";
+
+# Prose
+
+Long-form text, such as a page written in Markdown: headings, paragraphs, lists, links and code
+within a sentence, in the theme's type. Every page of this documentation is drawn with it.
+
+## Usage
+
+`Prose.Root` holds the text; each element in it is one of its parts: `Prose.Heading` at its `level`,
+`Prose.Paragraph`, `Prose.List`, numbered when `ordered`, with its `Prose.Item`s, `Prose.Strong`,
+`Prose.Link` and `Prose.Code`. Map Markdown's elements to them, and a page drawn from Markdown takes
+the theme's type.
+
+<Example of={examples.Article} title="A short guide" />
+
+### The lead
+
+The first paragraph under a page's title, its `h1`, is its lead: larger and calmer, the line a reader
+takes in first.
+
+### Links through a router
+
+`Prose.Link` takes `render`, to draw it with a router's own link, which keeps the visit in the page.
+
+## API
+
+<Api of="Prose" />
+
+## Accessibility
+
+Each part draws the element it stands for, so the headings make the page's outline and a list is read
+as one. A link is underlined, never told by its color alone, and draws the theme's focus ring. Its
+words reach AA contrast in both themes and both modes.

@@ -1,0 +1,28 @@
+import * as examples from "./examples.tsx";
+
+# Count
+
+How many there are, as a number in a small pill beside what it counts.
+
+## Usage
+
+`Count.Root` holds the number. `attention` draws it in the accent, for what waits for the person;
+without it, it is quiet, for a figure to read in passing.
+
+<Example of={examples.Counts} title="Asking and quiet" />
+
+Beside a control, the control's name says what the number counts, so a screen reader hears it as a
+sentence: "Inbox, 2 need you". That name holds the words the button shows, in their order, with a
+space between the word and the number, so a person speaking to their computer can say what they
+see.
+
+<Example of={examples.InAButton} title="In a button" />
+
+## API
+
+<Api of="Count" />
+
+## Accessibility
+
+The number is text, read where it sits; the control around it says what it counts. It reaches AA
+contrast in both looks, in both themes and both modes.

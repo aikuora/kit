@@ -1,0 +1,36 @@
+import * as examples from "./examples.tsx";
+
+# Toc
+
+The index of a page: a link to each of its sections, the one in view marked as the page scrolls.
+This site draws one at the right of every page wide enough for it.
+
+## Usage
+
+`Toc.Root` is the index, a navigation named "On this page" unless its `aria-label` says otherwise;
+`Toc.Title` is its heading as it is seen, and `Toc.List` holds a `Toc.Item` for each section, which
+takes the `id` of the section's heading and its `level`, 2 or 3; a third level is set in under the
+second.
+
+<Example of={examples.ThisPage} title="The index of this page" />
+
+The example takes a name of its own, since this page already has an index named "On this page", and
+two landmarks of one page are told apart by their names.
+
+### The section in view
+
+The index watches the headings through an IntersectionObserver, never the scrolling itself. The
+section in view is the first whose heading is in the top part of the screen, else the last one
+already scrolled past. `offset` is how much of the top of the screen a header covers, in pixels,
+so a heading under it does not count as in view. Scroll this page to see the example follow.
+
+## API
+
+<Api of="Toc" />
+
+## Accessibility
+
+The index is a `navigation` landmark named by its `aria-label`, its links in the page's order. The
+link of the section in view says so with `aria-current="location"`, and draws in the ink with a mark
+beside it, never by color alone. Following a link moves to the section and gives its heading the
+focus, so the keyboard goes on from there. Its links reach AA contrast in both themes and both modes.

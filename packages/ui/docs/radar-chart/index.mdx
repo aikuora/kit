@@ -1,0 +1,38 @@
+import * as examples from "./examples.tsx";
+
+# RadarChart
+
+How one to four series compare across three to eight measures of the same scale, such as the use of
+each kind of extension by month, as shapes over spokes.
+
+## Usage
+
+`axes` names three to eight measures, the first upward and the others clockwise, and `series` holds
+one to four series, each a `key`, a `label` and one value per axis. `unit` says what the values are.
+Each spoke runs from the middle, zero, to a round value past the highest, with dotted rings at round
+values; each series is a shape in its chart color with a faint fill, and a legend names them when
+there are two or more.
+
+<Example of={examples.Months} title="Use by kind" />
+
+### Density
+
+`density` sets how much room the chart takes: `comfortable`, the default, draws it 320 px tall, so
+its rings stand well apart; `compact` draws it 256 px tall, for a small place such as a card.
+
+### One series
+
+One series needs no legend: the chart's label names it.
+
+<Example of={examples.One} title="Checks passed by area" />
+
+## API
+
+<Api of="RadarChart" />
+
+## Accessibility
+
+The chart is a `figure` named by `label`. What it draws and its legend are hidden from a screen
+reader, which reads every series and its values from a table in their place, a column per axis.
+The shapes' edges reach 3:1 contrast on the ground and the words AA in both themes and both modes.
+In forced colors every edge takes the text color and the fills go.

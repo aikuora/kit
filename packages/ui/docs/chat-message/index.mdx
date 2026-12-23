@@ -1,0 +1,35 @@
+import * as examples from "./examples.tsx";
+
+# ChatMessage
+
+A person's message in a conversation with an agent, at the end of the line, and what to say when it
+never reached the agent.
+
+## Usage
+
+`ChatMessage.Root` holds the message; `ChatMessage.Text` is its words, on a raised bubble at most
+four fifths of the line wide, kept as they were written, line breaks included. The agent's answers
+sit at the start of the line, in an <Doc to="/agent-turn/">AgentTurn</Doc>.
+
+<Example of={examples.Sent} title="A message" />
+
+### A message never sent
+
+When the message never reached the agent, set `unsent` on `ChatMessage.Root`: its
+`ChatMessage.Unsent` says so under the bubble, after the failure's mark, "Not sent" unless your words
+say otherwise. While the message was sent, `ChatMessage.Unsent` draws nothing, so it can stay in
+place. Say why beside the field the person writes in, with a
+<Doc to="/notice/">Notice</Doc> and a way to try again.
+
+<Example of={examples.Unsent} title="A message not sent" />
+
+## API
+
+<Api of="ChatMessage" />
+
+## Accessibility
+
+The page shows who wrote a message only by its place, so `ChatMessage.Text` tells a screen reader
+first, "You said" unless `label` words it in your language. A message never sent is said in words,
+after a mark of its own shape, never by color alone. The words reach AA contrast on the bubble and on
+the page, in both themes and both modes.

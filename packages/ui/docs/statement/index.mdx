@@ -1,0 +1,25 @@
+import * as examples from "./examples.tsx";
+
+# Statement
+
+One fact about something, said as a plain sentence after a round mark of its kind: what an action
+changes, who confirms it, what it needs.
+
+## Usage
+
+`Statement.Root` holds the fact. `Statement.Icon` holds a glyph of its kind, `Statement.Title` says
+the fact in one sentence, and `Statement.Description`, if any, what follows from it, quieter, under
+it. `tone="waiting"` marks a fact a person should weigh, such as a change outside that cannot be
+taken back, with the waiting tint.
+
+<Example of={examples.Facts} title="What an action would do" />
+
+## API
+
+<Api of="Statement" />
+
+## Accessibility
+
+The title and the description are paragraphs, read in order. The mark only repeats what the words
+say, so it is hidden from a screen reader. The words reach AA contrast and the glyph 3:1, in both
+tones, both themes and both modes.

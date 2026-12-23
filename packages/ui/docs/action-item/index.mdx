@@ -1,0 +1,37 @@
+import * as examples from "./examples.tsx";
+
+# ActionItem
+
+One thing that needs the person, with the one action that settles it. The same item sits in an
+inbox and on a page that sums things up.
+
+## Usage
+
+`ActionItem.Root` is the item, an `article`. `ActionItem.Media` shows what it is about, such as
+a <Doc to="/tile/">Tile</Doc> with a status on its corner. `ActionItem.Content` holds its words:
+`ActionItem.Title`, what is asked, `ActionItem.Description`, why it matters, and
+`ActionItem.Context`, where it lives, each child a place, a chevron drawn between each two.
+`ActionItem.Actions` holds the action that settles it: beside the words on a wide screen, under them
+on a phone.
+
+<Example of={examples.NeedsYou} title="What needs the person" />
+
+`stacked` sets the action under the words at every width, for a narrow place such as a sheet.
+
+<Example of={examples.Stacked} title="Stacked, as in an inbox" />
+
+`done` draws an item that is settled quieter: its title muted and its media faded. A done item
+usually has no action.
+
+<Example of={examples.Done} title="Done" />
+
+## API
+
+<Api of="ActionItem" />
+
+## Accessibility
+
+The item is an `article` with an `h3`, so a screen reader lists it among the page's headings;
+`render` on `ActionItem.Title` sets the level the page needs. The action is drawn once, so a
+keyboard reaches it once, after the words it settles. The chevrons of the context are drawn and
+never read. The words reach AA contrast, done or not, in both themes and both modes.

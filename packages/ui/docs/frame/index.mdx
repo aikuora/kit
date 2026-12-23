@@ -1,0 +1,32 @@
+import * as examples from "./examples.tsx";
+
+# Frame
+
+A page: a header with a slot for a logo, above the content, on the theme's ground.
+
+## Usage
+
+`Frame.Root` is the page, `Frame.Header` the strip across its top, `Frame.Logo` the slot for the
+product's logo, and `Frame.Content` the page's main content. Whatever you place in the logo slot
+draws in the theme's ink.
+
+On this page the example sets `min-h-0` so the frame does not fill the screen, a radius and a shadow
+so it reads as a page inside this one, and draws `Frame.Content` as a `div` through `render`, since
+the documentation already has a `main`.
+
+<Example of={examples.Page} title="A page frame" />
+
+In a site's header, `Frame.Brand` is the link home, holding the logo and a `Frame.Name`, quieter with
+`beside` when it sits by a logo, and `Frame.Link` is a link of the header's navigation, marked with
+`current` on its own page. Each takes `render`, to draw it with a router's own link.
+
+## API
+
+<Api of="Frame" />
+
+## Accessibility
+
+`Frame.Header` is a `header` and `Frame.Content` a `main`, the landmarks a screen reader jumps
+between. A page has one `main`: draw the content as another element when the frame sits inside a
+page that has its own. The links and buttons you place in the header are reached with Tab in the
+order they are written, and the text of the frame reaches AA contrast in both themes and both modes.

@@ -1,0 +1,26 @@
+import * as examples from "./examples.tsx";
+
+# ActivityStrip
+
+How busy something was day by day, such as a work session over the last two weeks, as a strip of a
+cell per day.
+
+## Usage
+
+`days` holds the days in order, each with the `label` a screen reader says and its `value`. Each
+cell is 20 pixels high and the cells share the width. A day with nothing is sunk into the surface,
+and any other is one of the chart's four levels of one hue by its share of the busiest. `mark` is the
+index of the day that matters, such as today, with a dot of the first chart color under it.
+
+<Example of={examples.Work} title="Work of the last 14 days" />
+
+## API
+
+<Api of="ActivityStrip" />
+
+## Accessibility
+
+The strip is a list named by `label`, a day per item, which a screen reader reads as each `label` is
+written, so it should say the day and how busy it was. The marked day is `aria-current="date"`.
+Each step of the cells reaches 3:1 contrast on the ground in both themes and both modes. In forced
+colors each cell keeps its edge.

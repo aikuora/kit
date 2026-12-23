@@ -1,0 +1,39 @@
+import * as examples from "./examples.tsx";
+
+# ReferenceTable
+
+A table of reference data: a row for each entry, its name and its values side by side, and what it
+does under them. Every API table of this documentation is one.
+
+## Usage
+
+`ReferenceTable.Root` takes the table's `caption`, read by a screen reader, and its `columns`: two, a
+name and a value, or three, adding a short one such as a default. `ReferenceTable.Head` holds a
+`ReferenceTable.Column` for each. A `ReferenceTable.Group` holds rows under its `title`, and each
+`ReferenceTable.Row` holds the entry's `ReferenceTable.Name`, a `ReferenceTable.Cell` for each value,
+and its `ReferenceTable.Detail`, the row's width.
+
+<Example of={examples.Tokens} title="A theme's tokens" />
+
+### Values
+
+`ReferenceTable.Code` sets a value in the code face; `ReferenceTable.Type` sets a TypeScript type, a
+long union one member to a line; `ReferenceTable.None` says a cell has nothing; and
+`ReferenceTable.Note` adds a word under a name, such as "Required". The third column is as wide as its
+widest value up to 16rem, so a short one, such as `'On this page'`, never wraps.
+
+### On a phone
+
+Below 640px each row stacks: the name, then each value after its column's name, which a cell takes
+as its `label`, then what it does.
+
+## API
+
+<Api of="ReferenceTable" />
+
+## Accessibility
+
+It is a `table` named by its caption: each column has its head, read even on a phone, where it is
+hidden, and each entry's name is its row's head, so a screen reader says which entry and which column
+a value belongs to. A dash is read as "None". Its words reach AA contrast in both themes and both
+modes.

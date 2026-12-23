@@ -1,0 +1,31 @@
+import * as examples from "./examples.tsx";
+
+# Flow
+
+The way something travels through a few stops, with what crosses each step written on it: a request
+from an app, through a gateway, to the system it reaches; a key, from a browser to a vault.
+
+## Usage
+
+`Flow.Root` holds the stops in order, each a `Flow.Stop` with what stands for it, such as
+a <Doc to="/tile/">Tile</Doc>, its `Flow.Name` and its `Flow.Caption`. `crossing` on a stop says, in a
+few words, what crosses to it from the stop before. It takes any number of stops.
+
+<Example of={examples.Request} title="A request, through a gateway" />
+
+The flow reads across, its stops side by side at equal widths, when its own room is 520 pixels wide
+or more, and down when it is narrower, each crossing on a line between two stops, whatever the
+width of the screen.
+
+<Example of={examples.Narrow} title="A key, in a narrow room" />
+
+## API
+
+<Api of="Flow" />
+
+## Accessibility
+
+The flow is an ordered list, so a screen reader says how many stops there are and reads them in
+order, each with what crosses to it first. The arrows and the lines are hidden from it, since the
+order of the list says where it goes. The words reach AA contrast across and down, in both themes
+and both modes.

@@ -237,10 +237,9 @@ tasks:
 
   # The module boundaries of each package in packages/, with the rules of .dependency-cruiser.mjs.
   # The shell expands the folders: dependency-cruiser's own search follows the links between
-  # workspace packages in `node_modules` round in circles. dependency-cruiser fails on a folder
-  # that does not exist, so with no packages/ there is nothing to cruise and the task passes.
+  # workspace packages in `node_modules` round in circles.
   boundaries:
-    script: '[ ! -d packages ] || pnpm exec depcruise --config .dependency-cruiser.mjs packages/*/src'
+    script: 'pnpm exec depcruise --config .dependency-cruiser.mjs packages/*/src'
     inputs: ['packages/*/src/**/*', '.dependency-cruiser.mjs', 'tsconfig.json', 'pnpm-lock.yaml']
 
   # What a package published to npm ships, from packages/ or sdks/, carries a license of the
@@ -371,6 +370,16 @@ tasks:
       - '~:engine-test'
       - '~:packages-test'
       - '~:contracts'
+      - 'ui:typecheck'
+      - 'ui:build'
+      - 'ui:test'
+      - 'sites:typecheck'
+      - 'sites:build'
+      - 'sites:pack'
+      - 'sites:test'
+      - 'ui-docs:typecheck'
+      - 'ui-docs:build'
+      - 'ui-docs:test'
     options:
       cache: false
       runInCI: false

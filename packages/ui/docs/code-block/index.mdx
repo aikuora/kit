@@ -1,0 +1,44 @@
+import * as examples from "./examples.tsx";
+
+# CodeBlock
+
+A block of code in a frame, with what it is above it: a command to run, a file to write. This
+documentation draws every fenced block of its pages, and every example's code, with one.
+
+## Usage
+
+`CodeBlock.Root` is the frame, `CodeBlock.Label` what the code is, such as its language, and
+`CodeBlock.Pre` the code itself, a `pre` holding a `code`.
+
+<Example of={examples.Install} title="A command to run" />
+
+### Highlighted code
+
+`CodeBlock.Pre` draws its code in the theme's ink and greys, with no colors. A highlighter that writes
+each token's color as a `--code-` property, as Shiki's CSS-variables theme does, takes those colors
+from the theme: keywords in the ink, the rest in the muted grey. Highlight at build time, and the page
+ships no highlighter.
+
+### A long line
+
+A line longer than the block scrolls inside it, with an edge on the side where more of the line
+waits; the block takes the focus, so a keyboard scrolls it too.
+
+<Example of={examples.LongLine} title="Scrolling a long line" />
+
+A value read whole, such as a secret or a key, takes `wrap`: its line breaks inside the block,
+anywhere, rather than scroll, so no part of it hides; with nothing to scroll, the block leaves the
+focus alone.
+
+<Example of={examples.Wrapped} title="Wrapping a value read whole" />
+
+## API
+
+<Api of="CodeBlock" />
+
+## Accessibility
+
+The code is a `pre`, so a screen reader reads it as written, and it takes the focus with a visible
+ring, so a keyboard can scroll a long line; a block that wraps has nothing to scroll, and takes no
+focus. A highlighter's tokens are drawn in the theme's ink and
+greys, which reach AA contrast on the block's ground in both themes and both modes.

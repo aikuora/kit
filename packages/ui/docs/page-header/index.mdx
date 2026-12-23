@@ -1,0 +1,34 @@
+import * as examples from "./examples.tsx";
+
+# PageHeader
+
+The head of a page that reads as a document: its title says the page's state in one plain
+sentence, and the line under it says what the page is for.
+
+## Usage
+
+`PageHeader.Root` holds the head. `PageHeader.Eyebrow` sits above the title, with when or what the
+page is about, often after a <Doc to="/status/">Status</Doc> mark; `PageHeader.Title` is the page's
+`h1`, in the theme's display weight; `PageHeader.Lead` says what the title means.
+
+<Example of={examples.Live} title="A page whose state is good" />
+
+`PageHeader.Actions` holds the page's actions: beside its words on a wide screen, at their foot,
+and under them on a narrow one.
+
+<Example of={examples.WithActions} title="A page that asks for the person" />
+
+Every part but the title is optional. On this page the examples draw their titles as `h2`
+through `render`, since the page has its own `h1`.
+
+<Example of={examples.TitleOnly} title="A title alone" />
+
+## API
+
+<Api of="PageHeader" />
+
+## Accessibility
+
+The title is the page's one `h1`, so a screen reader names the page by it. The eyebrow's mark is
+hidden from a screen reader, since the words beside it say the state. The words reach AA contrast in
+both themes and both modes; the title is large text.

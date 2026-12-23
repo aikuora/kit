@@ -1,0 +1,38 @@
+import * as examples from "./examples.tsx";
+
+# SegmentedBar
+
+How a whole splits into two to four parts, such as the publications of each language, as one thin
+bar cut by share, with a legend that says each part's share.
+
+## Usage
+
+`segments` holds two to four parts, each a `key`, a `label` and a value, and `unit` says what the
+values are. Each part is as long as its share of the whole, in its chart color, with a gap between
+parts. The legend under the bar names each part beside a dot of its color, with its share as a
+percent in the code font.
+
+<Example of={examples.Languages} title="Publications by language" />
+
+### Four parts
+
+Past four parts, fold the smallest into one, such as "Other", so each color stays apart.
+
+<Example of={examples.Four} title="Storage by kind" />
+
+### A part of nothing
+
+A part whose value is zero draws nothing in the bar and keeps its place in the legend, at 0%.
+
+<Example of={examples.Empty} title="Answers this week" />
+
+## API
+
+<Api of="SegmentedBar" />
+
+## Accessibility
+
+The bar is a `figure` named by `label`. The drawing is hidden from a screen reader, which reads the
+legend: each part's label, its share and its value, as "Python 52% 52". The parts reach 3:1 contrast
+on the ground and the words AA in both themes and both modes. In forced colors each part takes the
+text color, and the gaps keep them apart.

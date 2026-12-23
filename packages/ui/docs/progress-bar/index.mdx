@@ -1,0 +1,31 @@
+import * as examples from "./examples.tsx";
+
+# ProgressBar
+
+How much of something went, such as a file being uploaded, as a thin bar that grows.
+
+## Usage
+
+`value` is the share that went, from 0 to 1, and `label` names what is going. It draws a thin
+sunken track with a bar in the first chart color as long as that share, and no text: whoever places
+it shows what it measures beside it.
+
+<Example of={examples.Upload} title="An upload" />
+
+### The progress in words
+
+A screen reader hears the percent, in the language of the <Doc to="/locale/">Locale</Doc> around
+the bar, which it needs as the <Doc to="/meter/">Meter</Doc> does; `valueText` says the progress in
+its place.
+
+<Example of={examples.Files} title="Files imported" />
+
+## API
+
+<Api of="ProgressBar" />
+
+## Accessibility
+
+The root is a `progressbar` named by `label`, with its value. It is never a live region, so its
+progress is never announced while it goes: whoever places it announces what ends. The bar reaches
+3:1 contrast on its track in both themes and both modes, and in forced colors it keeps its edge.

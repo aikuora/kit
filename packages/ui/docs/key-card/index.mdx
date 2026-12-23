@@ -1,0 +1,34 @@
+import * as examples from "./examples.tsx";
+
+# KeyCard
+
+A key, such as a system's credential, shown as an object with a state, and never with a character
+of the key itself.
+
+## Usage
+
+`KeyCard.Root` takes the key's `state`: `sealed`, `revoking`, `missing` or `revoked`. Its
+`KeyCard.Header` draws the key's mark, a lock while it is held and a key while it is not, before
+`KeyCard.Name`, `KeyCard.Masked`, dots in place of the key, and `KeyCard.Status`, the state in your
+words after the state's mark. `KeyCard.Details` says what is known of it, and `KeyCard.Actions`
+holds what can be done with it.
+
+<Example of={examples.Sealed} title="A sealed key" />
+
+While it is being revoked, the card stays raised and its mark waits.
+
+<Example of={examples.Revoking} title="A key being revoked" />
+
+A key that was never given, or was taken back, is an empty slot: an edge over a faint hatch.
+
+<Example of={examples.Missing} title="A missing key and a revoked one" />
+
+## API
+
+<Api of="KeyCard" />
+
+## Accessibility
+
+The dots are hidden from a screen reader, which hears `label` on `KeyCard.Masked` instead,
+"Sealed: it cannot be shown" unless you word it. The state is said in words, after a mark of its own
+shape, never by color alone. The words reach AA contrast in every state, both themes and both modes.

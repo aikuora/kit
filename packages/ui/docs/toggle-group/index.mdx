@@ -1,0 +1,31 @@
+import * as examples from "./examples.tsx";
+
+# ToggleGroup
+
+A choice of one among a few options that applies at once, such as the range a chart shows, as
+buttons in one segmented track.
+
+## Usage
+
+`options` holds the options, each a `value` and a `label`, and `label` names the group. The group
+keeps the chosen value itself, `defaultValue` or else the first; one option is always chosen, so
+pressing the chosen one again keeps it. The chosen option is lit as a chosen tab is.
+
+<Example of={examples.Range} title="A range" />
+
+### Kept by the page
+
+`value` and `onValueChange` keep the chosen value where the page wants it.
+
+<Example of={examples.Kept} title="The range a page keeps" />
+
+## API
+
+<Api of="ToggleGroup" />
+
+## Accessibility
+
+The group has the role `group`, named by `label`, and each option is a toggle button, the chosen one
+`aria-pressed`. Tab enters and leaves the group once; the arrows move between the options, from
+the last back to the first, without choosing; Enter or Space chooses the one focused, which draws
+the focus ring. The words reach AA contrast in both themes and both modes.

@@ -1,0 +1,62 @@
+import * as examples from "./examples.tsx";
+
+# Theming
+
+Every color, font, space and radius a component draws is one of the theme's custom properties, the
+`--ui-` properties. A theme declares all of them, so a nested theme never inherits a value from the
+one around it, and `tokenNames` lists them with their types.
+
+## The neutral theme and Aikuora's
+
+The neutral theme is in `styles.css` and draws wherever no theme is set: plain greys, one calm blue
+and the system's fonts. Aikuora's theme, `themes/aikuora.css`, holds the brand's tokens in dark and
+light, loads Hanken Grotesk and Fragment Mono, and carries the status colors: success in Moss,
+failure in Oxide and waiting in Ochre. Each theme has a danger fill, `--ui-danger`, with the ink drawn
+on it and its hovered and pressed steps, for the one action that destroys or takes something back;
+Aikuora's is its failure's Oxide.
+
+## Theme and mode
+
+`Theme` takes a `name`, a `mode` and `tokens`. The mode, dark or light, is set apart from the theme,
+and every theme works in both. Unset, each one is the nearest `Theme`'s; with none around, the
+theme's own default draws, which is dark for Aikuora's and light for the neutral one. The package
+never follows the operating system: the choice of mode is yours, and this site's mode control in the
+header is that choice for every page.
+
+<Example of={examples.ThemeAndMode} title="Two themes, each in its own mode" />
+
+## Overriding tokens
+
+`tokens` sets any `--ui-` property for the subtree of that `Theme` alone, and the values derived
+from it follow: a new `--ui-accent` also changes the accent's hover, pressed and focus colors, though the ink drawn on it is yours to set with `--ui-on-accent`. The four colors a chart draws its
+series in, `--ui-chart-1` to `--ui-chart-4`, are the accent's mark and its hue turned by 90, 180
+and 270 degrees, so the whole palette follows the accent and keeps in harmony with it; each of the
+three also takes a lightness away from the mark's. With each theme's own accent and the accents on
+these pages, the series stay told apart, also with color blindness, and the three turned hues stand
+at 3:1 on the ground; an accent of your own, other than these, can bring two series close. Browsers
+that can't derive one color from another with `mod()`, such as Chrome before 125 or Safari before
+18, draw the three as the theme's own accent gives them, whatever the accent. The
+four levels a heatmap draws how much a cell holds in, `--ui-chart-level-1` to `--ui-chart-level-4`,
+are steps of the mark toward the ink, one hue, so more reads as more of one thing.
+
+<Example of={examples.OverriddenTokens} title="An accent and a radius of your own" />
+
+## With Tailwind
+
+`theme.css` maps the tokens into a Tailwind 4 builder's own namespaces, so inside a nested `Theme`
+the builder's `bg-surface-1`, `text-ink`, `rounded-ui-md` or `p-ui-4` draws that theme's token.
+
+```css
+@import "tailwindcss";
+@import "@aikuora/ui/theme.css";
+```
+
+## API
+
+<Api of="Theme" />
+
+## Accessibility
+
+Every text of both themes reaches WCAG AA contrast in both modes, and the focus ring of every
+interactive part is visible in all of them. A token you override is yours to check: the contrast
+of a new accent against the ink drawn on it is not tested for you.

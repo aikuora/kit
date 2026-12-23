@@ -1,0 +1,27 @@
+import * as examples from "./examples.tsx";
+
+# Disclosure
+
+Detail folded away under one line, open on demand, so it is there for whoever wants it and never in
+the way of the decision.
+
+## Usage
+
+`Disclosure.Root` holds the detail, closed unless `defaultOpen` or `open` says otherwise.
+`Disclosure.Trigger` is the line that opens it: a glyph and its words, then `hint`, who the detail is
+for, said while it is closed, and a chevron that turns down as it opens. `Disclosure.Panel` holds
+the detail; the rows of a <Doc to="/facts/">Facts</Doc> list with `layout="table"` suit it.
+
+<Example of={examples.Folded} title="Technical details, folded" />
+<Example of={examples.Open} title="Technical details, open" />
+
+## API
+
+<Api of="Disclosure" />
+
+## Accessibility
+
+The trigger is a button, reached with Tab and pressed with Enter or Space; it draws the theme's
+focus ring, says with `aria-expanded` whether the detail is open, and names the panel it controls.
+A closed panel leaves the page. The words reach AA contrast open and closed, in both themes and both
+modes.

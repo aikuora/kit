@@ -1,0 +1,51 @@
+import * as examples from "./examples.tsx";
+
+# LineChart
+
+How one to four values went over a run of periods, such as the runs of each day, as lines over a
+value axis, the period that matters marked on the first line.
+
+## Usage
+
+`categories` names each period, the oldest first, and `series` holds one to four series, each a
+`key`, a `label` and one value per category, drawn as a line in its chart color with a legend centered
+under the chart when there are two or more. `unit` says what the values are and `label` names the chart.
+The axes are those of the <Doc to="/bar-chart/">BarChart</Doc>: from zero to a round value past the
+highest, named at round values, the categories that fit named under the plot.
+
+`mark` is the index of the category that matters, such as today: a dot in a ring marks the first
+series there, and its name is in the ink.
+
+<Example of={examples.Runs} title="Runs per day" />
+
+### As an area
+
+`shape="area"` lays a faint fill of each series' color under its line, for a total that grows, such
+as time spent.
+
+<Example of={examples.Area} title="Time spent per day" />
+
+### Periods that are over
+
+Without `mark` no category is marked, for a chart whose periods are all over.
+
+<Example of={examples.Past} title="Approval rate by month" />
+
+### Density
+
+`density` sets how much room the chart takes. `comfortable`, the default, draws it 224 px tall with
+its value axis named at about three round steps, so its guides stand well apart; `compact` draws it
+128 px tall at about four, for a small place such as a card or the side of a panel.
+
+<Example of={examples.Compact} title="Approval rate by month, compact" />
+
+## API
+
+<Api of="LineChart" />
+
+## Accessibility
+
+The chart is a `figure` named by `label`. What it draws and its legend are hidden from a screen
+reader, which reads every series and its values from a table in their place, the marked column
+`aria-current`. The lines reach 3:1 contrast on the ground and the words AA in both themes and both
+modes. In forced colors every line takes the text color and the area's fill goes.

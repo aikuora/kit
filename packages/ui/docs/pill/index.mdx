@@ -1,0 +1,28 @@
+import * as examples from "./examples.tsx";
+
+# Pill
+
+A small round chip that reports a status with a mark and a label.
+
+## Usage
+
+`Pill.Root` takes a `status`: `neutral`, `success`, `failure` or `waiting`. Each status has a mark
+of its own shape, a dot, a tick, a cross and a clock, so the color is never the only sign. The
+statuses use the theme's status colors: success in Moss, failure in Oxide and waiting in Ochre in
+Aikuora's theme.
+
+<Example of={examples.Statuses} title="Statuses" />
+
+`statusLabel` sets the words a screen reader says for the mark, which default to the status's own.
+
+<Example of={examples.Described} title="Words for the mark" />
+
+## API
+
+<Api of="Pill" />
+
+## Accessibility
+
+The mark is an image with words for a screen reader, and its shape tells the four statuses apart
+without color. The label and the mark reach AA contrast for text and for graphics in both themes
+and both modes.

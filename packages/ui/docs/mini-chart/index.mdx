@@ -1,0 +1,31 @@
+import * as examples from "./examples.tsx";
+
+# MiniChart
+
+A small drawing of a few values beside the words they belong to, such as the runs of the last week
+in a row of a table: no axis and no legend, only the shape of how it went.
+
+## Usage
+
+`values` holds the values, the oldest first, `unit` says what they are and `label` names what they
+measure. It is 88 by 24 pixels, inline, so it sits in a line of text. `shape` is `line`, the
+default, `area`, a line with a faint fill under it, or `bar`, a bar per value in the dim line.
+
+<Example of={examples.Shapes} title="Each shape" />
+
+### The value that matters
+
+`mark` is the index of the value said, the last by default. In a bar chart its bar is drawn in the
+first chart color.
+
+<Example of={examples.Marked} title="The busiest day marked" />
+
+## API
+
+<Api of="MiniChart" />
+
+## Accessibility
+
+The drawing is hidden from a screen reader, which reads the label and the marked value in its place,
+as "Runs: 431", in the language of the <Doc to="/locale/">Locale</Doc> around it. Its marks reach
+3:1 contrast on the ground in both themes and both modes; in forced colors they take the text color.

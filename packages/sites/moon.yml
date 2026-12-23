@@ -1,0 +1,49 @@
+# `@aikuora/sites`' own tasks: its build, which is what npm would receive, its types and its tests.
+layer: "library"
+
+project:
+  title: "sites"
+  description: "What every Aikuora site shares: its shell and its documentation layout."
+
+taskOptions:
+  shell: false
+
+tasks:
+  # tsc writes the code; Vite and Tailwind write `styles.css` from the classes the components use.
+  # The package imports `@aikuora/ui` as a builder does, through its built files.
+  build:
+    script: >-
+      rm -rf dist && pnpm exec tsc -p tsconfig.build.json && pnpm exec vp build
+    deps: ["ui:build"]
+    inputs:
+      - "src/**/*"
+      - "build/**/*"
+      - "package.json"
+      - "vite.config.ts"
+      - "tsconfig*.json"
+      - "/tsconfig.json"
+    outputs: ["dist"]
+
+  typecheck:
+    command: "pnpm exec tsc --noEmit -p tsconfig.json"
+    deps: ["ui:build"]
+    inputs:
+      [
+        "src/**/*",
+        "build/**/*",
+        "vite.config.ts",
+        "tsconfig*.json",
+        "/tsconfig.json",
+        "package.json",
+      ]
+
+  # What npm would receive: the built files, the manifest and the license, nothing else.
+  pack:
+    command: "node ../../tools/packages/main.ts pack ."
+    deps: ["~:build"]
+    inputs: ["dist/**/*", "package.json", "LICENSE", "/tools/packages/**/*"]
+
+  test:
+    command: "pnpm exec vp test run"
+    deps: ["ui:build", "ui:browsers"]
+    inputs: ["src/**/*", "vite.config.ts", "package.json", "/pnpm-lock.yaml"]

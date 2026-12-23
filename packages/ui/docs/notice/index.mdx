@@ -1,0 +1,24 @@
+import * as examples from "./examples.tsx";
+
+# Notice
+
+A line of words on a faint tint of a status, after a glyph, for what holds on the thing around it.
+
+## Usage
+
+`Notice.Root` holds the words and takes a `status`: `neutral`, `success`, `failure` or `waiting`,
+which tints its ground. `Notice.Icon` holds a glyph before the words, in the status's ink.
+
+<Example of={examples.Blocked} title="An action that cannot run" />
+<Example of={examples.Statuses} title="Statuses" />
+
+## API
+
+<Api of="Notice" />
+
+## Accessibility
+
+A notice is part of the page, read where it sits: it is not a live region, so nothing is announced
+when it appears. Its words carry the meaning, so its glyph is hidden from a screen reader. The words
+are in the ink, which reaches AA contrast on every tint, on the page and on a surface, in both themes
+and both modes; the glyph, in the status's ink, reaches 3:1.

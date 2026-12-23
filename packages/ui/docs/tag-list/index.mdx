@@ -1,0 +1,23 @@
+import * as examples from "./examples.tsx";
+
+# TagList
+
+The pieces of something as small tags, each a name and a hint under it: the data an action sends,
+the fields a form holds.
+
+## Usage
+
+`TagList.Root` holds the tags, each `TagList.Item` one piece, made of a `TagList.Name` and, if it
+needs one, a `TagList.Hint`. The tags wrap as the room allows.
+
+<Example of={examples.Sent} title="What an action sends" />
+<Example of={examples.NamesOnly} title="Names alone" />
+
+## API
+
+<Api of="TagList" />
+
+## Accessibility
+
+The tags are a list, so a screen reader says how many there are and reads each name with its hint.
+Every word reaches AA contrast in both themes and both modes.

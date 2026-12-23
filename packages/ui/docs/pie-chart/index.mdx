@@ -1,0 +1,33 @@
+import * as examples from "./examples.tsx";
+
+# PieChart
+
+How a whole splits into two to four parts, as slices of a circle 160 pixels across, with a legend
+that says each part's share.
+
+## Usage
+
+`segments` holds two to four parts, each a `key`, a `label` and a value, and `unit` says what the
+values are. Each slice is as wide as its share, in its chart color, the first from the top and the
+others clockwise, with a gap between slices. The legend under it is that of
+the <Doc to="/segmented-bar/">SegmentedBar</Doc>. Where the shares must be compared closely, the
+segmented bar reads better: a length is judged more surely than an angle.
+
+<Example of={examples.Pie} title="Publications by language" />
+
+### As a donut
+
+`shape="donut"` draws a ring 16 pixels thick, its middle open.
+
+<Example of={examples.Donut} title="Answers this week" />
+
+## API
+
+<Api of="PieChart" />
+
+## Accessibility
+
+The chart is a `figure` named by `label`. The drawing is hidden from a screen reader, which reads
+the legend: each part's label, its share and its value. The slices reach 3:1 contrast on the ground
+and the words AA in both themes and both modes. In forced colors each slice takes the text color,
+and the gaps keep them apart.

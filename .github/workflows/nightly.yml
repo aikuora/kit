@@ -62,6 +62,10 @@ jobs:
           save-if: false
       - if: steps.compare.outputs.changed == 'true'
         run: pnpm install --frozen-lockfile
+      # The tests of `ui`, `sites` and the documentation, which check runs, draw in Chromium, with
+      # the runner's libraries it needs.
+      - if: steps.compare.outputs.changed == 'true'
+        run: pnpm --filter @aikuora/ui exec playwright install --with-deps chromium
       # moon skips a task marked runInCI: false whenever CI is set, as GitHub Actions sets it, and
       # check, coverage, packages-coverage and links-external are; unsetting CI makes this run every
       # one it names. repo:coverage measures the Rust tests' line coverage with cargo-llvm-cov, and

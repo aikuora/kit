@@ -1,0 +1,55 @@
+import * as examples from "./examples.tsx";
+
+# Dialog
+
+A box over the page that asks for one thing before the page goes on: a confirmation, or a short
+task.
+
+## Usage
+
+`Dialog.Root` holds the dialog's state, `Dialog.Trigger` opens it and `Dialog.Popup` is its box,
+with a `Dialog.Title`, a `Dialog.Description` and a `Dialog.Footer` of actions; `Dialog.Close`
+closes it. The trigger and the close button take any button's look through `render`.
+
+<Example of={examples.Confirm} title="Confirming a rejection" />
+
+### Where it draws
+
+The box is drawn at the end of the document, over the theme's scrim, yet in the theme, the mode and
+the overrides of the `Theme` around its trigger: a dialog opened from the neutral theme is neutral.
+`size` sets its width; `placement="top"` sets it high, for a dialog whose height changes as it is
+used, as the <Doc to="/command/">command palette</Doc>'s does.
+
+### An action that cannot be undone
+
+A dialog that confirms something destructive, such as revoking a key, says what will happen in
+plain words, and its action is a <Doc to="/button/">Button</Doc> of the `danger` variant, beside a
+way out.
+
+<Example of={examples.Revoke} title="Revoking a key" />
+
+### A sheet at the side
+
+`placement="side"` draws the box as a sheet at the end of the screen, as tall as it, for a list a
+person goes through, such as an inbox; on a phone it covers the whole screen. `Dialog.Header` holds
+its title and what sits beside it, and `size="lg"` draws that title as a display line, as it does
+for the question of the dialog above; `Dialog.Body` holds the rest and scrolls when it is taller
+than the screen, and `Dialog.Footer` stays at its foot, under a rule.
+
+<Example of={examples.Sheet} title="An inbox" />
+
+### Open and closed in your own state
+
+`open` with `onOpenChange` hold whether it is open in your own state, so it can open from something
+that is not its trigger and close when its task is done.
+
+## API
+
+<Api of="Dialog" />
+
+## Accessibility
+
+The box is a `dialog` named by its title and described by its description. It is modal: while it
+is open the page behind it is inert, and the focus moves into it and stays there. Escape, a press
+outside it or its close button closes it, and the focus goes back to what opened it. Its words
+reach AA contrast on its surface in both themes and both modes.

@@ -1,0 +1,26 @@
+import * as examples from "./examples.tsx";
+
+# Example
+
+A live example with its source: what a component draws and the code that draws it, in two tabs under
+a title. Every example of this documentation is one.
+
+## Usage
+
+`Example.Root` is the frame, with its `title`, the Preview and Code tabs, and, on the code's tab, a
+button that copies the code. `Example.Preview` is the stage the live example draws on; `render` draws
+the stage as a `Theme`, so the example draws in the theme, the mode and the accent you give it.
+`Example.Code` holds the source, such as a `CodeBlock.Pre`.
+
+<Example of={examples.Accent} title="An example in an example" />
+
+## API
+
+<Api of="Example" />
+
+## Accessibility
+
+The example is a `figure` named by its title. Its tabs are a `tablist` named after it, which the arrow
+keys move through; the code stays in the page while the preview shows, so a search of the page finds
+it. The copy button says "Copied" when it has copied, to the eye and, through a `status`, to a screen
+reader. Its words reach AA contrast in both themes and both modes.

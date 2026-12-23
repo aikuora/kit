@@ -42,3 +42,10 @@ node_modules/
 # The SDKs' builds and the types they generate from the contracts
 /sdks/*/*/dist/
 /sdks/*/*/src/generated/
+# The React packages' builds, as npm receives them, and each documentation's static site
+/packages/*/dist/
+/packages/*/docs/dist/
+# What Vitest writes beside the packages' browser tests, such as a failing test's screenshot
+/packages/*/.vitest/
+# TanStack Start writes the documentation's route tree whenever it builds or serves it
+/packages/ui/docs/src/routeTree.gen.ts

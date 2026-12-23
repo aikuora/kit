@@ -1,5 +1,5 @@
 //! Suppressions the first fixtures did not plant: a skipped ban tree, an advisory osv-scanner
-//! ignores, and guarded lints silenced outside the crate or the file allowed to silence them.
+//! ignores, and guarded lints silenced outside the crates allowed to silence them, or anywhere.
 
 #[expect(
     dead_code,
@@ -55,29 +55,15 @@ fn fails_on_printing_allowed_outside_a_command_line() -> Result<()> {
 }
 
 #[test]
-fn fails_on_unsafe_code_allowed_outside_the_kept_components_adapter() -> Result<()> {
+fn fails_on_unsafe_code_allowed_anywhere() -> Result<()> {
     assert_fails(
         "reasons",
-        "fail-unsafe-code-outside-its-file",
+        "fail-unsafe-code",
         &Expected {
             rule: "exception-outside-its-crate",
-            path: Some("services/sandbox/src/lib.rs"),
+            path: Some("crates/sample/src/lib.rs"),
             line: Some(4),
             mentions: Some("unsafe_code"),
-        },
-    )
-}
-
-#[test]
-fn deny_fails_when_rig_core_brings_its_own_http_client() -> Result<()> {
-    assert_fails(
-        "deny",
-        "fail-rig-core-with-its-own-http-client",
-        &Expected {
-            rule: "feature-banned",
-            path: None,
-            line: None,
-            mentions: Some("reqwest"),
         },
     )
 }

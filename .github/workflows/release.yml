@@ -1,0 +1,141 @@
+# Merging release-please's pull request tags each package that changed, and those tags start this
+# workflow on their own: release-please pushes them with the token of a GitHub App, since a tag
+# pushed with the workflow's own token starts no workflow. Each tag starts one run, which releases
+# only the package its tag names. `suite` runs every check and test, the end-to-end test included,
+# and packs that package; only if it passes does `publish` send that tarball to npm and publish the
+# tag's draft Release. `publish` alone holds the token npm trusts, and it runs in the `release`
+# environment, which only release tags may use. A failure publishes nothing, and its draft Release
+# stays a draft. Started by hand, from a branch or a tag, the suite runs only as a rehearsal: only
+# a tag's push names a package, so `publish` is skipped, and from a branch the environment would
+# refuse it anyway.
+name: release
+
+on:
+  push:
+    # The packages' release tags. The same patterns are in the `tag` step below and in the
+    # `release` environment's tag policy, and all three change together.
+    tags: ['sdk-v*', 'client-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Runs of the same tag's push never overlap and a run in progress is never cancelled, so two runs
+# never publish the same version at once, and npm refuses a version already published. A
+# rehearsal has a group of its own, and gives way to a newer one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  NEXTEST_PROFILE: ci
+
+jobs:
+  suite:
+    name: every check and test, and the package
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history and the tags, which the secrets check and `published` read.
+          fetch-depth: 0
+          persist-credentials: false
+      # The tag whose push started the run names the package and its folder: `sdk-v0.1.0` is
+      # sdks/typescript/sdk at 0.1.0, and `client-v0.1.0` is sdks/typescript/client at 0.1.0. A run
+      # started by hand names none, so it publishes nothing.
+      - id: tag
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$EVENT" != push ]; then
+            echo "::notice::Started by hand: the suite runs as a rehearsal, and nothing is published"
+            exit 0
+          fi
+          case "$REF_NAME" in
+            sdk-v*) folder=sdks/typescript/sdk ;;
+            client-v*) folder=sdks/typescript/client ;;
+            *) echo "::error::$REF_NAME is not a release tag of a package"; exit 1 ;;
+          esac
+          echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "folder=$folder" >> "$GITHUB_OUTPUT"
+      # Ubuntu 24.04 forbids unprivileged user namespaces through AppArmor, and Chrome's sandbox,
+      # which renders the diagrams repo:diagrams compiles, needs one. The runner is thrown away
+      # after the job, so lifting the restriction here touches nothing else.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: ./.github/actions/rust
+      # No cache: what is published is built only from the lockfile and the tagged commit.
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          auto-install: true
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      # repo:check runs every check and test, and its `typecheck` builds both packages; repo:e2e
+      # deploys with them against the engine. moon skips a task marked runInCI: false, as
+      # repo:check is so `moon ci` never runs everything, whenever CI is set, so this step unsets
+      # it.
+      - run: env -u CI moon run --force repo:check repo:e2e
+      # The version published is the one release-please tagged, or nothing is.
+      - if: steps.tag.outputs.tag != ''
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          FOLDER: ${{ steps.tag.outputs.folder }}
+        run: |
+          version=$(node -p "require('./$FOLDER/package.json').version")
+          test "${TAG%-v*}-v$version" = "$TAG"
+          pnpm --dir "$FOLDER" pack --pack-destination "$RUNNER_TEMP/package"
+      - if: steps.tag.outputs.tag != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: publish to npm
+    needs: suite
+    # A rehearsal names no tag, so it skips this job and ends green.
+    if: needs.suite.outputs.tag != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    # GitHub lets only release tags use this environment, and npm's trusted publisher names it.
+    environment: release
+    permissions:
+      # Publishes the tag's draft Release.
+      contents: write
+      # npm's trusted publishing: npm trusts this job's OIDC token, so no npm token exists, and it
+      # signs the package's provenance with it.
+      id-token: write
+    env:
+      TAG: ${{ needs.suite.outputs.tag }}
+    steps:
+      - run: |
+          if [ -z "$TAG" ]; then
+            echo "::error::No release tag: nothing to publish"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          cache: false
+      - run: proto install node && proto install npm
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package
+      # The tag's draft Release must exist before anything is published, so a release-please run
+      # that pushed the tag but never drafted its Release publishes nothing.
+      - run: test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: npm publish "$RUNNER_TEMP"/package/*.tgz --access public --provenance
+      - run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+        env:
+          GH_TOKEN: ${{ github.token }}

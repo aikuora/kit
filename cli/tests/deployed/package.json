@@ -1,0 +1,16 @@
+{
+  "name": "deployed",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The deploy end-to-end test's project: the notes connector, whose host its build reads, and the add_note tool, written with @aikuora/sdk.",
+  "main": "index.ts",
+  "dependencies": {
+    "@aikuora/sdk": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "vite": "8.4.2"
+  }
+}

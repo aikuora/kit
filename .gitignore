@@ -32,7 +32,13 @@ $RECYCLE.BIN/
 # Goal worktrees
 .worktrees/
 
-# Rust, moon and Node build outputs and caches
+# Rust, moon and Node build outputs and caches, and the engine's checkout, which
+# tools/engine/engine.sh makes in target/engine
 /target/
 .moon/cache/
 node_modules/
+# A project's build, as the SDK's build writes it
+.aikuora/
+# The SDKs' builds and the types they generate from the contracts
+/sdks/*/*/dist/
+/sdks/*/*/src/generated/

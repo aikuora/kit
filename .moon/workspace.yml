@@ -1,6 +1,8 @@
-# `repo`, at the root, holds the checks and tests of the one Rust workspace and its units.
+# `repo`, at the root, holds the checks and tests of the one Rust workspace and its units; `engine`
+# runs the engine the repository is tested against, on this machine.
 projects:
   repo: '.'
+  engine: 'tools/engine'
 
 vcs:
   client: 'git'

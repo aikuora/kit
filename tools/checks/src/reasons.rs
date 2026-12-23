@@ -26,9 +26,11 @@ const LINT_ATTRIBUTES: [&str; 4] = [
 /// Attributes that can carry a lint attribute under a condition, as `cfg_attr(..., expect(...))`.
 const CONDITIONAL_ATTRIBUTES: [&str; 2] = [concat!("#[", "cfg_attr("), concat!("#![", "cfg_attr(")];
 
-/// Comments that silence a devtool, Oxlint, which also obeys `eslint-` comments, or TypeScript's
-/// compiler; each needs ` -- <reason>` after it, since neither tool asks for one.
-const COMMENT_MARKERS: [&str; 8] = [
+/// Comments that silence a devtool, Oxlint, which also obeys `eslint-` comments, TypeScript's
+/// compiler, or Oxfmt, which also obeys Prettier's; each needs ` -- <reason>` after it, since none
+/// of them asks for one. Oxfmt obeys its comment only when the comment holds nothing else, so its
+/// reason follows on the same line in a second comment.
+const COMMENT_MARKERS: [&str; 11] = [
     concat!("jscpd", ":ignore-start"),
     concat!("#lizard", " forgives"),
     concat!("betterleaks", ":allow"),
@@ -37,6 +39,9 @@ const COMMENT_MARKERS: [&str; 8] = [
     concat!("eslint", "-disable"),
     concat!("@ts", "-expect-error"),
     concat!("@ts", "-ignore"),
+    concat!("@ts", "-nocheck"),
+    concat!("oxfmt", "-ignore"),
+    concat!("prettier", "-ignore"),
 ];
 
 /// Where the fixtures of the checks' own tests plant suppressions without reasons on purpose.

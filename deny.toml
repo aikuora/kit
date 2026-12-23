@@ -37,29 +37,23 @@ allow = [
 multiple-versions = "allow"
 wildcards = "deny"
 allow-wildcard-paths = true
-# The engine's own bans, which the checks' fixture tests prove one by one. Each banned crate may be
-# used only by its wrappers, the crates that hold that permission: egress reaches external systems
-# and model providers, `link` reaches the endpoints the operator configures, vault's key provider
-# reaches the key service, and telemetry exports traces. The exporter's own parents are confirmed
-# with `cargo deny check bans` when its features are set.
+# Kit's own bans, which the checks' fixture tests prove one by one. An HTTP client may be used only
+# by its wrapper `link`, which reaches the one base URL its caller configures, and TLS is served only
+# through `link`'s listener. Kit makes no model call and exports no telemetry, so rig and
+# OpenTelemetry are banned outright: model calls leave only through the engine.
 deny = [
-  { crate = "rig-core", wrappers = ["egress"], reason = "model calls leave only through egress" },
-  { crate = "reqwest", wrappers = ["egress", "link", "vault-key-provider", "opentelemetry-otlp"], reason = "HTTP leaves only through egress or a named adapter" },
-  { crate = "ureq", wrappers = ["egress", "link", "vault-key-provider", "opentelemetry-otlp"], reason = "HTTP leaves only through egress or a named adapter" },
-  { crate = "isahc", wrappers = ["egress", "link", "vault-key-provider", "opentelemetry-otlp"], reason = "HTTP leaves only through egress or a named adapter" },
-  { crate = "surf", wrappers = ["egress", "link", "vault-key-provider", "opentelemetry-otlp"], reason = "HTTP leaves only through egress or a named adapter" },
-  { crate = "attohttpc", wrappers = ["egress", "link", "vault-key-provider", "opentelemetry-otlp"], reason = "HTTP leaves only through egress or a named adapter" },
-  { crate = "tokio-rustls", wrappers = ["link", "hyper-rustls", "reqwest"], reason = "a unit serves TLS only through link's one listener" },
-  { crate = "opentelemetry", wrappers = ["telemetry", "tracing-opentelemetry", "opentelemetry_sdk", "opentelemetry-proto", "opentelemetry-otlp"], reason = "telemetry goes through the telemetry crate" },
-  { crate = "opentelemetry_sdk", wrappers = ["telemetry", "tracing-opentelemetry", "opentelemetry-proto", "opentelemetry-otlp"], reason = "telemetry goes through the telemetry crate" },
-  { crate = "opentelemetry-otlp", wrappers = ["telemetry"], reason = "telemetry goes through the telemetry crate" },
-  { crate = "tracing-opentelemetry", wrappers = ["telemetry"], reason = "telemetry goes through the telemetry crate" },
+  { crate = "rig-core", reason = "model calls leave only through the engine" },
+  { crate = "reqwest", wrappers = ["link"], reason = "HTTP leaves only through link" },
+  { crate = "ureq", wrappers = ["link"], reason = "HTTP leaves only through link" },
+  { crate = "isahc", wrappers = ["link"], reason = "HTTP leaves only through link" },
+  { crate = "surf", wrappers = ["link"], reason = "HTTP leaves only through link" },
+  { crate = "attohttpc", wrappers = ["link"], reason = "HTTP leaves only through link" },
+  { crate = "tokio-rustls", wrappers = ["link", "hyper-rustls", "reqwest"], reason = "TLS is served only through link's one listener" },
+  { crate = "opentelemetry", reason = "Kit exports no telemetry" },
+  { crate = "opentelemetry_sdk", reason = "Kit exports no telemetry" },
+  { crate = "opentelemetry-otlp", reason = "Kit exports no telemetry" },
+  { crate = "tracing-opentelemetry", reason = "Kit exports no telemetry" },
 ]
-
-# rig sends through egress's own transport, never through an HTTP client of its own.
-[[bans.features]]
-crate = "rig-core"
-deny = ["reqwest"]
 
 [sources]
 unknown-registry = "deny"

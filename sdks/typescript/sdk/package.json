@@ -1,0 +1,49 @@
+{
+  "name": "@aikuora/sdk",
+  "version": "0.0.0",
+  "description": "Write an Aikuora Engine project in TypeScript: its connectors, its tools, its agents with their models and providers, and the build that bundles them.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aikuora/kit.git",
+    "directory": "sdks/typescript/sdk"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "generate": "jco guest-types ../../../contracts/engine/tool.wit -n project -o src/generated/wit > /dev/null && json2ts -i ../../../contracts/engine/project.schema.json -o src/generated/project.ts --no-bannerComment --maxItems=-1",
+    "build": "pnpm run generate && tsc -p tsconfig.build.json",
+    "prepublishOnly": "pnpm run build"
+  },
+  "peerDependencies": {
+    "vite": "^8.4.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@bytecodealliance/jco": "1.43.0",
+    "@types/node": "26.6.12",
+    "json-schema-to-typescript": "16.0.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "zod": "4.6.7"
+  }
+}

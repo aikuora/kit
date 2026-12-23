@@ -1,0 +1,10 @@
+{
+  "name": "sample-web",
+  "private": true,
+  "type": "module",
+  "description": "A sample example's app written for the client's first release.",
+  "dependencies": {
+    "@aikuora/client": "^0.1.0",
+    "react": "19.3.1"
+  }
+}

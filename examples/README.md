@@ -1,0 +1,65 @@
+# examples
+
+Project codebases a builder copies to start a project, each showing one feature of Aikuora Engine
+at its own level, and no two showing the same. `aikuora init` copies them as templates from `main`
+of `aikuora/kit`, so a change merged here reaches the next `aikuora init` with no release of
+anything.
+They serve flow 2, deploying a project.
+
+| Example | The feature it shows |
+|---|---|
+| [starter](starter/aikuora) | A tool reads an external system with a credential it never sees: who the GitHub account is. `aikuora init` copies it when no template is named |
+| [notes](notes/README.md) | An agent that adds and lists notes: its write's text travels as a declared fact, the value an approval shows. Its web app signs an end user in at the project's provider, and its server trades their ID token for a platform token with the app's secret, through `@aikuora/client`, so they talk to the agent as themselves and approve each write it asks for from the exact effect the platform shows, which `@aikuora/client/react` draws. A project admin adds the app through a governance client by its client id at the provider; the secret it shows them then goes in the file `NOTES_APP_SECRET_FILE` names, on the app's server |
+
+## How it works
+
+`examples/<name>/aikuora/` is the `aikuora/` folder a builder gets from that example, and
+`examples/<name>/apps/` holds the apps an example talks to its project with, each with its own
+`package.json`, which a builder copies beside `aikuora/` themselves, since `aikuora init` copies only
+`aikuora/`. The `aikuora/` folder's `package.json` names its entry file as `main`, the Node range it runs
+with, and `@aikuora/sdk` with Vite, which `aikuora deploy` runs, and its `description` says the
+feature the example shows, the line `aikuora init --template` lists it with. An example pins no pnpm
+version (`packageManager`), so a builder installs it with the pnpm they have: pnpm 10 cannot switch
+to a pinned pnpm 12.
+
+An example is never tagged, released or published. Its `aikuora/package.json` carries its own `version`,
+raised when the example or one of its apps gains or loses something. Each `package.json`, the
+`aikuora/` folder's and each app's, names the range it is written for of each package it uses:
+`@aikuora/sdk` `^0.1.0` in `notes`' `aikuora/` and in `starter`'s, and `@aikuora/client`
+`^0.1.0` in the notes web app. A published version or the package's next release must satisfy each range, so a copy installs
+as it is: an example that uses what a package has on `main` but has not published asks for that
+next release, and a fresh copy of it cannot install until that release is published (`published`
+in [docs/checks.md](../docs/checks.md) says how the next release is worked out). In this
+repository, `pnpm-workspace.yaml` overrides both packages with `workspace:*`, so each example and
+each app builds with the packages of the same commit while its `package.json` keeps its ranges.
+
+To try an example with packages not published yet, this repository's own, a builder uses the same
+kind of override in their own repository, pointing to this repository's packages after `pnpm
+--filter @aikuora/sdk --filter @aikuora/client run build`, without editing the copied files: a
+`pnpm-workspace.yaml` beside `aikuora/` with
+
+```yaml
+packages:
+  - "aikuora"
+  - "apps/*"
+overrides:
+  "@aikuora/sdk": "link:<this repository>/sdks/typescript/sdk"
+  "@aikuora/client": "link:<this repository>/sdks/typescript/client"
+```
+
+## Contracts
+
+Each example writes the engine's project format, `contracts/engine/project.schema.json`, through
+`@aikuora/sdk`, and the notes web app calls the platform API, `contracts/engine/platform.openapi.json`,
+through `@aikuora/client`; it owns none.
+
+## Tests
+
+`moon run repo:typecheck` checks every example and its apps against the packages of the same
+commit, `moon run repo:notes-web-test` runs the notes web app's tests, its server's against
+stand-ins of the provider and the platform, `moon run repo:notes-web-build` builds its pages,
+`moon run repo:e2e` deploys each example's `aikuora/`, as a project of its own, with the packages of the
+same commit, on the engine `tools/engine/engine.sh` pins (`cli/tests/e2e_deploy.rs`), and
+`moon run repo:published` fails on an example without a version of its own, or whose range of
+`@aikuora/sdk` or `@aikuora/client`, in its `aikuora/` or one of its apps, neither a published version
+nor the package's next release satisfies.

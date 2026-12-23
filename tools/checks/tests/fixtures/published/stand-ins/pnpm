@@ -1,0 +1,24 @@
+#!/bin/sh
+# The registry as pnpm answers `view <package>@<range> version --json`, with 0.0.9 and 0.1.0 of
+# @aikuora/sdk published and @aikuora/client never; any other command is refused, so the check is
+# held to that one question.
+if [ "$#" -ne 4 ] || [ "$1" != view ] || [ "$3" != version ] || [ "$4" != --json ]; then
+  echo "stand-in pnpm: unexpected command: $*" >&2
+  exit 2
+fi
+case "$2" in
+  "@aikuora/sdk@^0.1.0") echo '"0.1.0"' ;;
+  "@aikuora/sdk@>=0.0.9") printf '[\n  "0.0.9",\n  "0.1.0"\n]\n' ;;
+  "@aikuora/client@"*)
+    echo '{"error":{"code":"ERR_PNPM_FETCH_404","message":"GET https://registry.npmjs.org/@aikuora%2fclient: Not Found - 404"}}'
+    exit 1
+    ;;
+  "@aikuora/sdk@workspace:*")
+    echo '{"error":{"code":"ERR_PNPM_INVALID_PACKAGE_NAME","message":"This command only supports registry packages."}}'
+    exit 1
+    ;;
+  *)
+    echo "{\"error\":{\"code\":\"ERR_PNPM_PACKAGE_NOT_FOUND\",\"message\":\"No matching version found for $2\"}}"
+    exit 1
+    ;;
+esac

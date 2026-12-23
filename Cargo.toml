@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["tools/checks"]
+members = ["cli", "crates/*", "tools/checks", "tools/keys", "tools/schema"]
 # The fixtures are minimal repositories the checks' tests copy and judge, not members.
 exclude = ["tools/checks/tests/fixtures"]
 
@@ -11,8 +11,31 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1.0.105"
+axum = "0.8.9"
+# Sealed bytes in JSON, as unpadded base64url, and the request keys `tools/keys` writes, as base64.
+base64 = "0.23.1"
+# HPKE seals credentials, pinned exactly since its suite is part of the published sealed format:
+# only X25519, HKDF-SHA256 and AES-128-GCM, with the operating system's random source.
+hpke = { version = "=0.15.3", default-features = false, features = ["alloc", "getrandom", "x25519", "aes"] }
+# Contract tests only; without its default features it fetches no schema over the network or
+# from files.
+jsonschema = { version = "0.65.0", default-features = false }
+link = { path = "crates/link" }
+protocol = { path = "crates/protocol" }
+# The throwaway authorities and certificates of `link`'s TLS tests, which `tools/keys` makes as it
+# makes an installation's; only on aws-lc-rs, writing PEM.
+rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
+# HTTP only through `link`, without proxies or redirects; TLS only through `link`'s `tls` feature.
+reqwest = { version = "0.13.5", default-features = false }
+# The sealed format's JSON Schema, generated from its type and compared with the engine's.
+schemars = "1.2.3"
+serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 thiserror = "2.0.21"
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros"] }
+# The TLS listener of `link`'s `serve` feature, the only crate that uses it, and only TLS 1.3 on
+# aws-lc-rs, the provider every client of `link` uses.
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["aws_lc_rs"] }
 
 # Every member inherits these with `[lints] workspace = true`; none may loosen them.
 [workspace.lints.rust]

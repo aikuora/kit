@@ -47,6 +47,12 @@
         "rust"
       ],
       "groupName": "Rust toolchain"
+    },
+    {
+      "matchDepNames": [
+        "https://github.com/aikuora/engine"
+      ],
+      "groupName": "Engine"
     }
   ],
   "customManagers": [
@@ -68,6 +74,16 @@
       ],
       "matchStrings": [
         "// renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[^\\n]*\"[a-z-]+==(?<currentValue>[^\"]+)\""
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "The engine's commit on main, which tools/engine/engine.sh checks out and the contract copies must equal; its own pull request, since a new commit may need new copies",
+      "managerFilePatterns": [
+        "/(^|/)tools/engine/engine\\.sh$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>git-refs) depName=(?<depName>\\S+) currentValue=(?<currentValue>\\S+)\\n[A-Z_]+=(?<currentDigest>[0-9a-f]{40})"
       ]
     }
   ]

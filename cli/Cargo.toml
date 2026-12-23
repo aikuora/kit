@@ -1,0 +1,58 @@
+[package]
+name = "cli"
+version = "0.0.0"
+description = "aikuora, the command line a builder starts, signs in, creates and deploys projects with."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+# `tests/stack.rs` is a module of the end-to-end test, not a test of its own, so the tests are
+# named below instead of found.
+autotests = false
+
+[[bin]]
+name = "aikuora"
+path = "src/main.rs"
+
+# The deploy's end-to-end test, which `moon run repo:e2e` runs against the engine.
+[[test]]
+name = "e2e_deploy"
+path = "tests/e2e_deploy.rs"
+
+[dependencies]
+anyhow.workspace = true
+# Sealed bytes in JSON, as unpadded base64url.
+base64.workspace = true
+clap = { version = "4.6.10", features = ["derive"] }
+# The hidden prompts for the operator credential and each OIDC client secret, and the list
+# `aikuora init --template` picks from.
+dialoguer = { version = "0.12.1", default-features = false, features = ["password"] }
+# Reading GitHub's archive of the templates in memory, only in `templates`' archive adapter.
+flate2 = "1.1.11"
+# Seals each OIDC client secret for the project's key, only in `projects`' sealer adapter.
+hpke.workspace = true
+keyring-core = "1.1.0"
+link = { workspace = true, features = ["tls"] }
+# The sealed format and its `info`, which the platform's credential store opens with.
+protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tar = { version = "0.4.46", default-features = false }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process", "sync", "time"] }
+
+# The system's own keychain on each platform, behind the `Keychain` port.
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+linux-keyutils-keyring-store = "1.0.0"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "1.1.0"
+
+[dev-dependencies]
+axum.workspace = true
+schema = { path = "../tools/schema" }
+
+[lints]
+workspace = true

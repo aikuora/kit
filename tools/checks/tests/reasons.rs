@@ -64,9 +64,10 @@ fn fails_on_betterleaks_allow_without_reason() -> Result<()> {
 
 #[test]
 fn fails_on_typescript_suppressions_without_reason() -> Result<()> {
-    // Oxlint's comment, ESLint's, which Oxlint also obeys, and the compiler's two, the last with a
-    // reason after a colon instead of ` -- `.
-    for line in [2, 4, 5, 7] {
+    // The compiler's file-wide comment, Oxlint's, ESLint's, which Oxlint also obeys, the compiler's
+    // other two, the last with a reason after a colon instead of ` -- `, and Oxfmt's and
+    // Prettier's, which Oxfmt also obeys.
+    for line in [2, 3, 5, 6, 8, 10, 15] {
         fails_at(
             "fail-typescript-suppression-without-reason",
             "web/sample.ts",

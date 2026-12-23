@@ -1,6 +1,5 @@
-//! Bans and licenses: HTTP clients and rig only inside the crates that hold that permission,
-//! OpenTelemetry only inside `telemetry`, and only the allowed licenses. Every case runs offline,
-//! with local crates named like the banned ones.
+//! Bans and licenses: HTTP clients only inside `link`, rig and OpenTelemetry nowhere, and only the
+//! allowed licenses. Every case runs offline, with local crates named like the banned ones.
 
 mod common;
 
@@ -25,7 +24,7 @@ fn fails_banning(case: &str, crate_name: &'static str) -> Result<()> {
 }
 
 #[test]
-fn passes_when_each_banned_crate_is_used_only_by_its_wrappers() -> Result<()> {
+fn passes_when_an_http_client_is_used_only_by_link() -> Result<()> {
     assert_passes(CHECK, "pass")
 }
 
@@ -55,17 +54,17 @@ fn fails_on_attohttpc_outside_its_wrappers() -> Result<()> {
 }
 
 #[test]
-fn fails_on_rig_outside_egress() -> Result<()> {
+fn fails_on_rig_anywhere() -> Result<()> {
     fails_banning("fail-rig-core-outside-its-wrappers", "rig-core")
 }
 
 #[test]
-fn fails_on_opentelemetry_outside_telemetry() -> Result<()> {
+fn fails_on_opentelemetry_anywhere() -> Result<()> {
     fails_banning("fail-opentelemetry-outside-its-wrappers", "opentelemetry")
 }
 
 #[test]
-fn fails_on_the_opentelemetry_sdk_outside_telemetry() -> Result<()> {
+fn fails_on_the_opentelemetry_sdk_anywhere() -> Result<()> {
     fails_banning(
         "fail-opentelemetry-sdk-outside-its-wrappers",
         "opentelemetry_sdk",
@@ -73,7 +72,7 @@ fn fails_on_the_opentelemetry_sdk_outside_telemetry() -> Result<()> {
 }
 
 #[test]
-fn fails_on_the_otlp_exporter_outside_telemetry() -> Result<()> {
+fn fails_on_the_otlp_exporter_anywhere() -> Result<()> {
     fails_banning(
         "fail-opentelemetry-otlp-outside-its-wrappers",
         "opentelemetry-otlp",
@@ -81,7 +80,7 @@ fn fails_on_the_otlp_exporter_outside_telemetry() -> Result<()> {
 }
 
 #[test]
-fn fails_on_tracing_opentelemetry_outside_telemetry() -> Result<()> {
+fn fails_on_tracing_opentelemetry_anywhere() -> Result<()> {
     fails_banning(
         "fail-tracing-opentelemetry-outside-its-wrappers",
         "tracing-opentelemetry",

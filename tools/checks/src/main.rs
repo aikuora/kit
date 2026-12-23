@@ -9,6 +9,7 @@ mod error;
 mod filesize;
 mod layers;
 mod lint_config;
+mod published;
 mod reasons;
 mod report;
 mod sources;
@@ -21,8 +22,7 @@ use std::process::ExitCode;
 use error::CheckError;
 use violation::Violation;
 
-const USAGE: &str =
-    "usage: checks <filesize|reasons|lint-config|complexity|duplication|clippy|deny|layers> <root>";
+const USAGE: &str = "usage: checks <filesize|reasons|lint-config|complexity|duplication|clippy|deny|layers|published> <root>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -45,7 +45,7 @@ fn main() -> ExitCode {
 
 type Check = fn(&Path) -> Result<Vec<Violation>, CheckError>;
 
-const CHECKS: [(&str, Check); 8] = [
+const CHECKS: [(&str, Check); 9] = [
     (filesize::RULE, filesize::run),
     (reasons::RULE, reasons::run),
     (lint_config::RULE, lint_config::run),
@@ -54,6 +54,7 @@ const CHECKS: [(&str, Check); 8] = [
     (clippy::RULE, clippy::run),
     (deny::RULE, deny::run),
     (layers::RULE, layers::run),
+    (published::RULE, published::run),
 ];
 
 fn run(check: &str, root: &Path) -> Result<Vec<Violation>, CheckError> {

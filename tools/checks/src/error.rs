@@ -11,6 +11,10 @@ pub enum CheckError {
     Tool { tool: String, detail: String },
     #[error("cannot use the file {path}: {source}")]
     File { path: String, source: io::Error },
+    #[error("invalid {path}: {detail}")]
+    InvalidConfig { path: String, detail: String },
+    #[error("cannot work out a package's next release: {0}")]
+    NextRelease(String),
 }
 
 impl CheckError {

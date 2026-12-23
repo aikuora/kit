@@ -1,6 +1,6 @@
-// Vite+ runs Oxfmt and Oxlint on the repository's TypeScript with the limits of the system's
-// TypeScript standards; warnings fail the lint task. A web app draws text its users wrote, so no
-// React component may set markup from a string.
+// Vite+ runs Oxfmt, Oxlint and Vitest on the repository's TypeScript with the limits of the
+// system's TypeScript standards; warnings fail the lint task. A web app draws text its users wrote,
+// so no React component may set markup from a string.
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
@@ -24,5 +24,9 @@ export default defineConfig({
         rules: { "max-lines": "off", "max-lines-per-function": "off" },
       },
     ],
+  },
+  // Only the repository's own tools, never the engine's checkout in target/.
+  test: {
+    include: ["tools/**/*.test.ts"],
   },
 });

@@ -1,0 +1,40 @@
+# The engine the repository is tested against, on this machine in Docker: Aikuora Engine's local run
+# at the commit engine.sh pins, under a Compose project of this worktree's own.
+language: 'bash'
+layer: 'automation'
+
+project:
+  title: 'engine'
+  description: 'The engine at its pinned commit, started on this machine.'
+
+tasks:
+  # Clones the engine into target/engine at the pinned commit, from the network the first time.
+  fetch:
+    command: 'sh engine.sh fetch'
+    options:
+      cache: false
+
+  # Builds and starts the engine, and prints how to sign in.
+  up:
+    command: 'sh engine.sh up'
+    deps: ['~:fetch']
+    options:
+      cache: false
+      runInCI: false
+      outputStyle: 'stream'
+
+  # The host ports of the platform listener, Dex, the notes API, PostgreSQL, the test model
+  # provider's control port, and the test issuer with its control port.
+  ports:
+    command: 'sh engine.sh ports'
+    options:
+      cache: false
+      runInCI: false
+      outputStyle: 'stream'
+
+  # Stops and removes everything this worktree's engine started, volumes included.
+  down:
+    command: 'sh engine.sh down'
+    options:
+      cache: false
+      runInCI: false

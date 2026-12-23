@@ -1,5 +1,6 @@
 //! Runs the `checks` binary over a temporary copy of a fixture repository root.
 
+use std::ffi::OsString;
 use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -21,6 +22,10 @@ const SHARED_CONFIGURATION: [&str; 4] = [
 
 const MANIFEST: &str = "Cargo.toml";
 const WORKSPACE_LINTS_HEADER: &str = "[workspace.lints";
+
+// A check that asks a service over the network runs its client from the PATH; the programs in
+// this folder of a check's fixtures answer in the service's place, ahead of the real ones.
+const STAND_INS: &str = "stand-ins";
 
 const EXIT_PASSED: i32 = 0;
 const EXIT_VIOLATIONS: i32 = 1;
@@ -57,7 +62,17 @@ impl fmt::Display for Expected {
 }
 
 pub fn assert_passes(check: &str, case: &str) -> Result<()> {
-    let run = run(check, case)?;
+    assert_passes_after(check, case, |_| Ok(()))
+}
+
+/// As [`assert_passes`], once `prepare` has changed the fixture's copy, such as by giving it a git
+/// history, which a fixture cannot hold.
+pub fn assert_passes_after(
+    check: &str,
+    case: &str,
+    prepare: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    let run = run_after(check, case, prepare)?;
     ensure!(
         run.exit_code == Some(EXIT_PASSED) && run.violations.is_empty(),
         "`checks {check}` must pass on fixture `{case}`\n{run}"
@@ -66,7 +81,17 @@ pub fn assert_passes(check: &str, case: &str) -> Result<()> {
 }
 
 pub fn assert_fails(check: &str, case: &str, expected: &Expected) -> Result<()> {
-    let run = run(check, case)?;
+    assert_fails_after(check, case, expected, |_| Ok(()))
+}
+
+/// As [`assert_fails`], once `prepare` has changed the fixture's copy.
+pub fn assert_fails_after(
+    check: &str,
+    case: &str,
+    expected: &Expected,
+    prepare: impl FnOnce(&Path) -> Result<()>,
+) -> Result<()> {
+    let run = run_after(check, case, prepare)?;
     ensure!(
         run.exit_code == Some(EXIT_VIOLATIONS),
         "`checks {check}` must exit {EXIT_VIOLATIONS} on fixture `{case}`\n{run}"
@@ -102,10 +127,10 @@ fn parse_violation(text: &str) -> Option<Violation> {
     })
 }
 
-struct CheckRun {
-    exit_code: Option<i32>,
+pub struct CheckRun {
+    pub exit_code: Option<i32>,
     stdout: String,
-    stderr: String,
+    pub stderr: String,
     violations: Vec<Violation>,
 }
 
@@ -132,14 +157,25 @@ impl fmt::Display for CheckRun {
     }
 }
 
-/// Runs `checks <check>` on a copy of the fixture `case`.
-fn run(check: &str, case: &str) -> Result<CheckRun> {
+/// Runs `checks <check>` on a copy of the fixture `case`, once `prepare` has changed the copy.
+pub fn run_after(
+    check: &str,
+    case: &str,
+    prepare: impl FnOnce(&Path) -> Result<()>,
+) -> Result<CheckRun> {
     let copy = FixtureCopy::create(check, case)?;
+    prepare(&copy.root).with_context(|| format!("preparing fixture `{case}`"))?;
+    let mut command = Command::new(env!("CARGO_BIN_EXE_checks"));
     // Started from outside the fixture, since the binary must judge `<root>` from anywhere.
-    let output = Command::new(env!("CARGO_BIN_EXE_checks"))
+    command
         .arg(check)
         .arg(&copy.root)
-        .current_dir(std::env::temp_dir())
+        .current_dir(std::env::temp_dir());
+    let stand_ins = fixtures(check).join(STAND_INS);
+    if stand_ins.is_dir() {
+        command.env("PATH", path_with_first(&stand_ins)?);
+    }
+    let output = command
         .output()
         .with_context(|| format!("starting `checks {check}` on fixture `{case}`"))?;
     Ok(CheckRun::from_output(&output))
@@ -151,7 +187,13 @@ fn fixtures(check: &str) -> PathBuf {
         .join(check)
 }
 
-fn repository_root() -> PathBuf {
+fn path_with_first(folder: &Path) -> Result<OsString> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let folders = std::iter::once(folder.to_path_buf()).chain(std::env::split_paths(&path));
+    std::env::join_paths(folders).context("putting the stand-ins on the PATH")
+}
+
+pub fn repository_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 

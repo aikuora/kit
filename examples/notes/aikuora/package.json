@@ -1,0 +1,18 @@
+{
+  "name": "notes",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "An agent that adds and lists notes: its write's text travels as a declared fact, the value an approval shows.",
+  "main": "index.ts",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@aikuora/sdk": "^0.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "vite": "8.4.2"
+  }
+}

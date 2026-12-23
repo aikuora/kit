@@ -40,7 +40,8 @@ jobs:
           save-if: false
       - run: >-
           moon ci --downstream none repo:format-check repo:clippy repo:deny repo:filesize repo:reasons
-          repo:lint-config repo:complexity repo:duplication repo:osv repo:secrets repo:test
+          repo:lint-config repo:complexity repo:duplication repo:layers repo:published repo:osv
+          repo:secrets repo:test repo:contracts
 
   # Rendering diagrams starts Chrome, which needs libraries ubuntu-slim lacks (libatk among them)
   # and, on Ubuntu 24.04, an unprivileged user namespace for its sandbox, which AppArmor blocks
@@ -59,7 +60,10 @@ jobs:
           cache: false
       - run: proto install lychee && proto install node && proto install pnpm
       - run: pnpm install --frozen-lockfile
-      - run: moon ci --downstream none repo:links repo:diagrams repo:ts-format-check repo:ts-lint
+      - run: >-
+          moon ci --downstream none repo:links repo:diagrams repo:ts-format-check repo:ts-lint
+          repo:typecheck repo:sdk-test repo:client-test repo:notes-web-test repo:notes-web-build
+          repo:engine-test
 
   workflows:
     name: workflow files

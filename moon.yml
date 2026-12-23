@@ -65,8 +65,87 @@ tasks:
     command: 'pnpm exec vp lint --deny-warnings'
     inputs: ['**/*.ts', '**/*.tsx', 'vite.config.ts', 'package.json']
 
+  # Both packages are built first, `@aikuora/sdk`'s types generated from the tool interface and the
+  # project format, and `@aikuora/client`'s from the platform API, so they cannot drift; then the
+  # repository's own TypeScript tools, both packages, their tests included, the end-to-end project
+  # and every example, its apps included, are checked against what they built. `@aikuora/client`'s
+  # orval configuration is checked on its own, without the declarations of orval and its
+  # dependencies, which import optional packages, or their types, that this repository does not
+  # install.
+  typecheck:
+    script: |
+      pnpm --filter @aikuora/sdk --silent run build
+      pnpm --filter @aikuora/client --silent run build
+      pnpm exec tsc --noEmit -p tsconfig.json
+      pnpm exec tsc --noEmit -p sdks/typescript/sdk/tsconfig.json
+      pnpm exec tsc --noEmit -p sdks/typescript/client/tsconfig.json
+      pnpm exec tsc --noEmit -p sdks/typescript/client/tsconfig.orval.json
+      pnpm exec tsc --noEmit -p cli/tests/deployed/tsconfig.json
+      for example in examples/*/aikuora examples/*/apps/*; do
+        # A pattern no folder matches stays as written, as when no example has an app.
+        case $example in *'*'*) continue ;; esac
+        pnpm exec tsc --noEmit -p "$example/tsconfig.json" || exit 1
+      done
+    inputs:
+      - '**/*.ts'
+      - '**/*.tsx'
+      - '**/tsconfig*.json'
+      - 'contracts/engine/tool.wit'
+      - 'contracts/engine/project.schema.json'
+      - 'contracts/engine/platform.openapi.json'
+      - 'contracts/engine/sealed.schema.json'
+      - '**/package.json'
+
+  # The SDK's tests, with Vitest through Vite+, on the types generated as `typecheck` makes them.
+  sdk-test:
+    script: |
+      pnpm --filter @aikuora/sdk --silent run generate
+      pnpm exec vp test run --root sdks/typescript/sdk
+    inputs:
+      - 'sdks/typescript/sdk/**/*'
+      - '!sdks/typescript/sdk/src/generated/**/*'
+      - 'contracts/engine/tool.wit'
+      - 'contracts/engine/project.schema.json'
+      - 'pnpm-lock.yaml'
+
+  # The app client's tests, with Vitest through Vite+, on the platform API's client generated as
+  # `typecheck` makes it.
+  client-test:
+    script: |
+      pnpm --filter @aikuora/client --silent run generate
+      pnpm exec vp test run --root sdks/typescript/client
+    inputs:
+      - 'sdks/typescript/client/**/*'
+      - '!sdks/typescript/client/src/generated/**/*'
+      - 'contracts/engine/platform.openapi.json'
+      - 'contracts/engine/sealed.schema.json'
+      - 'pnpm-lock.yaml'
+
+  # The notes example's web app: its server's and its pages' tests with Vitest through Vite+, and
+  # its pages' build, which its server serves. Both run after `typecheck`, which builds the client
+  # they import.
+  notes-web-test:
+    command: 'pnpm --filter notes-web --silent exec vp test run'
+    deps: ['~:typecheck']
+    inputs:
+      - 'examples/notes/apps/web/**/*'
+      - '!examples/notes/apps/web/dist/**/*'
+      - 'sdks/typescript/client/src/**/*'
+      - 'pnpm-lock.yaml'
+
+  notes-web-build:
+    command: 'pnpm --filter notes-web --silent exec vp build'
+    deps: ['~:typecheck']
+    inputs:
+      - 'examples/notes/apps/web/**/*'
+      - '!examples/notes/apps/web/dist/**/*'
+      - 'sdks/typescript/client/src/**/*'
+      - 'pnpm-lock.yaml'
+    outputs: ['examples/notes/apps/web/dist/**/*']
+
+  # Every feature, since `link`'s `serve` has no other crate here to turn it on.
   clippy:
-    command: 'sh tools/cargo.sh clippy --workspace --all-targets --locked -- -D warnings'
+    command: 'sh tools/cargo.sh clippy --workspace --all-targets --all-features --locked -- -D warnings'
     inputs: ['@group(rust)']
 
   # Bans, licenses, sources and advisories; advisories need the network.
@@ -99,11 +178,47 @@ tasks:
     deps: ['~:build-checks']
     inputs: ['@group(code)', '.jscpd.json', '@group(checks)']
 
-  # Unit tests and the checks' fixture tests. The fixtures are judged with the repository's own
-  # configuration and the tools `.prototools` pins, so those are inputs too.
+  # The layers of the command line's modules, and that no module reaches into another's layers.
+  layers:
+    command: 'target/tools/bin/checks layers .'
+    deps: ['~:build-checks']
+    inputs: ['cli/**/*.rs', '@group(checks)']
+
+  # Every example's own version, and a range of each of `@aikuora/sdk` and `@aikuora/client` its
+  # project or one of its apps names that a published version or the package's next release
+  # satisfies, so a builder's copy installs once that release is published. It may ask the registry,
+  # so it may need the network, and works each next release out as release-please will, from git's
+  # whole history and tags: it fails on a shallow clone, and a clone without a package's tags is
+  # judged as before its first tag, from every commit that touches it.
+  published:
+    command: 'target/tools/bin/checks published .'
+    deps: ['~:build-checks']
+    inputs:
+      - 'examples/*/aikuora/package.json'
+      - 'examples/*/apps/*/package.json'
+      - 'release-please-config.json'
+      - '.release-please-manifest.json'
+      - '@group(checks)'
+
+  # Unit tests, the contract tests and the checks' fixture tests, with every feature so `link`'s
+  # TLS tests run; the end-to-end test needs the engine and runs apart. The fixtures are judged with
+  # the repository's own configuration, release-please's included, and the tools `.prototools`
+  # pins, and the contract tests read the copies, so those are inputs too.
   test:
-    command: 'sh tools/cargo.sh nextest run --workspace --locked --no-tests=pass'
-    inputs: ['@group(rust)', 'tools/checks/tests/**/*', 'deny.toml', '.jscpd.json', '.prototools']
+    command: "sh tools/cargo.sh nextest run --workspace --all-features --locked --no-tests=pass -E 'not binary(~e2e)'"
+    inputs: ['@group(rust)', 'contracts/**/*', 'tools/checks/tests/**/*', 'deny.toml', '.jscpd.json', 'release-please-config.json', '.prototools']
+
+  # The tests of the engine's script, with Vitest through Vite+.
+  engine-test:
+    command: 'pnpm exec vp test run'
+    inputs: ['tools/engine/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
+
+  # The copies of the engine's contracts in contracts/engine equal, byte for byte, the files of the
+  # commit tools/engine/engine.sh pins, which `engine:fetch` checks out first.
+  contracts:
+    command: 'sh tools/engine/engine.sh contracts'
+    deps: ['engine:fetch']
+    inputs: ['contracts/**/*', 'tools/engine/**/*']
 
   # Vulnerabilities in every lockfile. The license list binds what ships, which cargo-deny judges;
   # the only other lockfile holds devtools, which the list does not bind.
@@ -139,12 +254,33 @@ tasks:
     command: 'actionlint'
     inputs: ['.github/workflows/**/*']
 
-  # Line coverage of every test, measured nightly.
+  # Line coverage of every test but the end-to-end one, measured nightly.
   coverage:
-    command: 'sh tools/cargo.sh llvm-cov nextest --workspace --locked --no-tests=pass'
-    inputs: ['@group(rust)', 'tools/checks/tests/**/*']
+    command: "sh tools/cargo.sh llvm-cov nextest --workspace --all-features --locked --no-tests=pass -E 'not binary(~e2e)'"
+    inputs: ['@group(rust)', 'contracts/**/*', 'tools/checks/tests/**/*']
     options:
       runInCI: false
+
+  # A deploy end to end, on the engine at its pinned commit in Docker under a Compose project of
+  # its own, removed when it ends (`cli/tests/e2e_deploy.rs`): `aikuora` signs in as the engine's
+  # operator, creates a project that trusts the engine's Dex, deploys the end-to-end project three
+  # times and then every example, with this repository's SDK. `engine:fetch` checks the engine out
+  # first, and `typecheck` builds both packages, which the deploys' builds import. `aikuora login`
+  # uses the system's keychain.
+  e2e:
+    command: "sh tools/cargo.sh nextest run -p cli --locked --test-threads 1 -E 'binary(~e2e)'"
+    deps: ['engine:fetch', '~:typecheck']
+    inputs:
+      - '@group(rust)'
+      - '**/*.ts'
+      - 'cli/**/*'
+      - 'examples/**/*'
+      - 'sdks/typescript/sdk/**/*'
+      - 'contracts/**/*'
+      - 'tools/engine/**/*'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
 
   # Every check, changed or not.
   check:
@@ -153,6 +289,11 @@ tasks:
       - '~:format-check'
       - '~:ts-format-check'
       - '~:ts-lint'
+      - '~:typecheck'
+      - '~:sdk-test'
+      - '~:client-test'
+      - '~:notes-web-test'
+      - '~:notes-web-build'
       - '~:clippy'
       - '~:deny'
       - '~:filesize'
@@ -160,12 +301,16 @@ tasks:
       - '~:lint-config'
       - '~:complexity'
       - '~:duplication'
+      - '~:layers'
+      - '~:published'
       - '~:osv'
       - '~:secrets'
       - '~:links'
       - '~:diagrams'
       - '~:workflows'
       - '~:test'
+      - '~:engine-test'
+      - '~:contracts'
     options:
       cache: false
       runInCI: false

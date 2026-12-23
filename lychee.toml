@@ -1,0 +1,4 @@
+# lychee's settings for `links` and `links-external`, which it reads from the repository's root.
+# `@aikuora/ui` 0.3.0 was released from another repository, so the changelog entry release-please
+# writes here for its next version compares from `ui-v0.3.0`, a tag this repository never holds.
+exclude = ['^https://github\.com/aikuora/kit/compare/ui-v0\.3\.0\.\.\.']

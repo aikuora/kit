@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/aikuora/packages.git",
+    "url": "git+https://github.com/aikuora/kit.git",
     "directory": "packages/ui"
   },
   "files": [

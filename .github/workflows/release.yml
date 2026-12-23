@@ -1,20 +1,21 @@
-# Merging release-please's pull request tags each package that changed, and those tags start this
-# workflow on their own: release-please pushes them with the token of a GitHub App, since a tag
-# pushed with the workflow's own token starts no workflow. Each tag starts one run, which releases
-# only the package its tag names. `suite` runs every check and test, the end-to-end test included,
-# and packs that package; only if it passes does `publish` send that tarball to npm and publish the
-# tag's draft Release. `publish` alone holds the token npm trusts, and it runs in the `release`
-# environment, which only release tags may use. A failure publishes nothing, and its draft Release
-# stays a draft. Started by hand, from a branch or a tag, the suite runs only as a rehearsal: only
-# a tag's push names a package, so `publish` is skipped, and from a branch the environment would
-# refuse it anyway.
+# Publishes this repository's npm packages, @aikuora/sdk, @aikuora/client, @aikuora/ui and
+# @aikuora/sites, each from its own release tag. Merging release-please's pull request tags each
+# package that changed, and those tags start this workflow on their own: release-please pushes them
+# with the token of a GitHub App, since a tag pushed with the workflow's own token starts no
+# workflow. Each tag starts one run, which releases only the package its tag names. `suite` runs
+# every check and test, the end-to-end test included, and packs that package; only if it passes
+# does `publish` send that tarball to npm and publish the tag's draft Release. `publish` alone holds
+# the token npm trusts, and it runs in the `release` environment, which only release tags may use.
+# A failure publishes nothing, and its draft Release stays a draft. Started by hand, from a branch
+# or a tag, the suite runs only as a rehearsal: only a tag's push names a package, so `publish` is
+# skipped, and from a branch the environment would refuse it anyway.
 name: release
 
 on:
   push:
     # The packages' release tags. The same patterns are in the `tag` step below and in the
     # `release` environment's tag policy, and all three change together.
-    tags: ['sdk-v*', 'client-v*']
+    tags: ['sdk-v*', 'client-v*', 'ui-v*', 'sites-v*']
   workflow_dispatch:
 
 permissions:
@@ -44,9 +45,10 @@ jobs:
           # The whole history and the tags, which the secrets check and `published` read.
           fetch-depth: 0
           persist-credentials: false
-      # The tag whose push started the run names the package and its folder: `sdk-v0.1.0` is
-      # sdks/typescript/sdk at 0.1.0, and `client-v0.1.0` is sdks/typescript/client at 0.1.0. A run
-      # started by hand names none, so it publishes nothing.
+      # The tag whose push started the run names the package and its folder: `sdk-v*` is
+      # sdks/typescript/sdk, `client-v*` sdks/typescript/client, `ui-v*` packages/ui and `sites-v*`
+      # packages/sites, so `ui-v0.3.1` is packages/ui at 0.3.1. A run started by hand names none,
+      # so it publishes nothing.
       - id: tag
         env:
           EVENT: ${{ github.event_name }}
@@ -59,6 +61,8 @@ jobs:
           case "$REF_NAME" in
             sdk-v*) folder=sdks/typescript/sdk ;;
             client-v*) folder=sdks/typescript/client ;;
+            ui-v*) folder=packages/ui ;;
+            sites-v*) folder=packages/sites ;;
             *) echo "::error::$REF_NAME is not a release tag of a package"; exit 1 ;;
           esac
           echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
@@ -74,10 +78,11 @@ jobs:
           auto-install: true
           cache: false
       - run: pnpm install --frozen-lockfile
-      # repo:check runs every check and test, and its `typecheck` builds both packages; repo:e2e
-      # deploys with them against the engine. moon skips a task marked runInCI: false, as
-      # repo:check is so `moon ci` never runs everything, whenever CI is set, so this step unsets
-      # it.
+      # repo:check runs every check and test, whichever package the tag names, and builds every
+      # package: its `typecheck` builds both SDKs, which repo:e2e deploys with against the engine,
+      # and `ui:build` and `sites:build` the React packages. moon skips a task marked runInCI:
+      # false, as repo:check is so `moon ci` never runs everything, whenever CI is set, so this step
+      # unsets it.
       - run: env -u CI moon run --force repo:check repo:e2e
       # The version published is the one release-please tagged, or nothing is.
       - if: steps.tag.outputs.tag != ''

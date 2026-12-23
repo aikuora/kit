@@ -1,0 +1,11 @@
+{
+  "name": "kit-devtools",
+  "private": true,
+  "type": "module",
+  "description": "The devtools of the repository that run on Node.",
+  "packageManager": "pnpm@12.29.0",
+  "devDependencies": {
+    "@mermaid-js/mermaid-cli": "12.2.0",
+    "vite-plus": "1.10.0"
+  }
+}

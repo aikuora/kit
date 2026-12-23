@@ -1,0 +1,17 @@
+[package]
+name = "checks"
+version = "0.0.0"
+description = "The repository's own checks: limits, suppression reasons, lint configuration, bans and licenses, and the layers of a unit's modules."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+anyhow.workspace = true
+
+[lints]
+workspace = true

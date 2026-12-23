@@ -31,3 +31,8 @@ $RECYCLE.BIN/
 
 # Goal worktrees
 .worktrees/
+
+# Rust, moon and Node build outputs and caches
+/target/
+.moon/cache/
+node_modules/

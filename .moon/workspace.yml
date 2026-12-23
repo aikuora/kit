@@ -1,0 +1,8 @@
+# `repo`, at the root, holds the checks and tests of the one Rust workspace and its units.
+projects:
+  repo: '.'
+
+vcs:
+  client: 'git'
+  defaultBranch: 'main'
+  provider: 'github'

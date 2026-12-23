@@ -25,12 +25,13 @@ clean clone.
 | Run the tests of `@aikuora/sdk` and of `@aikuora/client` | `moon run repo:sdk-test repo:client-test` |
 | Run the notes example's web app's tests, and build its pages | `moon run repo:notes-web-test repo:notes-web-build` |
 | Run the tests of the engine's script | `moon run repo:engine-test` |
+| Run the tests of the Node checks in `tools/packages` | `moon run repo:packages-test` |
 | Check that the copies in `contracts/engine` equal the engine's contracts | `moon run repo:contracts` |
 | Start the engine on this machine, and print how to sign in to it | `moon run engine:up` |
 | Print the host ports of the engine's services | `moon run engine:ports` |
 | Stop and remove the engine, volumes included | `moon run engine:down` |
 | Format the Rust and TypeScript code | `moon run repo:format` |
-| Measure the tests' line coverage | `moon run repo:coverage` |
+| Measure the line coverage of the Rust tests, and of the Node checks' tests | `moon run repo:coverage repo:packages-coverage` |
 | Check every web address the documents link to | `moon run repo:links-external` |
 | Run the pull-request workflow in containers, as GitHub would for a pull request to `main` | `act pull_request` |
 
@@ -61,6 +62,7 @@ Besides its configuration, the repository holds:
 | Folder | What it holds |
 |---|---|
 | `tools/checks` | The repository's own checks; [docs/checks.md](docs/checks.md) says what each one rejects |
+| `tools/packages` | The checks of the packages in `packages/`, run by Node: `licenses`, `colors`, `brand`, `drawing` and `pack` ([docs/checks.md](docs/checks.md)) |
 | `tools/schema` | What the contract tests share: checking a value against a schema of `contracts/engine` |
 | `tools/keys` | The engine's maker of an installation's authority and certificates, which `link`'s TLS tests make throwaway ones with ([README](tools/keys/README.md)) |
 | `tools/engine` | `engine.sh`, which clones the engine at its pinned commit, runs its local run and compares the contract copies with it |

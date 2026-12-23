@@ -8,7 +8,7 @@ on what its row says.
 | `format-check` | Rust code rustfmt would change |
 | `ts-format-check` | TypeScript code, `.ts` and `.tsx`, Oxfmt would change |
 | `ts-lint` | any Oxlint warning: a file over 400 lines, a function over 60 lines, nesting over 4, more than 5 parameters, a complexity over 10, `any`, or a React component that sets markup from a string |
-| `typecheck` | a TypeScript type error in `@aikuora/sdk` or `@aikuora/client`, their tests and `@aikuora/client`'s orval configuration included, in an example's `aikuora/` or one of its apps, in the end-to-end test's project `cli/tests/deployed`, or in `tools/engine`, with `@aikuora/sdk`'s types generated from `contracts/engine/tool.wit` and `project.schema.json`, and `@aikuora/client`'s from `platform.openapi.json`; the examples and their apps are checked against both packages as built from the same commit |
+| `typecheck` | a TypeScript type error in `@aikuora/sdk` or `@aikuora/client`, their tests and `@aikuora/client`'s orval configuration included, in an example's `aikuora/` or one of its apps, in the end-to-end test's project `cli/tests/deployed`, or in `tools/engine` or `tools/packages`, with `@aikuora/sdk`'s types generated from `contracts/engine/tool.wit` and `project.schema.json`, and `@aikuora/client`'s from `platform.openapi.json`; the examples and their apps are checked against both packages as built from the same commit |
 | `sdk-test` | a failing test of `@aikuora/sdk`, with Vitest, on the types `typecheck` generates |
 | `client-test` | a failing test of `@aikuora/client`, with Vitest, on the platform API's client `typecheck` generates |
 | `notes-web-test` | a failing test of the notes example's web app, its server's against stand-ins of the provider and the platform, and its pages', with Vitest, on the `@aikuora/client` `typecheck` builds |
@@ -21,6 +21,11 @@ on what its row says.
 | `complexity` | a function with a cyclomatic complexity over 10 (lizard) |
 | `duplication` | a duplicated block over 50 tokens (jscpd) |
 | `layers` | in a module of `cli`, `domain` using another layer or doing I/O, `application` using `adapters`, `ports` using `application` or `adapters`, or a module using another module's layers instead of its `mod.rs` |
+| `boundaries` | an import in a package's `src/` under `packages/` that breaks a rule of `.dependency-cruiser.mjs`: a cycle, a package importing `@aikuora/sdk` or `@aikuora/client`, by its bare name or resolved to their folders in `sdks/` (`knows-nothing-about-the-engine`), a component reaching into another component's files instead of its `index.ts`, `@aikuora/sites`' shell importing anything but React, `@aikuora/ui` and its own files (TanStack, another framework or the `docs` entry), or shipped code importing a dev dependency. With no `packages/` folder there is nothing to cruise, and it passes |
+| `licenses` | a production dependency of a package published to npm, any in `packages/` or `sdks/` not marked private, whose license is outside the list `deny` holds crates to; the two font packages of Aikuora's theme alone may carry the SIL Open Font License, since fonts are files the package ships, not code it links |
+| `colors` | a literal color (a hexadecimal, `oklch(` or another color function, a named color, or a palette class such as `bg-white`) in a file of `packages/ui/src/`, `@aikuora/ui`'s sources, outside `src/themes/` and its tests: every color comes from a theme's token |
+| `brand` | the word "engine", in any case, in the path or the text of a file of `packages/ui/src/` outside `src/themes/aikuora/` and its tests: only Aikuora's theme may name the engine |
+| `drawing` | a control a site draws itself, in `packages/sites/src/` (`@aikuora/sites`) or `packages/ui/docs/src/` (the documentation of `@aikuora/ui`) outside their tests: a `button`, `input`, `select`, `textarea`, `kbd`, `dialog` or `svg` element, except an `svg` with `role="img"` such as a logo, or a class that paints (fill, edge, shadow, radius, ring, type or motion, except the page's own ground, `bg-bg`) or answers a control's state (`hover:`, `focus:`, `disabled:` and the like). What is left is layout; every control comes from `@aikuora/ui` |
 | `published` | an example in `examples/` without a version of its own in its `aikuora/package.json`, or a range of `@aikuora/sdk` or `@aikuora/client` that its `aikuora/` or one of its apps names which neither a published version, as the registry answers through pnpm, nor the package's next release satisfies. Each next release is worked out from git's history and tags as release-please will, with `release-please-config.json`'s rules: from the commits since the package's last tag, or, before its first tag here, from every commit that touches its folder, counted from the version `.release-please-manifest.json` started with; so both, at 0.0.0, start at their `initial-version`, 0.1.0. A range may so ask for a version not published yet, and a fresh copy cannot install until that version is published. It cannot run on a shallow clone, and asks the registry only for a range no next release satisfies |
 | `osv` | a known vulnerability in a lockfile |
 | `secrets` | a secret anywhere in the history (betterleaks, by its own rules) |
@@ -28,6 +33,7 @@ on what its row says.
 | `workflows` | a workflow file actionlint rejects |
 | `test` | a failing unit or contract test of `cli`, `link`, `protocol`, `schema` and `keys`, built with every feature so `link`'s TLS tests run, or a fixture test of the checks: each check judges a passing fixture and one fixture per violation it rejects, with this repository's own configuration. A contract test reads a copy in `contracts/engine/`: `cli`'s wire types against the examples of the APIs it calls, and `protocol`'s `Sealed` against the sealed format's schema. The end-to-end test runs apart, in `e2e` ([below](#the-end-to-end-test)) |
 | `engine-test` | a failing test of `engine.sh contracts` |
+| `packages-test` | a failing test of the Node checks in `tools/packages`, with Vitest |
 | `contracts` | a copy in `contracts/engine/` that differs by one byte from the file of the same name in the engine's `contracts/external/` at the commit `tools/engine/engine.sh` pins, or a copy of a file that commit lacks; `engine:fetch` first clones that commit into `target/engine`, from the network the first time |
 
 Every check judges the files git tracks or would track, so it skips what `.gitignore` leaves out:
@@ -39,21 +45,32 @@ the checks of the repository's own code on any repository root: it prints one `p
 message` line per violation and exits 0 when there is none, 1 when there are violations and 2 when
 the check cannot run.
 
+`node tools/packages/main.ts <check> <root>` runs the Node checks of the packages in `packages/`
+(`licenses`, `colors`, `brand`, `drawing`) on any repository root, and `pack` on one package's
+folder, with the same output and exit codes. `colors`, `brand` and `drawing` leave tests out:
+`*.test.*` files and `tests/` folders. `pack` judges what `npm pack --dry-run` lists for the
+package: a file that is not built output, nothing built, or an export that points to a file it
+would not ship. No task runs `pack`.
+
+dependency-cruiser parses TypeScript with its own TypeScript 6 (`packageExtensions` in
+`pnpm-workspace.yaml`), since TypeScript 7.0's API lacks what it needs; the type check runs on
+TypeScript 7.0.
+
 ## When it runs
 
 GitHub Actions runs the same moon tasks, at four moments:
 
 | When | Workflow | What runs | What it holds back |
 |---|---|---|---|
-| Every push to a pull request | `pull-request.yml` | `moon ci` over what the change affects: every check above. Each job runs only the tasks it names and what they need, never a task that depends on them (`--downstream none`), so the end-to-end test never runs there | The pull request: its three jobs must pass before it enters `main` |
-| Every pull request, when opened, pushed to or its title edited | `pull-request-title.yml` | `committed` over the subject the squash will write on `main`: the title followed by ` (#N)` | The pull request, like the three jobs above |
+| Every push to a pull request | `pull-request.yml` | `moon ci` over what the change affects: every check above. The `checks`, `documents` and `workflows` jobs run only the tasks they name and what they need, never a task that depends on them (`--downstream none`), so the end-to-end test never runs there. The `packages` job runs `boundaries`, `licenses`, `colors`, `brand`, `drawing` and `packages-test`, and also the tasks that depend on them | The pull request: its four jobs must pass before it enters `main` |
+| Every pull request, when opened, pushed to or its title edited | `pull-request-title.yml` | `committed` over the subject the squash will write on `main`: the title followed by ` (#N)` | The pull request, like the four jobs above |
 | Every push to `main` | `main.yml` | Saves the build cache that pull requests and the nightly run restore, runs the end-to-end test (`e2e`) only when the push changes one of its inputs in `moon.yml`, what it builds and deploys (`moon ci` comparing the pushed commit with the one `main` held before it), and, only once the repository variable `RELEASES` is `on`, lets release-please update its release pull request and, once that pull request merges, tag each package and draft its Release ([releases.md](releases.md)) | Nothing: the change is already on `main`, and a failure shows on its commit |
-| Every night, only if `main` changed since the last successful night, or by hand | `nightly.yml` | Regardless of what changed: `check`, `coverage` and `links-external`, then `e2e`, with `CI` unset, since moon skips a task marked `runInCI: false` whenever `CI` is set | Nothing: a failure shows on the run |
+| Every night, only if `main` changed since the last successful night, or by hand | `nightly.yml` | Regardless of what changed: `check`, `coverage`, `packages-coverage` and `links-external`, then `e2e`, with `CI` unset, since moon skips a task marked `runInCI: false` whenever `CI` is set | Nothing: a failure shows on the run |
 | A release, started by each release tag release-please pushes | `release.yml` | `check` and `e2e`, with `CI` unset so moon runs `check`: every check and test, the end-to-end test included; then the tagged package is packed and published ([releases.md](releases.md)) | The publication: a failure publishes nothing, and a rehearsal started by hand publishes nothing either |
 
 The pre-commit hook formats the staged Rust and TypeScript files, runs the checks the staged files
-affect, except the notes web app's tests and build and `published`, which `check` and the pull
-request run, and scans them for secrets; the commit-msg hook validates the message with
+affect, except the notes web app's tests and build, `published` and `drawing`, which `check` and
+the pull request run, and scans them for secrets; the commit-msg hook validates the message with
 `committed.toml`.
 
 ## The end-to-end test

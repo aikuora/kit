@@ -43,7 +43,9 @@ reads that checkout, to compare the copies with it.
 `target/tools/bin/checks <check> <root>`, the binary of `tools/checks` that the tasks build, runs
 the checks of the repository's own code on any repository root: it prints one `path:line: rule:
 message` line per violation and exits 0 when there is none, 1 when there are violations and 2 when
-the check cannot run.
+the check cannot run. `filesize`, `complexity` and `duplication` judge code without its tests:
+`tests/` folders, Rust's `tests.rs` and `#[cfg(test)]` modules, and TypeScript's and JavaScript's
+`*.test.*` files.
 
 `node tools/packages/main.ts <check> <root>` runs the Node checks of the packages in `packages/`
 (`licenses`, `colors`, `brand`, `drawing`) on any repository root, and `pack` on one package's

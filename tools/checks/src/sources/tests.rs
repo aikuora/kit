@@ -45,6 +45,15 @@ fn files_in_a_tests_folder_and_tests_modules_are_tests() {
 }
 
 #[test]
+fn typescript_and_javascript_test_files_are_tests() {
+    assert!(file("packages/ui/src/components/pill/pill.test.tsx").is_test());
+    assert!(file("examples/notes/apps/web/server/config.test.ts").is_test());
+    assert!(!file("packages/ui/src/components/pill/pill.tsx").is_test());
+    assert!(!file("packages/ui/src/latest.ts").is_test());
+    assert!(!file("cli/src/deploy.test.rs").is_test());
+}
+
+#[test]
 fn code_is_known_by_its_extension() {
     assert!(file("src/main.rs").is_code());
     assert!(file("migrations/0001_init.sql").is_code());

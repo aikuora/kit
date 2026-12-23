@@ -13,6 +13,9 @@ mod tests;
 /// Extensions of the code the limits apply to.
 const CODE_EXTENSIONS: [&str; 9] = ["rs", "ts", "tsx", "js", "jsx", "mjs", "cjs", "py", "sql"];
 
+/// Extensions of TypeScript and JavaScript, whose tests sit beside the code as `*.test.*` files.
+const SCRIPT_EXTENSIONS: [&str; 6] = ["ts", "tsx", "js", "jsx", "mjs", "cjs"];
+
 /// Folders the walk of a folder that is not a repository skips: build outputs, dependencies and
 /// git's own data. In a repository, git's ignore rules decide.
 const SKIPPED_FOLDERS: [&str; 4] = [".git", "target", "node_modules", ".moon"];
@@ -35,10 +38,12 @@ impl RepoFile {
             .is_some_and(|extension| CODE_EXTENSIONS.contains(&extension))
     }
 
-    /// Test files: anything in a `tests` folder, and `tests.rs` modules.
+    /// Test files: anything in a `tests` folder, `tests.rs` modules, and TypeScript's and
+    /// JavaScript's `*.test.*` files.
     pub fn is_test(&self) -> bool {
         let path = Path::new(&self.relative);
         path.file_name().is_some_and(|name| name == "tests.rs")
+            || is_script_test(path)
             || path
                 .components()
                 .any(|component| component.as_os_str() == "tests")
@@ -47,6 +52,13 @@ impl RepoFile {
     pub fn file_name(&self) -> &str {
         self.relative.rsplit('/').next().unwrap_or(&self.relative)
     }
+}
+
+fn is_script_test(path: &Path) -> bool {
+    let inner = path.file_stem().map(Path::new).and_then(Path::extension);
+    let extension = path.extension().and_then(|extension| extension.to_str());
+    inner.is_some_and(|inner| inner == "test")
+        && extension.is_some_and(|extension| SCRIPT_EXTENSIONS.contains(&extension))
 }
 
 /// Every file of the repository at `root`: those git tracks or would track when it is a

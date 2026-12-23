@@ -1,0 +1,4 @@
+# The repository's devtools at the root. Packages whose install scripts may run: puppeteer
+# downloads the browser mermaid-cli renders with.
+allowBuilds:
+  puppeteer: true

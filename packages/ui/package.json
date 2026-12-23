@@ -1,6 +1,6 @@
 {
   "name": "@aikuora/ui",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "React components that take their whole look from a theme: neutral by default, or your own.",
   "license": "Apache-2.0",
   "repository": {

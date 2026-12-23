@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/aikuora/kit/compare/ui-v0.3.0...ui-v0.3.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* point @aikuora/ui and @aikuora/sites at their new repository ([#6](https://github.com/aikuora/kit/issues/6)) ([ee273c6](https://github.com/aikuora/kit/commit/ee273c66ee1425303985866c0ae06f07b52bf136))
+
 ## [0.3.0](https://github.com/aikuora/packages/compare/ui-v0.2.0...ui-v0.3.0) (2026-12-22)
 
 

@@ -234,6 +234,8 @@ impl Drop for Dev {
 #[tokio::test]
 async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
     let project = Project::of("starter")?;
+    let connector = project.folder.join("aikuora/connectors/records.ts");
+    let declared = std::fs::read_to_string(&connector)?;
     pipes_approve_nothing(&project)?;
     let mut dev = Dev::in_terminal(&project)?;
     let changes = dev.until("Approve these changes? [y/N] ", STARTED_WITHIN)?;
@@ -280,13 +282,21 @@ async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
     an_app_gets_its_settings(&project)?;
     a_set_key_ends_the_stand_in(&project, &mut dev).await?;
 
+    let engine = project.engine()?;
     dev.line("save a fourth one")?;
     dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
     dev.type_in(CTRL_C)?;
     dev.until("Its data is kept", ANSWERED_WITHIN)?;
     drop(dev);
     a_start_that_cannot_deploy_says_where_a_call_goes(&project)?;
-    reset_removes_its_engine_alone(&project)
+    ensure!(
+        project.engine().is_err(),
+        "its containers remain once stopped"
+    );
+    reset_removes_its_engine_alone(&project, &engine)?;
+    // A folder that is kept starts the next run as this one.
+    std::fs::write(&connector, declared)?;
+    Ok(())
 }
 
 /// A template with an app and a test system: both start, the app's page answers, and an approved
@@ -411,14 +421,12 @@ fn a_start_that_cannot_deploy_says_where_a_call_goes(project: &Project) -> Resul
 }
 
 /// `--reset` leaves nothing of the engine, and the developer's code as it was.
-fn reset_removes_its_engine_alone(project: &Project) -> Result<()> {
-    let engine = project.engine()?;
+fn reset_removes_its_engine_alone(project: &Project, engine: &str) -> Result<()> {
     let reset = project
         .aikuora(env!("CARGO_BIN_EXE_aikuora"))
         .args(["dev", "--reset"])
         .status()?;
     ensure!(reset.success(), "--reset failed");
-    ensure!(project.engine().is_err(), "its containers remain");
     let volumes = Command::new("docker")
         .args(["volume", "ls", "--quiet", "--filter"])
         .arg(format!("label=com.docker.compose.project={engine}"))

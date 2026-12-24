@@ -2,6 +2,7 @@
 //! terminal asks and how a line answers, and which sessions it follows. No I/O.
 
 mod added;
+mod calls;
 mod desk;
 mod engine;
 mod following;
@@ -11,6 +12,7 @@ mod screen;
 mod watch;
 
 pub use added::{Added, App, Engine, Origin};
+pub use calls::Calls;
 pub use desk::{Desk, Order, Question};
 pub use engine::{
     Connector, Declared, Installation, State, Talk, environment, first_port, project_name,

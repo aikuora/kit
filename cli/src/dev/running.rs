@@ -16,7 +16,9 @@ use super::adapters::compose;
 use super::adapters::folder;
 use super::adapters::terminal::Terminal;
 use super::beside::Programs;
-use super::domain::{Declared, Desk, Following, Order, Origin, Question, Routes, Talk, Watch};
+use super::domain::{
+    Calls, Declared, Desk, Following, Order, Origin, Question, Routes, Talk, Watch,
+};
 use super::starting::{Local, Reached};
 use crate::talk::{Event, Kept, Talking, shown};
 
@@ -61,7 +63,7 @@ pub async fn dev(project: &Path, given: BTreeMap<String, Origin>) -> anyhow::Res
     };
     terminal.write("Stopping the engine...\n");
     programs.stop().await;
-    local.compose().stop().await?;
+    local.stop().await?;
     ended?;
     terminal.write("Stopped. Its data is kept: run aikuora dev to go on.\n");
     Ok(())
@@ -115,8 +117,7 @@ struct Run<'a> {
     following: Following,
     declared: Option<Declared>,
     watch: Watch,
-    /// Each call that waits in the terminal's own session.
-    waiting: Vec<Event>,
+    waiting: Calls,
     /// The routes `egress` could not start with, so they are not tried again and again.
     refused: Option<Routes>,
     /// The agent messages go to. The terminal's own session with it is opened by the first message
@@ -142,7 +143,7 @@ impl<'a> Run<'a> {
             following: Following::default(),
             declared: None,
             watch: Watch::default(),
-            waiting: Vec::new(),
+            waiting: Calls::default(),
             refused: None,
             agent: None,
             failing: None,
@@ -202,7 +203,7 @@ impl<'a> Run<'a> {
         {
             self.following.wake(&session);
             self.terminal.write(&shown(&event));
-            self.waiting.push(event.clone());
+            self.waiting.wait(&session, &event);
             self.ask_call(&event);
         }
         Ok(())
@@ -238,7 +239,7 @@ impl<'a> Run<'a> {
     /// Asks anew about each call that still waits, with where it goes now.
     fn ask_calls_again(&mut self) {
         self.desk.settle_calls();
-        for event in self.waiting.clone() {
+        for event in self.waiting.all() {
             self.terminal.write(&shown(&event));
             self.ask_call(&event);
         }
@@ -295,10 +296,7 @@ impl<'a> Run<'a> {
                     self.ask_calls_again();
                     return Err(error.into());
                 }
-                self.waiting.retain(
-                    |event| !matches!(event, Event::ToolWaiting { approval_id, .. } if approval_id == approval),
-                );
-                if let Some(session) = self.session().map(str::to_owned) {
+                if let Some(session) = self.waiting.answered(approval) {
                     self.following.go_on(&session);
                 }
                 if approved {

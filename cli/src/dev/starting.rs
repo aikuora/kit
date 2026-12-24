@@ -274,8 +274,19 @@ impl Local {
         compose.make_keys(&self.secrets).await?;
         // A run that was killed left its engine up. Its credential store is prepared at each start,
         // which takes from a running engine the access it holds, so every start is a whole one.
-        compose.stop().await?;
+        self.stop().await?;
         compose.start().await?;
+        Ok(())
+    }
+
+    /// Stops the engine and keeps its data. Its containers go too once the operator's credential,
+    /// which only the first start's print, was read.
+    pub async fn stop(&self) -> anyhow::Result<()> {
+        if self.state.operator.is_some() {
+            self.compose().rest().await?;
+        } else {
+            self.compose().stop().await?;
+        }
         Ok(())
     }
 

@@ -5,6 +5,29 @@ deploys them and reads their agent sessions' traces with. It serves flow 2, depl
 the builder's debugging of an agent, through the engine's operation and deploy APIs, and GitHub's
 archive of `main` of `aikuora/kit` for the templates.
 
+## Install and start
+
+On macOS or Linux:
+
+<!-- x-release-please-start-version -->
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v0.1.0/aikuora-installer.sh | sh
+```
+
+<!-- x-release-please-end -->
+
+Open a new shell and run `aikuora --version`. If the installer warned that `aikuora` is shadowed,
+`type -a aikuora` lists every one, the one that runs first. Then, in an empty folder, with Docker
+running and Node and pnpm installed:
+
+```sh
+aikuora init
+aikuora dev
+```
+
+## Commands
+
 | Command | What it does |
 |---|---|
 | `aikuora init [<folder>]` | Creates `aikuora/`, with the template's `apps/` and `systems/` when it has them, in the current folder, or in the folder, which it makes if missing, from the default template, `starter`, which has only `aikuora/`; refuses when any of the folders it would create exists; prints each file created and the next commands |
@@ -144,7 +167,7 @@ operator's credential, the project's id, the terminal's secrets as an app and wh
 and `added.json`, with the apps added, their secrets, and the names, never the values, of the keys
 set. A run holds the folder's lock, so a second one in the same project is refused. The images are the
 ones the engine's release published, each by its digest in
-[`images.json`](../contracts/engine/images.json); while that list is empty, or to try others,
+[`images.json`](../contracts/engine/images.json). To try ones built from the engine's code,
 `AIKUORA_DEV_ENGINE_IMAGES` names them, `{name}` standing for each program's.
 The Compose project is named after the folder and a digest of its path, so two folders never share
 an engine, and every Docker command names it. The ports are free ones from 20,000 to 32,000, picked

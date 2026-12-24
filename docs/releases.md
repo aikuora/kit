@@ -13,13 +13,11 @@ that ties it to the run that built it.
 | `@aikuora/client` | `sdks/typescript/client` | `client-v<version>` | Released from 0.1.0 |
 | `@aikuora/ui` | `packages/ui` | `ui-v<version>` | Released up to 0.3.0 from `aikuora/packages`; its releases here continue from 0.3.0 ([below](#how-aikuoraui-continues-from-030)) |
 | `@aikuora/sites` | `packages/sites` | `sites-v<version>` | Not on npm, and not in release-please's configuration before its [first publication](#publishing-a-package-for-the-first-time) |
-| `aikuora`, the command line, on GitHub Releases and not on npm | `cli` | `cli-v<version>` | Never released; its first release is 0.1.0 |
+| `aikuora`, the command line, on GitHub Releases and not on npm | `cli` | `cli-v<version>` | The first is 0.1.0 |
 
 The repository variable `RELEASES` is `on` since 0.1.0 of both SDKs; with any other value nothing is
 released, and a change merged meanwhile ships in the next release. [Turning releases
-on](#turning-releases-on) says how they started. The command line has no entry in release-please's
-configuration before the engine's first release, whose images it starts: the change that writes their
-digests to [`images.json`](../contracts/engine/images.json) adds it.
+on](#turning-releases-on) says how they started.
 
 ## From a merged change to a published version
 
@@ -58,7 +56,7 @@ used.
 
 | File | What it is |
 |---|---|
-| `aikuora-<target>.tar.gz` | The program with the license and the README, for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `aarch64-unknown-linux-musl` and `x86_64-unknown-linux-musl`. Each is built on a machine of its own kind, and the Linux ones are static, so they run on any distribution |
+| `aikuora-<target>.tar.gz` | The program with the license, the README and the changelog, for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `aarch64-unknown-linux-musl` and `x86_64-unknown-linux-musl`. Each is built on a machine of its own kind, and the Linux ones are static, so they run on any distribution |
 | `aikuora-installer.sh` | The shell installer. It holds the checksum of each archive, downloads the one for the machine and puts `aikuora` in `~/.aikuora/bin`, which it adds to the PATH of new shells |
 | `aikuora-<target>.tar.gz.sha256`, `sha256.sum` | The checksums, one file each and all together |
 
@@ -66,6 +64,11 @@ The version is the crate's, in `cli/Cargo.toml`, which `aikuora --version` print
 request writes it there, in `Cargo.lock`, without which nothing would build, and in the lines of
 `cli/README.md` between `x-release-please-start-version` and `x-release-please-end`, and the suite
 fails when it is not the tag's.
+
+The command starts the images of an engine's release, so it is released only while the pinned
+`ENGINE_COMMIT` is that release's commit: the suite of a `cli-v*` tag fails otherwise. An update of
+the pin to a later commit of the engine's `main` therefore waits for the command's release, or for
+the engine's next one.
 
 The programs carry no Apple signature: macOS may stop one downloaded with a browser, and the
 installer is the way to install it.
@@ -122,7 +125,7 @@ changelog would list nothing gets no release.
 manifest version that has no tag here as a release made before, and proposes the version after it
 from every commit here that touches the package's folder. A package never released therefore
 starts at `0.0.0` with `initial-version` set to `0.1.0`, which release-please gives the first
-release of a package at 0.0.0, as both SDKs did.
+release of a package at 0.0.0: the command line does, as both SDKs did.
 
 The examples name the SDKs' first versions: both name `@aikuora/sdk` `^0.1.0`, and the notes
 example's web app `@aikuora/client` `^0.1.0`. A fresh copy of either installs once they are

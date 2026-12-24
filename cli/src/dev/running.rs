@@ -199,11 +199,12 @@ impl<'a> Run<'a> {
             after = end.seq;
             last = Some(end.clone());
         }
+        // As it was left: what is read next is only what came after.
+        self.following.read(&session, last.as_slice());
         if let Some(Kept { event, seq }) = last
             && matches!(event, Event::ToolWaiting { .. })
             && self.local.state.shown.get(&session) >= Some(&seq)
         {
-            self.following.wake(&session);
             self.terminal.write(&shown(&event));
             self.waiting.wait(&session, &event);
             self.ask_call(&event);

@@ -7,19 +7,32 @@ const BEFORE: &str = "(\"'«“‘¿¡—";
 /// `text` without its marks of bold. One in code, or that opens or closes on a path or beside a
 /// word, is no bold and stays, as in `2**3` and `**/node_modules/**`.
 pub fn unmarked(text: &str) -> String {
-    let mut fenced = false;
+    let mut fenced: Option<&str> = None;
     let mut shown = Vec::new();
     for line in text.lines() {
-        let start = line.trim_start();
-        let fence = start.starts_with("```") || start.starts_with("~~~");
-        fenced ^= fence;
-        if fence || fenced {
-            shown.push(line.to_owned());
-        } else {
+        let fence = fence(line);
+        if fenced.is_none() && fence.is_none() {
             shown.push(unmarked_line(line));
+            continue;
         }
+        shown.push(line.to_owned());
+        fenced = match (fenced, fence) {
+            // Only a line of its own kind, at least as long and alone, ends it.
+            (Some(open), Some(close)) if close.starts_with(open) && line.trim() == close => None,
+            (open, fence) => open.or(fence),
+        };
     }
     shown.join("\n")
+}
+
+/// The ticks or tildes that start or end lines of code.
+fn fence(line: &str) -> Option<&str> {
+    let line = line.trim_start();
+    ['`', '~'].into_iter().find_map(|mark| {
+        let rest = line.trim_start_matches(mark);
+        let fence = &line[..line.len() - rest.len()];
+        (fence.len() >= 3).then_some(fence)
+    })
 }
 
 /// A line without the marks of each pair where the first opens a bold and the next one closes it.
@@ -101,6 +114,7 @@ mod tests {
             "src/**/*.ts **/*.ts,**/*.js **/target/**",
             "Run `cp **a** b` or ``x ` **y** z``",
             "```\n**a**\n```\n~~~py\nf(**a)\n~~~",
+            "````\n```\n**a**\n```\n~~~\n**a**\n````",
         ] {
             assert_eq!(unmarked(text), text);
         }

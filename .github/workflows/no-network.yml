@@ -63,7 +63,7 @@ jobs:
             jq --raw-output 'select(.executable and .target.name == env.TEST) | .executable')
           node=$(proto bin node)
           pnpm=$(proto bin pnpm)
-          export PATH="$(dirname "$node"):$(dirname "$pnpm"):$PATH"
+          PATH="$(dirname "$node"):$(dirname "$pnpm"):$PATH"
           sh tools/no-network.sh "$program" --nocapture --test-threads 1
         env:
           AIKUORA_E2E_PROJECTS: ${{ runner.temp }}/projects

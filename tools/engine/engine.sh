@@ -10,7 +10,8 @@
 #   engine.sh images     builds each of the engine's images from the checkout, as
 #                        aikuora-kit-e2e/<name>:local, for the test of `aikuora dev`
 #   engine.sh released <tag>  copies to contracts/engine/images.json the digest of each image the
-#                        engine's release <tag>, such as engine-v0.1.0, published
+#                        engine's release <tag>, such as engine-v0.1.0, published; fails unless
+#                        ENGINE_COMMIT is that release's commit, so what is tested is what is run
 #   engine.sh contracts  fails when a copy in contracts/engine differs by one byte from the file of
 #                        the same name in the checkout's contracts/external, or, for compose.yaml,
 #                        from its deploy/dev/compose.yaml, or when that file is absent
@@ -24,7 +25,7 @@ set -eu
 # What names this repository's engine; from here on, the script is the same in each repository.
 repo=kit
 # renovate: datasource=git-refs depName=https://github.com/aikuora/engine currentValue=main
-ENGINE_COMMIT=8e9f8bf7ad2bf03b4d20be6344f3d0602fd658f9
+ENGINE_COMMIT=91bc68829e1215eaf9a2656928a8d92574328efc
 url=https://github.com/aikuora/engine
 cd "$(dirname "$0")/../.."
 root=$(pwd)
@@ -67,6 +68,11 @@ images() {
 
 released() {
   tag=${1:?the release, such as engine-v0.1.0}
+  commit=$(git ls-remote "$url" "refs/tags/$tag" "refs/tags/$tag^{}" | tail -1 | cut -f1)
+  if [ "$commit" != "$ENGINE_COMMIT" ]; then
+    echo "$tag is the commit ${commit:-of no tag}: set ENGINE_COMMIT to it first" >&2
+    exit 1
+  fi
   curl --fail --silent --show-error --location --proto '=https' \
     --output contracts/engine/images.json "$url/releases/download/$tag/images.json"
 }

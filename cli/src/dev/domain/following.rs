@@ -50,6 +50,11 @@ impl Following {
         };
     }
 
+    /// The call that waited in `session` was answered, so its run goes on.
+    pub fn go_on(&mut self, session: &str) {
+        self.open.insert(session.to_owned(), Turn::Running);
+    }
+
     /// Whether a run may be calling something now.
     pub fn running(&self) -> bool {
         self.open.values().any(|turn| *turn != Turn::Waiting)
@@ -83,6 +88,12 @@ mod tests {
         assert!(following.follows("one") && following.running());
         following.read("one", &[waiting]);
         assert!(following.follows("one") && !following.running());
+        following.go_on("one");
+        following.read("one", &[]);
+        assert!(
+            following.running(),
+            "answered, and nothing new was read yet"
+        );
         following.read("one", &[message, ended]);
         assert!(!following.follows("one"));
         following.wake("one");

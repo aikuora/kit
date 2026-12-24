@@ -6,12 +6,11 @@ use std::time::Duration;
 
 use super::super::adapters::files::files;
 use super::super::adapters::manifest::declared;
-use super::super::domain::{Declared, Place, Question, Routes, TEST_KEY};
+use super::super::domain::{Declared, Question, Routes, TEST_KEY};
 use super::Run;
 use crate::deploy::{self, BUNDLE, Change, PlatformApi, Pnpm, Sleep};
 use crate::govern::Asking;
 use crate::projects::LocalFiles;
-use crate::talk::Effect;
 
 /// The pause between reads of a version that builds.
 const BUILD_POLL: Duration = Duration::from_millis(200);
@@ -53,35 +52,25 @@ impl Run<'_> {
     async fn connect(&mut self, declared: &Declared) -> anyhow::Result<()> {
         let keyed = self.local.keyed_now()?;
         let places = self.local.beside.places(&declared.connectors, &keyed);
-        let routes = Routes::new(&places, &keyed);
-        if routes == self.local.state.routes {
-            self.places = places;
-            return Ok(());
-        }
-        if self.refused.as_ref() == Some(&routes) || self.following.running() {
+        let routes = Routes::new(places, &keyed);
+        if routes == self.local.state.routes
+            || self.refused.as_ref() == Some(&routes)
+            || self.following.running()
+        {
             return Ok(());
         }
         let before = std::mem::replace(&mut self.local.state.routes, routes);
         if let Err(error) = self.local.compose().restart_egress().await {
-            self.refused = Some(std::mem::replace(&mut self.local.state.routes, before));
+            let routes = &mut self.local.state.routes;
+            self.refused = Some(std::mem::replace(routes, before.unknown()));
+            self.ask_calls_again();
             return Err(error.into());
         }
         self.refused = None;
-        self.places = places;
         self.local.remember()?;
         // Where a call goes was said when it was asked about, and may have just changed.
-        if let Some(effect) = self.desk.call() {
-            self.terminal.write(&self.destination(effect));
-        }
+        self.ask_calls_again();
         Ok(())
-    }
-
-    /// Where an approved call goes, in words.
-    pub(super) fn destination(&self, effect: &Effect) -> String {
-        let place = self.places.get(&effect.connector);
-        let said = place.unwrap_or(&Place::StandIn);
-        let said = said.said(&effect.connector, &effect.host);
-        format!("Approved, it goes {said}.\n")
     }
 
     /// Deploys the project when it was saved, and otherwise connects what was added, or what a run
@@ -158,9 +147,13 @@ impl Run<'_> {
         text.push('\n');
         for change in &waiting.changes {
             if let Change::Connector { name, host, .. } = change {
-                let place = self.places.get(name).unwrap_or(&Place::StandIn);
-                let said = place.said(name, host);
-                let _ = writeln!(text, "On this machine, calls to {name} go {said}.");
+                let _ = match self.local.state.routes.said(name, host) {
+                    Some(said) => writeln!(text, "On this machine, calls to {name} go {said}."),
+                    None => writeln!(
+                        text,
+                        "Where calls to {name} go is not settled yet: each one says it when it is asked about."
+                    ),
+                };
             }
         }
         self.terminal.write(&text);

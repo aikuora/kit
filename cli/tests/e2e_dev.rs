@@ -280,9 +280,12 @@ async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
     an_app_gets_its_settings(&project)?;
     a_set_key_ends_the_stand_in(&project, &mut dev).await?;
 
+    dev.line("save a fourth one")?;
+    dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
     dev.type_in(CTRL_C)?;
     dev.until("Its data is kept", ANSWERED_WITHIN)?;
     drop(dev);
+    a_start_that_cannot_deploy_says_where_a_call_goes(&project)?;
     reset_removes_its_engine_alone(&project)
 }
 
@@ -385,6 +388,25 @@ async fn a_set_key_ends_the_stand_in(project: &Project, dev: &mut Dev) -> Result
     let failed = dev.until("turn ended", ANSWERED_WITHIN)?;
     ensure!(failed.contains("tool failed"), "{failed}");
     assert_eq!(project.received().await?.len(), before);
+    Ok(())
+}
+
+/// A call that waited for the real system is still said to go there when the code no longer builds,
+/// so nothing new was deployed.
+fn a_start_that_cannot_deploy_says_where_a_call_goes(project: &Project) -> Result<()> {
+    let entry = project.folder.join("aikuora/index.ts");
+    let declared = std::fs::read_to_string(&entry)?;
+    std::fs::write(&entry, "not a project")?;
+    let mut dev = Dev::in_terminal(project)?;
+    let asked = dev.until("Approve this call? [y/N] ", STARTED_WITHIN)?;
+    ensure!(asked.contains("a fourth one"), "{asked}");
+    ensure!(asked.contains("records.example itself"), "{asked}");
+    dev.line("n")?;
+    dev.until("turn ended", ANSWERED_WITHIN)?;
+    std::fs::write(&entry, declared)?;
+    dev.until("Nothing waits for your approval", ANSWERED_WITHIN)?;
+    dev.type_in(CTRL_C)?;
+    dev.until("Its data is kept", ANSWERED_WITHIN)?;
     Ok(())
 }
 

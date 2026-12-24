@@ -5,6 +5,8 @@ use std::io::{BufRead, IsTerminal, Write};
 
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
+use super::super::domain::plain;
+
 /// What the terminal shows while it waits for a message.
 const READY: &str = "> ";
 
@@ -12,9 +14,9 @@ pub struct Terminal {
     lines: UnboundedReceiver<String>,
     /// What waits at the end of the screen for a line.
     prompt: Option<String>,
-    /// Whether a person types the lines: standard input is a terminal, not a pipe or a file.
+    /// Whether a person types the lines and sees what is written: both are a terminal, not a pipe or
+    /// a file.
     person: bool,
-    interactive: bool,
 }
 
 impl Terminal {
@@ -29,38 +31,35 @@ impl Terminal {
         Self {
             lines,
             prompt: None,
-            person: std::io::stdin().is_terminal(),
-            interactive: std::io::stdin().is_terminal() && std::io::stdout().is_terminal(),
+            person: std::io::stdin().is_terminal() && std::io::stdout().is_terminal(),
         }
     }
 
-    /// Whether a person is there to answer: only a terminal's lines may approve anything.
+    /// Whether a person is there to answer, who sees what is asked and what they type: only their
+    /// lines may approve anything.
     pub fn person(&self) -> bool {
         self.person
-    }
-
-    /// Whether what is typed is already on the screen.
-    pub fn interactive(&self) -> bool {
-        self.interactive
     }
 
     /// The next line, or `None` once its input ended. Giving up the wait loses no line.
     pub async fn line(&mut self) -> Option<String> {
         let line = self.lines.recv().await;
-        if self.prompt.take().is_some() && !self.interactive {
+        if self.prompt.take().is_some() && !self.person {
             self.write("\n");
         }
         line
     }
 
-    /// Writes `text`, in place of the prompt when one waits.
+    /// Writes `text`, in place of the prompt when one waits. Whatever would move the cursor, hide or
+    /// reorder what is on screen is written as its code: a model or an external system chose some of
+    /// this text, and what a person approves must be what they see.
     pub fn write(&mut self, text: &str) {
         let mut out = std::io::stdout().lock();
         if self.prompt.take().is_some() {
-            let cleared = if self.interactive { "\r\x1b[K" } else { "\n" };
+            let cleared = if self.person { "\r\x1b[K" } else { "\n" };
             let _ = out.write_all(cleared.as_bytes());
         }
-        let _ = out.write_all(text.as_bytes());
+        let _ = out.write_all(plain(text).as_bytes());
         let _ = out.flush();
     }
 

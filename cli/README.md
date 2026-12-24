@@ -187,15 +187,18 @@ what a model, an app or an external system wrote is shown as its code, so it can
 what is asked.
 
 A line typed goes to the agent, in a session of the terminal's own that the next start goes on with;
-`/agent` picks another agent. A write that waits is shown as it would leave, with its values, and
-asked about. `dev` reads the engine's feed of events as its operator to learn which sessions go on,
-and each session's content as the developer, so a run an app started is shown too, marked with its
-session; its writes are approved in the app, and what was answered there is shown. A line that
-starts with `/` and is no command of the terminal's goes to the agent too, since the test model
-takes `/<tool> {json}` as a call to make. Messages may come from a pipe, and the end of the input
-stops the engine as Ctrl-C does. Each start is a whole one: an engine a killed run left up is
-stopped first, since preparing its credential store again takes a running one's access. Interface:
-`dev`, `reset`, `add_app`, `set_key` and `Origin`.
+`/agent` picks another agent. Once a real model answers for the agent in place of the test model,
+the next message, if no turn is open, opens a new session and a line says so: in the old one it
+would take the test model's answers for its own. An agent's words are shown without the marks of
+Markdown's bold; a call and what comes with it, exactly as they are. A write that waits is shown as
+it would leave, with its values, and asked about. `dev` reads the engine's feed of events as its
+operator to learn which sessions go on, and each session's content as the developer, so a run an app
+started is shown too, marked with its session; its writes are approved in the app, and what was
+answered there is shown. A line that starts with `/` and is no command of the terminal's goes to the
+agent too, since the test model takes `/<tool> {json}` as a call to make. Messages may come from a
+pipe, and the end of the input stops the engine as Ctrl-C does. Each start is a whole one: an engine
+a killed run left up is stopped first, since preparing its credential store again takes a running
+one's access. Interface: `dev`, `reset`, `add_app`, `set_key` and `Origin`.
 
 **govern** is a governance client the engine's Compose file registers: it signs the developer in for
 each batch of reads and again for each act, as the governance API asks, and seals a key for the act's

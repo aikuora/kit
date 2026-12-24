@@ -1,10 +1,14 @@
 //! A session's events as the platform API writes them, and the lines each is shown as: everything
 //! the run did, with nothing left out.
 
+mod bold;
+
 use std::fmt::Write;
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
+
+use bold::unmarked;
 
 /// One event a session kept, and its place among the session's events.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -205,7 +209,8 @@ fn set_in(text: &str) -> String {
     text.lines().collect::<Vec<_>>().join("\n       ")
 }
 
-/// The lines an event is shown as.
+/// The lines an event is shown as. Only an agent's words lose their marks: what a call sends, and the
+/// words shown with it, stay as they are.
 pub fn shown(event: &Event) -> String {
     match event {
         Event::Message { text } => format!("you: {}\n", set_in(text)),
@@ -233,7 +238,7 @@ fn answer(text: &str, finish: &str) -> String {
     if text.is_empty() {
         format!("agent: (no words; finish: {finish})\n")
     } else {
-        format!("agent: {}\n", set_in(text))
+        format!("agent: {}\n", set_in(&unmarked(text)))
     }
 }
 

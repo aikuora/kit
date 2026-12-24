@@ -23,6 +23,7 @@ import {
   folderWith,
   holdsWord,
   messagesOf,
+  PACKED_WITHIN,
   shipped,
   sourcesOf,
   typeErrors,
@@ -150,7 +151,7 @@ async function asked(lifetime?: number) {
 
 const answer = (button: string) => ({ approval: APPROVAL, version: "3", button });
 
-test("the package ships its page, and none of its sources", () => {
+test("the package ships its page, and none of its sources", { timeout: PACKED_WITHIN }, () => {
   const paths = shipped(PACKAGE);
   expect(paths).toContain("docs/app.md");
   expect(paths.filter((path) => /^(src|test)\//.test(path))).toEqual([]);

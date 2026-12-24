@@ -1,10 +1,6 @@
 // One signed-in person as the app's server holds them: the platform token it trades for their ID
-// token with the app's secret, which it reads from its file at each exchange, so a secret the
-// project admin gives the app again is used at once; the platform client that carries that token
-// on every call; their one session with the agent; the approvals of the writes it asks for, read
+// token with the app's secret; the platform client that carries that token on every call; their one session with the agent; the approvals of the writes it asks for, read
 // and answered as them; and their signing out, which revokes every platform token of theirs.
-import { readFile } from "node:fs/promises";
-
 import { PlatformError, TokenRefused, client, exchange, revoke } from "@aikuora/client";
 import type { App, Approval, Client, PlatformToken, Sent, Streamed } from "@aikuora/client";
 
@@ -22,27 +18,20 @@ export interface AppAt {
   readonly platform: string;
   readonly project: string;
   readonly clientId: string;
-  readonly appSecretFile: string;
+  readonly appSecret: string;
 }
 
-/** The app has no secret, or one the project does not take: the project admin gives it one. */
+/** The project does not take the app's secret: the project admin gives it another. */
 export class NotSetUp extends Error {
   constructor(options?: ErrorOptions) {
-    super("the app has no secret the project takes", options);
+    super("the project does not take the app's secret", options);
     this.name = "NotSetUp";
   }
 }
 
-/** The app as it authenticates to the platform, with the secret its file holds now. */
-async function appOf(at: AppAt): Promise<App> {
-  let secret: string;
-  try {
-    secret = (await readFile(at.appSecretFile, "utf8")).trim();
-  } catch (error) {
-    throw new NotSetUp({ cause: error });
-  }
-  if (secret === "") throw new NotSetUp();
-  return { clientId: at.clientId, secret };
+/** The app as it authenticates to the platform. */
+function appOf(at: AppAt): App {
+  return { clientId: at.clientId, secret: at.appSecret };
 }
 
 /** The error a token route's or a call's failure stands for, as the app's routes tell them apart. */
@@ -68,9 +57,8 @@ async function meant<T>(call: () => Promise<T>): Promise<T> {
 }
 
 function trade(at: AppAt, idToken: string): Promise<PlatformToken> {
-  return meant(async () =>
-    exchange({ platform: at.platform, project: at.project, idToken, app: await appOf(at) }),
-  );
+  const { platform, project } = at;
+  return meant(() => exchange({ platform, project, idToken, app: appOf(at) }));
 }
 
 export class Person {
@@ -131,7 +119,7 @@ export class Person {
   signOut(): Promise<void> {
     const { platform, project } = this.#at;
     return meant(async () =>
-      revoke({ platform, project, token: await this.#tokens.any(), app: await appOf(this.#at) }),
+      revoke({ platform, project, token: await this.#tokens.any(), app: appOf(this.#at) }),
     );
   }
 }

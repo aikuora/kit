@@ -1,9 +1,9 @@
 {
   "name": "starter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "A tool reads an external system with a credential it never sees: who the GitHub account is.",
+  "description": "An agent saves a record in an external system, and each write waits for your approval.",
   "main": "index.ts",
   "engines": {
     "node": ">=22.12.0"

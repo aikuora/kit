@@ -8,22 +8,24 @@ They serve flow 2, deploying a project.
 
 | Example | The feature it shows |
 |---|---|
-| [starter](starter/aikuora) | A tool reads an external system with a credential it never sees: who the GitHub account is. `aikuora init` copies it when no template is named |
-| [notes](notes/README.md) | An agent that adds and lists notes: its write's text travels as a declared fact, the value an approval shows. Its web app signs an end user in at the project's provider, and its server trades their ID token for a platform token with the app's secret, through `@aikuora/client`, so they talk to the agent as themselves and approve each write it asks for from the exact effect the platform shows, which `@aikuora/client/react` draws. A project admin adds the app through a governance client by its client id at the provider; the secret it shows them then goes in the file `NOTES_APP_SECRET_FILE` names, on the app's server |
+| [starter](starter/aikuora) | The first write a person approves, in the terminal: the connector `records`, the tool `save`, which sends one text, and an agent that may use it. The system it writes to, `records.example`, does not exist. Told `save my first record`, the agent asks for `POST /records {"text": "my first record"}`. `aikuora init` copies it when no template is named |
+| [notes](notes/README.md) | An agent that adds and lists notes: its write's text travels as a declared fact, the value an approval shows. Its web app signs an end user in at the project's provider, and its server trades their ID token for a platform token with the app's secret, through `@aikuora/client`, so they talk to the agent as themselves and approve each write it asks for from the exact effect the platform shows, which `@aikuora/client/react` draws. A project admin adds the app through a governance client by its client id at the provider; the secret it shows them then goes in the setting `AIKUORA_APP_SECRET` of the app's server. Its test system is the notes API its connector calls |
 
 ## How it works
 
 `examples/<name>/aikuora/` is the `aikuora/` folder a builder gets from that example, and
 `examples/<name>/apps/` holds the apps an example talks to its project with, each with its own
-`package.json`, which a builder copies beside `aikuora/` themselves, since `aikuora init` copies only
-`aikuora/`. The `aikuora/` folder's `package.json` names its entry file as `main`, the Node range it runs
+`package.json`. `examples/<name>/systems/<connector>/` holds a test system: what the connector of that
+name calls while the project is tried, with a `package.json` and no dependency beyond Node. Apps
+and test systems start with their `dev` script. `aikuora init` copies the three folders, those the
+example has, and nothing else of it. The `aikuora/` folder's `package.json` names its entry file as `main`, the Node range it runs
 with, and `@aikuora/sdk` with Vite, which `aikuora deploy` runs, and its `description` says the
 feature the example shows, the line `aikuora init --template` lists it with. An example pins no pnpm
 version (`packageManager`), so a builder installs it with the pnpm they have: pnpm 10 cannot switch
 to a pinned pnpm 12.
 
 An example is never tagged, released or published. Its `aikuora/package.json` carries its own `version`,
-raised when the example or one of its apps gains or loses something. Each `package.json`, the
+raised when the example, one of its apps or its test system gains or loses something. Each `package.json`, the
 `aikuora/` folder's and each app's, names the range it is written for of each package it uses:
 `@aikuora/sdk` `^0.1.0` in `notes`' `aikuora/` and in `starter`'s, and `@aikuora/client`
 `^0.1.0` in the notes web app. A published version or the package's next release must satisfy each range, so a copy installs
@@ -55,9 +57,11 @@ through `@aikuora/client`; it owns none.
 
 ## Tests
 
-`moon run repo:typecheck` checks every example and its apps against the packages of the same
+`moon run repo:typecheck` checks every example, its apps and its test system against the packages of the same
 commit, `moon run repo:notes-web-test` runs the notes web app's tests, its server's against
 stand-ins of the provider and the platform, `moon run repo:notes-web-build` builds its pages,
+`moon run repo:notes-system-test` runs the notes test system's tests, which are in
+`tools/examples` since the system a builder copies has no dependency,
 `moon run repo:e2e` deploys each example's `aikuora/`, as a project of its own, with the packages of the
 same commit, on the engine `tools/engine/engine.sh` pins (`cli/tests/e2e_deploy.rs`), and
 `moon run repo:published` fails on an example without a version of its own, or whose range of

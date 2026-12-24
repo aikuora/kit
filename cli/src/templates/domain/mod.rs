@@ -1,13 +1,17 @@
 //! A template: its name, the feature its description says, its files, and the texts `aikuora init`
 //! prints.
 
+use std::collections::BTreeSet;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 /// The template `aikuora init` copies when none is named.
 pub const DEFAULT: &str = "starter";
-/// The folder a template becomes, below the folder `aikuora init` is given.
+/// The folder a template's project becomes, below the folder `aikuora init` is given.
 pub const PROJECT_FOLDER: &str = "aikuora";
+/// Every folder a template may fill below the one `aikuora init` is given: its project, the apps
+/// that talk to it, and the systems its connectors call while it is tried.
+const FOLDERS: [&str; 3] = [PROJECT_FOLDER, "apps", "systems"];
 /// The longest name a template may have.
 const NAME_MAX: usize = 64;
 
@@ -57,13 +61,14 @@ pub struct Template {
     pub description: String,
 }
 
-/// A path below `aikuora/` made only of plain names, so a file can never land outside it.
+/// A path below one of a template's folders, that folder's name first, made only of plain names, so
+/// a file can never land outside it.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct FilePath(Vec<String>);
 
 impl FilePath {
-    /// The path of `text`, separated by `/`, or `None` when it is empty, absolute, or holds `.`,
-    /// `..`, an empty name, a character that means a path elsewhere on some system, or a control
+    /// The path of `text`, separated by `/`, or `None` when it is not below one of a template's
+    /// folders, or holds `.`, `..`, an empty name, a character that means a path elsewhere on some system, or a control
     /// character, since `aikuora init` prints each path and an archive must not draw on the
     /// terminal.
     pub fn parse(text: &str) -> Option<Self> {
@@ -75,7 +80,8 @@ impl FilePath {
                 && !name.contains(['\\', ':'])
                 && !name.chars().any(char::is_control)
         };
-        names.iter().all(plain).then_some(Self(names))
+        let placed = names.len() > 1 && FOLDERS.contains(&names[0].as_str());
+        (placed && names.iter().all(plain)).then_some(Self(names))
     }
 
     pub fn names(&self) -> &[String] {
@@ -131,22 +137,38 @@ pub fn list(templates: &[Template]) -> String {
         })
 }
 
-/// What `aikuora init` prints once it created `aikuora/` in `folder`: each file, then the next
-/// commands.
+/// The template's folders that hold one of `files`, each once.
+pub fn folders<'a>(files: impl IntoIterator<Item = &'a FilePath>) -> Vec<&'static str> {
+    let held: BTreeSet<&str> = files
+        .into_iter()
+        .filter_map(|file| file.names().first().map(String::as_str))
+        .collect();
+    FOLDERS
+        .into_iter()
+        .filter(|name| held.contains(name))
+        .collect()
+}
+
+/// What `aikuora init` prints once it created the template's folders in `folder`: each file, then
+/// the next commands.
 pub fn created(folder: &Path, template: &TemplateName, files: &[FilePath]) -> String {
-    let project = if folder == Path::new(".") {
-        PathBuf::from(PROJECT_FOLDER)
+    let below = if folder == Path::new(".") {
+        PathBuf::new()
     } else {
-        folder.join(PROJECT_FOLDER)
+        folder.to_owned()
     };
+    let made: Vec<String> = folders(files)
+        .into_iter()
+        .map(|name| below.join(name).display().to_string())
+        .collect();
     let mut text = format!(
         "Created {} from the {template} template:\n",
-        project.display()
+        made.join(", ")
     );
     let mut sorted: Vec<&FilePath> = files.iter().collect();
     sorted.sort();
     for file in sorted {
-        let _ = writeln!(text, "  {}", project.join(file.to_string()).display());
+        let _ = writeln!(text, "  {}", below.join(file.to_string()).display());
     }
     text.push_str("Next:\n");
     if folder != Path::new(".") {

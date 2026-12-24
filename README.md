@@ -26,6 +26,7 @@ repository's root and works as written in a clean clone.
 | Type-check the React packages and the documentation of `@aikuora/ui`, building what they import first | `moon run ui:typecheck sites:typecheck ui-docs:typecheck` |
 | Run the tests of `@aikuora/sdk` and of `@aikuora/client` | `moon run repo:sdk-test repo:client-test` |
 | Run the notes example's web app's tests, and build its pages | `moon run repo:notes-web-test repo:notes-web-build` |
+| Run the tests of the notes example's test system | `moon run repo:notes-system-test` |
 | Run the tests of the engine's script | `moon run repo:engine-test` |
 | Run the tests of the Node checks in `tools/packages` | `moon run repo:packages-test` |
 | Build `@aikuora/ui` into `packages/ui/dist`, what npm receives | `moon run ui:build` |
@@ -61,7 +62,7 @@ worktrees never share one.
 | [client](sdks/typescript/client/README.md) | `sdks/typescript/client` | `@aikuora/client`, which trades an app's end user's ID token for a platform token and talks to a project's agents as that person; `@aikuora/client/react` draws, with the app's own components, what the platform shows a person to answer |
 | [ui](packages/ui/README.md) | `packages/ui` | `@aikuora/ui`: React components that take their whole look from a theme; its documentation is the private project `@aikuora/ui-docs`, in `packages/ui/docs` |
 | [sites](packages/sites/README.md) | `packages/sites` | `@aikuora/sites`: what every Aikuora site shares, its shell and its documentation layout; built to be released, and not on npm yet |
-| [examples](examples/README.md) | `examples` | The projects a builder starts from, which `aikuora init` copies as templates: `starter`, a tool that reads an external system with a credential it never sees, and `notes`, an agent whose writes wait for a person's approval, with a web app on `@aikuora/client` |
+| [examples](examples/README.md) | `examples` | The projects a builder starts from, which `aikuora init` copies as templates: `starter`, an agent with one tool that writes, for the terminal, and `notes`, an agent whose writes wait for a person's approval in its web app, on `@aikuora/client`, with the notes API it calls |
 | [link](crates/link/README.md), a module of `cli` | `crates/link` | Not a unit: a crate of its own that only `cli` uses, for HTTP to the one base URL its caller gives, and nowhere else |
 | [protocol](crates/protocol/README.md), a module of `cli` | `crates/protocol` | Not a unit: a crate of its own that only `cli` uses, for the engine's sealed credential format, which `cli` writes |
 

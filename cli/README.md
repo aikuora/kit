@@ -7,7 +7,7 @@ archive of `main` of `aikuora/kit` for the templates.
 
 | Command | What it does |
 |---|---|
-| `aikuora init [<folder>]` | Creates `aikuora/` in the current folder, or in the folder, which it makes if missing, from the default template, `starter`; refuses a folder that already has `aikuora/`; prints each file created and the next commands |
+| `aikuora init [<folder>]` | Creates `aikuora/`, with the template's `apps/` and `systems/` when it has them, in the current folder, or in the folder, which it makes if missing, from the default template, `starter`, which has only `aikuora/`; refuses when any of the folders it would create exists; prints each file created and the next commands |
 | `aikuora init --template` (`-T`) | Lists the templates, one line each with its name and the feature its `package.json` `description` names, to pick one with the arrow keys at a terminal; elsewhere it only prints the list and writes nothing |
 | `aikuora init -T <name>` | Copies that template without asking |
 | `aikuora login --operator <address>` | Keeps the operator credential, from standard input or a hidden prompt at a terminal, in the system's keychain for that platform, and makes that platform the one later commands use |
@@ -47,14 +47,16 @@ gives the status the call expects, or the platform's own words. `link` and `prot
 their own that only `cli` uses: [link](../crates/link/README.md) reaches one base URL and nothing
 else, and [protocol](../crates/protocol/README.md) holds the sealed credential format.
 
-**templates** copies an example of `examples/` on `main` of `aikuora/kit` into a new `aikuora/`. It
-refuses a folder whose `aikuora/` exists before downloading anything, and creates `aikuora/` so that one
-appearing meanwhile is still refused, removing it again if a file cannot be written. The archive
+**templates** copies an example of `examples/` on `main` of `aikuora/kit` into new folders: its project,
+`aikuora/`, and, when it has them, its apps, `apps/`, and the test systems its connectors call,
+`systems/`. It refuses a folder whose `aikuora/` exists before downloading anything, and one that
+holds another of the template's folders before writing anything. It creates each so that one
+appearing meanwhile is still refused, removing those it made if a file cannot be written. The archive
 adapter gets `https://codeload.github.com/aikuora/kit/tar.gz/refs/heads/main` once per command,
 refusing more than 32 MiB downloaded, 128 MiB unpacked or 5,000 entries, and reads it in memory:
-each `examples/<name>/aikuora/` with a `package.json` is a template, of which only regular files whose
-path holds plain names without control characters are kept, so nothing is ever written outside
-`aikuora/` and no path printed can draw on the terminal. `-T` asks only when
+each `examples/<name>/` with an `aikuora/package.json` is a template, of which only regular files
+below those three folders whose path holds plain names without control characters are kept, so
+nothing is ever written outside them and no path printed can draw on the terminal. `-T` asks only when
 standard input and standard error are a terminal, with dialoguer's list. Interface: `init`,
 `Pick`, `Outcome`, `TemplateName`, `created`, `list`, and the adapters `GitHubArchive`,
 `TerminalChoose` and `LocalFolder`.

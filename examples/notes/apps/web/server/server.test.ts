@@ -1,10 +1,8 @@
 // The app's server against a stand-in provider and a stand-in platform: the sign-in by the code
-// flow with PKCE and the session behind its cookie; the exchange, with the app's secret read from
-// its file each time, its renewal a minute before the platform token expires and the ID token's
+// flow with PKCE and the session behind its cookie; the exchange, with the app's secret, its
+// renewal a minute before the platform token expires and the ID token's
 // renewal; the relay of the session's stream; signing out, which revokes; and that no token or
 // secret ever reaches the browser or the log.
-import { writeFile } from "node:fs/promises";
-
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { SESSION_COOKIE, SIGN_IN_COOKIE, SIGN_IN_FAILED, SIGN_IN_UNAVAILABLE } from "./routes.ts";
@@ -81,10 +79,13 @@ describe("signing in at the provider", () => {
 
   it("keeps the person in a session behind an HttpOnly cookie that holds only its id", async () => {
     const { provider, app } = await setUp();
-    expect(await who(app, "")).toEqual({ provider: "Dex", person: null });
+    expect(await who(app, "")).toEqual({ provider: new URL(provider.issuer).host, person: null });
     const cookie = await signIn(app, provider);
     expect(cookie).toMatch(/^__Host-notes_session=[\w-]{43}$/);
-    expect(await who(app, cookie)).toEqual({ provider: "Dex", person: { email: EMAIL } });
+    expect(await who(app, cookie)).toEqual({
+      provider: new URL(provider.issuer).host,
+      person: { email: EMAIL },
+    });
     expect(await who(app, `${SESSION_COOKIE}=${"A".repeat(43)}`)).toMatchObject({ person: null });
   });
 
@@ -136,7 +137,7 @@ describe("signing in at the provider", () => {
 });
 
 describe("the platform token", () => {
-  it("is traded for the ID token as the app, with the secret its file holds at each exchange", async () => {
+  it("is traded for the ID token as the app, which is not set up once its secret is refused", async () => {
     const { provider, platform, app } = await setUp();
     const cookie = await signIn(app, provider);
     expect((await message(app, cookie)).status).toBe(202);
@@ -149,15 +150,16 @@ describe("the platform token", () => {
     const sent = platform.takenAt(`/sessions/${SESSION}/messages`);
     expect(sent.map((taken) => taken.authorization)).toEqual(["Bearer platform-token-1"]);
 
-    // A minute before that token expires the app trades again, reading the file again.
-    await writeFile(app.secretFile, "");
+    // The project replaces the app's secret, and the token expires: the exchange is refused.
+    platform.appSecret = "another-secret";
     app.later(platform.lifetimeS * 1000);
     const unset = await message(app, cookie);
     expect(unset.status).toBe(503);
     expect(await app.read(unset)).toBe('{"error":"not_set_up"}');
-    await writeFile(app.secretFile, APP_SECRET);
+    platform.appSecret = APP_SECRET;
     expect((await message(app, cookie)).status).toBe(202);
     expect(platform.takenAt("/token").map((taken) => taken.authorization)).toEqual([
+      basic(CLIENT_ID, APP_SECRET),
       basic(CLIENT_ID, APP_SECRET),
       basic(CLIENT_ID, APP_SECRET),
     ]);

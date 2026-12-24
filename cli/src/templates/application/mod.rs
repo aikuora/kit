@@ -1,9 +1,10 @@
-//! Starting a project from a template: the folder must have no `aikuora/`, the template is the default,
-//! a named one or one picked from the list, and its files become `aikuora/`.
+//! Starting a project from a template: the folder must hold nothing where the template goes, the
+//! template is the default, a named one or one picked from the list, and its files become
+//! `aikuora/`, with the `apps/` and `systems/` it has.
 
 use std::path::{Path, PathBuf};
 
-use super::domain::{FilePath, PROJECT_FOLDER, Template, TemplateName};
+use super::domain::{FilePath, PROJECT_FOLDER, Template, TemplateFile, TemplateName, folders};
 use super::ports::{Choose, Folder, PortError, Templates};
 
 /// The ports `aikuora init` needs, apart so the use case takes them as one.
@@ -25,7 +26,7 @@ pub enum Pick {
 /// What `aikuora init` did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Outcome {
-    /// The template became `aikuora/`, with these files.
+    /// The template was copied: these files, below the folder.
     Created {
         template: TemplateName,
         files: Vec<FilePath>,
@@ -36,7 +37,7 @@ pub enum Outcome {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum InitError {
-    #[error("{0} already exists: aikuora init creates aikuora/ only in a folder that has none")]
+    #[error("{0} already exists: aikuora init never writes over what a folder holds")]
     Exists(String),
     #[error("there is no template named {0}: aikuora init --template lists them")]
     NoSuchTemplate(TemplateName),
@@ -67,17 +68,35 @@ async fn ask(templates: &impl Templates, choose: &impl Choose) -> Result<Asked, 
         .ok_or_else(|| PortError(format!("no template is number {index}")).into())
 }
 
-/// Copies the template into `folder`'s new `aikuora/`, or lists the templates when it has to ask and
-/// nobody is there to answer.
+/// Refuses when anything is at `path`.
+fn absent(folder: &impl Folder, path: &Path) -> Result<(), InitError> {
+    if folder.exists(path)? {
+        return Err(InitError::Exists(path.display().to_string()));
+    }
+    Ok(())
+}
+
+/// Writes `files` into `folder`, once nothing is where any of the template's folders goes.
+fn copy(disk: &impl Folder, folder: &Path, files: &[TemplateFile]) -> Result<(), InitError> {
+    let made: Vec<PathBuf> = folders(files.iter().map(|file| &file.path))
+        .into_iter()
+        .map(|name| folder.join(name))
+        .collect();
+    for path in &made {
+        absent(disk, path)?;
+    }
+    Ok(disk.create(folder, &made, files)?)
+}
+
+/// Copies the template's folders into `folder`, or lists the templates when it has to ask and
+/// nobody is there to answer. A folder with an `aikuora/` is refused before anything is fetched, and
+/// one that holds another of the template's folders before anything is written.
 pub async fn init<T: Templates, C: Choose, F: Folder>(
     ports: &Ports<T, C, F>,
     folder: &Path,
     pick: &Pick,
 ) -> Result<Outcome, InitError> {
-    let project: PathBuf = folder.join(PROJECT_FOLDER);
-    if ports.folder.exists(&project)? {
-        return Err(InitError::Exists(project.display().to_string()));
-    }
+    absent(&ports.folder, &folder.join(PROJECT_FOLDER))?;
     let name = match pick {
         Pick::Default => TemplateName::default_template(),
         Pick::Named(name) => name.clone(),
@@ -91,7 +110,7 @@ pub async fn init<T: Templates, C: Choose, F: Folder>(
         .files(&name)
         .await?
         .ok_or_else(|| InitError::NoSuchTemplate(name.clone()))?;
-    ports.folder.create(&project, &files)?;
+    copy(&ports.folder, folder, &files)?;
     Ok(Outcome::Created {
         template: name,
         files: files.into_iter().map(|file| file.path).collect(),

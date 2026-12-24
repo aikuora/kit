@@ -27,7 +27,8 @@ struct Arguments {
 #[derive(Subcommand)]
 enum Command {
     /// Creates `aikuora/` in the current folder, or in FOLDER, from a template on `main` of
-    /// `aikuora/kit`: the default one, or the one `--template` names or lets you pick.
+    /// `aikuora/kit`, with the template's `apps/` and `systems/` when it has them: the default
+    /// template, or the one `--template` names or lets you pick.
     Init {
         folder: Option<PathBuf>,
         /// The template to copy. Without a name, it lists the templates to pick one with the

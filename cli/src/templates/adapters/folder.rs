@@ -1,7 +1,7 @@
-//! The builder's folder on disk, where a template becomes `aikuora/`.
+//! The builder's folder on disk, which a template's folders go in.
 
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::super::domain::TemplateFile;
 use super::super::ports::{Folder, PortError};
@@ -9,13 +9,13 @@ use super::super::ports::{Folder, PortError};
 pub struct LocalFolder;
 
 impl LocalFolder {
-    fn write(project: &Path, files: &[TemplateFile]) -> std::io::Result<()> {
+    fn write(folder: &Path, files: &[TemplateFile]) -> std::io::Result<()> {
         for file in files {
             let path = file
                 .path
                 .names()
                 .iter()
-                .fold(project.to_owned(), |path, name| path.join(name));
+                .fold(folder.to_owned(), |path, name| path.join(name));
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
@@ -34,34 +34,46 @@ impl Folder for LocalFolder {
         }
     }
 
-    fn create(&self, project: &Path, files: &[TemplateFile]) -> Result<(), PortError> {
-        let failed = |error: std::io::Error| PortError(format!("{}: {error}", project.display()));
-        if let Some(folder) = project.parent() {
-            std::fs::create_dir_all(folder).map_err(failed)?;
+    fn create(
+        &self,
+        folder: &Path,
+        made: &[PathBuf],
+        files: &[TemplateFile],
+    ) -> Result<(), PortError> {
+        std::fs::create_dir_all(folder).map_err(|error| failed(folder, &error))?;
+        for (index, path) in made.iter().enumerate() {
+            // `create_dir` refuses a folder that appeared since it was checked, so nothing in it is
+            // ever overwritten; only those made before it are removed.
+            if let Err(error) = std::fs::create_dir(path) {
+                return Err(undone(&made[..index], failed(path, &error)));
+            }
         }
-        // `create_dir` refuses a folder that appeared since it was checked, so nothing in it is
-        // ever overwritten.
-        std::fs::create_dir(project).map_err(|error| {
-            if error.kind() == ErrorKind::AlreadyExists {
-                PortError(format!("{} already exists", project.display()))
-            } else {
-                failed(error)
-            }
-        })?;
-        Self::write(project, files).map_err(|error| {
-            let reason = failed(error);
-            match std::fs::remove_dir_all(project) {
-                Ok(()) => reason,
-                Err(left) => PortError(format!("{reason}; it could not be removed: {left}")),
-            }
-        })
+        Self::write(folder, files).map_err(|error| undone(made, failed(folder, &error)))
     }
+}
+
+fn failed(path: &Path, error: &std::io::Error) -> PortError {
+    if error.kind() == ErrorKind::AlreadyExists {
+        PortError(format!("{} already exists", path.display()))
+    } else {
+        PortError(format!("{}: {error}", path.display()))
+    }
+}
+
+/// Removes the folders this run made, and gives `reason`, with those that could not be removed.
+fn undone(made: &[PathBuf], reason: PortError) -> PortError {
+    made.iter()
+        .fold(reason, |reason, path| match std::fs::remove_dir_all(path) {
+            Ok(()) => reason,
+            Err(left) => PortError(format!(
+                "{reason}; {} could not be removed: {left}",
+                path.display()
+            )),
+        })
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
     use crate::templates::domain::FilePath;
 
@@ -80,49 +92,57 @@ mod tests {
     }
 
     #[test]
-    fn a_template_becomes_aikuora_in_a_folder_made_for_it() {
-        let folder = scratch("folder-created");
-        let project = folder.join("acme/aikuora");
-        assert_eq!(LocalFolder.exists(&project), Ok(false));
+    fn a_template_fills_its_folders_in_a_folder_made_for_it() {
+        let scratch = scratch("folder-created");
+        let folder = scratch.join("acme");
+        let made = [folder.join("aikuora"), folder.join("apps")];
+        assert_eq!(LocalFolder.exists(&made[0]), Ok(false));
         let files = [
-            file("package.json", "{}"),
-            file("tools/add-note.ts", "export {};"),
+            file("aikuora/tools/add-note.ts", "export {};"),
+            file("apps/web/index.html", "<p>"),
         ];
-        LocalFolder.create(&project, &files).unwrap();
-        assert_eq!(LocalFolder.exists(&project), Ok(true));
-        let written = std::fs::read_to_string(project.join("tools/add-note.ts")).unwrap();
-        assert_eq!(written, "export {};");
-        std::fs::remove_dir_all(folder).unwrap();
+        LocalFolder.create(&folder, &made, &files).unwrap();
+        assert_eq!(LocalFolder.exists(&made[0]), Ok(true));
+        let read = |path: &str| std::fs::read_to_string(folder.join(path)).unwrap();
+        assert_eq!(read("aikuora/tools/add-note.ts"), "export {};");
+        assert_eq!(read("apps/web/index.html"), "<p>");
+        std::fs::remove_dir_all(scratch).unwrap();
     }
 
     #[test]
-    fn an_existing_aikuora_is_never_written_into() {
+    fn a_folder_that_exists_is_never_written_into_and_the_others_are_removed() {
         let folder = scratch("folder-existing");
-        let project = folder.join("aikuora");
-        std::fs::create_dir_all(&project).unwrap();
-        std::fs::write(project.join("mine.ts"), "kept").unwrap();
-        let refused = LocalFolder.create(&project, &[file("mine.ts", "replaced")]);
+        let made = [folder.join("aikuora"), folder.join("apps")];
+        std::fs::create_dir_all(&made[1]).unwrap();
+        std::fs::write(made[1].join("mine.ts"), "kept").unwrap();
+        let files = [
+            file("aikuora/index.ts", "new"),
+            file("apps/mine.ts", "replaced"),
+        ];
+        let refused = LocalFolder.create(&folder, &made, &files);
         assert_eq!(
             refused,
-            Err(PortError(format!("{} already exists", project.display())))
+            Err(PortError(format!("{} already exists", made[1].display())))
         );
-        assert_eq!(
-            std::fs::read_to_string(project.join("mine.ts")).unwrap(),
-            "kept"
-        );
+        let kept = std::fs::read_to_string(made[1].join("mine.ts")).unwrap();
+        assert_eq!(kept, "kept");
+        assert_eq!(LocalFolder.exists(&made[0]), Ok(false));
         std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]
-    fn a_file_that_cannot_be_written_leaves_no_aikuora_behind() {
+    fn a_file_that_cannot_be_written_leaves_none_of_the_folders_behind() {
         let folder = scratch("folder-failed");
-        let project = folder.join("aikuora");
+        let made = [folder.join("aikuora"), folder.join("apps")];
         let clashing = [
-            file("tools", "a file"),
-            file("tools/add-note.ts", "below a file"),
+            file("aikuora/index.ts", "written"),
+            file("apps/web", "a file"),
+            file("apps/web/index.html", "below a file"),
         ];
-        assert!(LocalFolder.create(&project, &clashing).is_err());
-        assert_eq!(LocalFolder.exists(&project), Ok(false));
+        assert!(LocalFolder.create(&folder, &made, &clashing).is_err());
+        for path in &made {
+            assert_eq!(LocalFolder.exists(path), Ok(false));
+        }
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

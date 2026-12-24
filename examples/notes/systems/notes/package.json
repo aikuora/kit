@@ -1,0 +1,12 @@
+{
+  "name": "notes-system",
+  "private": true,
+  "description": "The notes API the connector `notes` calls, for trying the project: it keeps notes in memory.",
+  "type": "module",
+  "scripts": {
+    "dev": "node server.ts"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

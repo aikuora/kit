@@ -8,11 +8,12 @@ on what its row says.
 | `format-check` | Rust code rustfmt would change |
 | `ts-format-check` | TypeScript code, `.ts` and `.tsx`, Oxfmt would change |
 | `ts-lint` | any Oxlint warning: a file over 400 lines, a function over 60 lines, nesting over 4, more than 5 parameters, a complexity over 10, `any`, or a React component that sets markup from a string |
-| `typecheck` | a TypeScript type error in `@aikuora/sdk` or `@aikuora/client`, their tests and `@aikuora/client`'s orval configuration included, in an example's `aikuora/` or one of its apps, in the end-to-end test's project `cli/tests/deployed`, or in `tools/engine` or `tools/packages`, with `@aikuora/sdk`'s types generated from `contracts/engine/tool.wit` and `project.schema.json`, and `@aikuora/client`'s from `platform.openapi.json`; the examples and their apps are checked against both packages as built from the same commit |
+| `typecheck` | a TypeScript type error in `@aikuora/sdk` or `@aikuora/client`, their tests and `@aikuora/client`'s orval configuration included, in an example's `aikuora/`, one of its apps or its test system, in the end-to-end test's project `cli/tests/deployed`, or in `tools/engine`, `tools/packages` or `tools/examples`, with `@aikuora/sdk`'s types generated from `contracts/engine/tool.wit` and `project.schema.json`, and `@aikuora/client`'s from `platform.openapi.json`; the examples and their apps are checked against both packages as built from the same commit |
 | `sdk-test` | a failing test of `@aikuora/sdk`, with Vitest, on the types `typecheck` generates |
 | `client-test` | a failing test of `@aikuora/client`, with Vitest, on the platform API's client `typecheck` generates |
 | `notes-web-test` | a failing test of the notes example's web app, its server's against stand-ins of the provider and the platform, and its pages', with Vitest, on the `@aikuora/client` `typecheck` builds |
 | `notes-web-build` | a build of the notes web app's pages that fails |
+| `notes-system-test` | a failing test of the notes example's test system, started with Node alone and asked over HTTP, with Vitest. The test is in `tools/examples`, since a builder's copy of the system has no dependency |
 | `ui:typecheck`, `sites:typecheck`, `ui-docs:typecheck` | a TypeScript type error in `@aikuora/ui`, in `@aikuora/sites` or in the documentation of `@aikuora/ui`; the last two are checked against the packages they import as built from the same commit |
 | `ui:build` | `@aikuora/ui` that does not build |
 | `ui:test` | a failing test of `@aikuora/ui`, which draws its components in Chromium and reads what the browser computes |

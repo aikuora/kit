@@ -1,21 +1,25 @@
 # Publishes this repository's npm packages, @aikuora/sdk, @aikuora/client, @aikuora/ui and
-# @aikuora/sites, each from its own release tag. Merging release-please's pull request tags each
-# package that changed, and those tags start this workflow on their own: release-please pushes them
-# with the token of a GitHub App, since a tag pushed with the workflow's own token starts no
-# workflow. Each tag starts one run, which releases only the package its tag names. `suite` runs
-# every check and test, the end-to-end test included, and packs that package; only if it passes
-# does `publish` send that tarball to npm and publish the tag's draft Release. `publish` alone holds
+# @aikuora/sites, and the command line `aikuora`, each from its own release tag. Merging
+# release-please's pull request tags each one that changed, and those tags start this workflow on
+# their own: release-please pushes them with the token of a GitHub App, since a tag pushed with the
+# workflow's own token starts no workflow. Each tag starts one run, which releases only the package
+# its tag names. `suite` runs every check and test, the end-to-end test included, and packs that
+# package; only if it passes does `publish` send that tarball to npm and publish the tag's draft
+# Release. `publish` alone holds
 # the token npm trusts, and it runs in the `release` environment, which only release tags may use.
+# For a `cli-v*` tag, `cli-binaries.yml` builds the programs and their installer beside the suite,
+# and `publish-cli`, in the same environment, attaches them to the draft Release and publishes it.
 # A failure publishes nothing, and its draft Release stays a draft. Started by hand, from a branch
 # or a tag, the suite runs only as a rehearsal: only a tag's push names a package, so `publish` is
-# skipped, and from a branch the environment would refuse it anyway.
+# skipped, and from a branch the environment would refuse it anyway. The rehearsal of the command
+# line's files is `cli-binaries.yml`, started by hand.
 name: release
 
 on:
   push:
     # The packages' release tags. The same patterns are in the `tag` step below, in the `release`
     # environment's tag policy and in the release tags' ruleset, and all four change together.
-    tags: ['sdk-v*', 'client-v*', 'ui-v*', 'sites-v*']
+    tags: ['sdk-v*', 'client-v*', 'ui-v*', 'sites-v*', 'cli-v*']
   workflow_dispatch:
 
 permissions:
@@ -47,8 +51,9 @@ jobs:
           persist-credentials: false
       # The tag whose push started the run names the package and its folder: `sdk-v*` is
       # sdks/typescript/sdk, `client-v*` sdks/typescript/client, `ui-v*` packages/ui and `sites-v*`
-      # packages/sites, so `ui-v0.3.1` is packages/ui at 0.3.1. A run started by hand names none,
-      # so it publishes nothing.
+      # packages/sites, so `ui-v0.3.1` is packages/ui at 0.3.1. `cli-v*` is the crate `cli`, which
+      # no npm package holds, so it names no folder to pack. A run started by hand names no tag, so
+      # it publishes nothing.
       - id: tag
         env:
           EVENT: ${{ github.event_name }}
@@ -63,6 +68,7 @@ jobs:
             client-v*) folder=sdks/typescript/client ;;
             ui-v*) folder=packages/ui ;;
             sites-v*) folder=packages/sites ;;
+            cli-v*) folder= ;;
             *) echo "::error::$REF_NAME is not a release tag of a package"; exit 1 ;;
           esac
           echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
@@ -77,6 +83,9 @@ jobs:
         with:
           auto-install: true
           cache: false
+      # With no cache to bring the toolchain, the first tasks would each install it at once, and
+      # rustup's downloads break one another.
+      - run: rustup toolchain install
       - run: pnpm install --frozen-lockfile
       # repo:check runs every check and test, whichever package the tag names, and builds every
       # package: its `typecheck` builds both SDKs, which repo:e2e deploys with against the engine,
@@ -85,7 +94,15 @@ jobs:
       # unsets it.
       - run: env -u CI moon run --force repo:check repo:e2e
       # The version published is the one release-please tagged, or nothing is.
-      - if: steps.tag.outputs.tag != ''
+      - if: startsWith(steps.tag.outputs.tag, 'cli-v')
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          version=$(sh tools/release/build.sh version)
+          test "cli-v$version" = "$TAG"
+          # Without its images' digests the command would have no engine to start.
+          jq --exit-status '.images | length > 0' contracts/engine/images.json
+      - if: steps.tag.outputs.folder != ''
         env:
           TAG: ${{ steps.tag.outputs.tag }}
           FOLDER: ${{ steps.tag.outputs.folder }}
@@ -93,7 +110,7 @@ jobs:
           version=$(node -p "require('./$FOLDER/package.json').version")
           test "${TAG%-v*}-v$version" = "$TAG"
           pnpm --dir "$FOLDER" pack --pack-destination "$RUNNER_TEMP/package"
-      - if: steps.tag.outputs.tag != ''
+      - if: steps.tag.outputs.folder != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package
@@ -104,8 +121,8 @@ jobs:
   publish:
     name: publish to npm
     needs: suite
-    # A rehearsal names no tag, so it skips this job and ends green.
-    if: needs.suite.outputs.tag != ''
+    # A rehearsal names no tag, so it skips this job and ends green; the command line has its own.
+    if: needs.suite.outputs.tag != '' && !startsWith(needs.suite.outputs.tag, 'cli-v')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     # GitHub lets only release tags use this environment, and npm's trusted publisher names it.
@@ -144,3 +161,41 @@ jobs:
       - run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # Beside the suite, not after it: it publishes nothing, and `publish-cli` waits for both.
+  cli-binaries:
+    name: command line
+    if: github.event_name == 'push' && startsWith(github.ref_name, 'cli-v')
+    uses: ./.github/workflows/cli-binaries.yml
+
+  publish-cli:
+    name: publish the command line
+    needs: [suite, cli-binaries]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    # GitHub lets only release tags use this environment.
+    environment: release
+    permissions:
+      # Attaches the files to the tag's draft Release and publishes it.
+      contents: write
+      # The files' attestations, signed with this job's OIDC identity, so no signing key exists.
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.suite.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-release
+          path: ${{ runner.temp }}/release
+      # The tag's draft Release must exist before anything is published, as for a package, and a
+      # second run of a version already released publishes nothing.
+      - run: test "$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+      # Ties each file to this repository, this workflow and the tag's commit, for
+      # `gh attestation verify`.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/release/*
+      - run: gh release upload "$TAG" "$RUNNER_TEMP"/release/* --repo "$GITHUB_REPOSITORY" --clobber
+      - run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false

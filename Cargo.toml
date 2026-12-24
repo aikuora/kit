@@ -65,3 +65,9 @@ incremental = false
 # Dependencies build with no debug info at all: their frames in a backtrace lose file and line.
 [profile.dev.package."*"]
 debug = false
+
+# What `dist` builds the released command with: smaller, and slower to compile.
+[profile.dist]
+inherits = "release"
+lto = "thin"
+strip = true

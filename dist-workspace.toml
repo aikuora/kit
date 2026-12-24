@@ -1,0 +1,31 @@
+# What cargo-dist builds for a release of `aikuora`. Only tools/release/build.sh runs it, and
+# `.github/workflows/cli-binaries.yml` says why its own workflow is not used.
+[workspace]
+members = ["cargo:."]
+
+[dist]
+# The version `.prototools` pins; cargo-dist refuses to run as another.
+cargo-dist-version = "0.34.0"
+# The Linux programs are static, so they run on any distribution, whatever its C library.
+targets = [
+  "aarch64-apple-darwin",
+  "x86_64-apple-darwin",
+  "aarch64-unknown-linux-musl",
+  "x86_64-unknown-linux-musl",
+]
+installers = ["shell"]
+# A folder of its own, which the installer puts first on the PATH of new shells: a folder that is
+# already on the PATH stays where it is, and an older `aikuora` before it would go on being run.
+install-path = "~/.aikuora/bin"
+# Where the installer downloads from: the Release of the tag `cli-v<version>`. cargo-dist names a
+# Release after the version alone, so this address replaces the one it would make. It needs `github`
+# too, for the record the installer keeps of where it came from, and tries that address second: no
+# Release has it, so it only ever answers that nothing is there.
+hosting = ["simple", "github"]
+simple-download-url = "https://github.com/aikuora/kit/releases/download/cli-{tag}"
+# Builds the crate alone, without the features the workspace's other crates turn on.
+precise-builds = true
+# Every machine unpacks it, xz installed or not.
+unix-archive = ".tar.gz"
+# GitHub attaches the source of each tag itself.
+source-tarball = false

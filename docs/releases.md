@@ -1,23 +1,25 @@
-# How is a package released to npm?
+# How are the packages and the command line released?
 
 Each package this repository publishes to npm is released by release-please and published by the
 `release` workflow, which the package's release tag starts on its own: merging the release pull
-request is the only step. The repository holds no npm token: npm trusts one job of that workflow,
-in one GitHub environment, and every version it publishes carries npm provenance that ties it to
-the run that built it.
+request is the only step. The command line `aikuora` is released the same way, to this repository's
+GitHub Releases ([below](#the-command-line)). The repository holds no npm token: npm trusts one job
+of that workflow, in one GitHub environment, and every version it publishes carries npm provenance
+that ties it to the run that built it.
 
 | Package | Folder | Release tag | Versions |
 |---|---|---|---|
-| `@aikuora/sdk` | `sdks/typescript/sdk` | `sdk-v<version>` | Never released; its first release is 0.1.0 |
-| `@aikuora/client` | `sdks/typescript/client` | `client-v<version>` | Never released; its first release is 0.1.0 |
+| `@aikuora/sdk` | `sdks/typescript/sdk` | `sdk-v<version>` | Released from 0.1.0 |
+| `@aikuora/client` | `sdks/typescript/client` | `client-v<version>` | Released from 0.1.0 |
 | `@aikuora/ui` | `packages/ui` | `ui-v<version>` | Released up to 0.3.0 from `aikuora/packages`; its releases here continue from 0.3.0 ([below](#how-aikuoraui-continues-from-030)) |
 | `@aikuora/sites` | `packages/sites` | `sites-v<version>` | Not on npm, and not in release-please's configuration before its [first publication](#publishing-a-package-for-the-first-time) |
+| `aikuora`, the command line, on GitHub Releases and not on npm | `cli` | `cli-v<version>` | Never released; its first release is 0.1.0 |
 
-Releases stay off until the repository variable `RELEASES` is `on`, and nothing here is published
-before then, `@aikuora/ui` included: neither SDK exists on npm yet, npm adds a trusted publisher
-only to a package that exists, and npm trusts `@aikuora/ui` from `aikuora/packages`. A change to a
-package merged before then ships in the first release. [Turning releases on](#turning-releases-on)
-says how they start.
+The repository variable `RELEASES` is `on` since 0.1.0 of both SDKs; with any other value nothing is
+released, and a change merged meanwhile ships in the next release. [Turning releases
+on](#turning-releases-on) says how they started. The command line has no entry in release-please's
+configuration before the engine's first release, whose images it starts: the change that writes their
+digests to [`images.json`](../contracts/engine/images.json) adds it.
 
 ## From a merged change to a published version
 
@@ -46,6 +48,66 @@ the package's folder as its `directory`.
 If the suite fails, nothing is published and the Release stays a draft; the fix ships as the next
 version.
 
+## The command line
+
+A `cli-v<version>` tag runs the same `suite`, and beside it `cli-binaries.yml`, which builds what
+the Release holds with cargo-dist, through [`tools/release/build.sh`](../tools/release/build.sh).
+Only if both pass, `publish-cli`, in the `release` environment, attests the files, attaches them to
+the draft Release and publishes it. `cli-binaries.yml` says why cargo-dist's own workflow is not
+used.
+
+| File | What it is |
+|---|---|
+| `aikuora-<target>.tar.gz` | The program with the license and the README, for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `aarch64-unknown-linux-musl` and `x86_64-unknown-linux-musl`. Each is built on a machine of its own kind, and the Linux ones are static, so they run on any distribution |
+| `aikuora-installer.sh` | The shell installer. It holds the checksum of each archive, downloads the one for the machine and puts `aikuora` in `~/.aikuora/bin`, which it adds to the PATH of new shells |
+| `aikuora-<target>.tar.gz.sha256`, `sha256.sum` | The checksums, one file each and all together |
+
+The version is the crate's, in `cli/Cargo.toml`, which `aikuora --version` prints. The release pull
+request writes it there, in `Cargo.lock`, without which nothing would build, and in the lines of
+`cli/README.md` between `x-release-please-start-version` and `x-release-please-end`, and the suite
+fails when it is not the tag's.
+
+The programs carry no Apple signature: macOS may stop one downloaded with a browser, and the
+installer is the way to install it.
+
+### Installing a version
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v0.1.0/aikuora-installer.sh | sh
+```
+
+An `aikuora` installed another way may come earlier on the PATH and run instead. The installer then
+warns `The following commands are shadowed by other commands in your PATH: aikuora`. A new shell
+puts `~/.aikuora/bin` first when it starts; `type -a aikuora` there lists every one, the one that
+runs first, and any other can be removed the way it was installed.
+
+`AIKUORA_INSTALL_DIR` picks another folder, and `AIKUORA_NO_MODIFY_PATH=1` leaves the shells'
+files alone.
+
+### Checking a downloaded file
+
+```sh
+gh attestation verify aikuora-installer.sh --repo aikuora/kit \
+  --signer-workflow aikuora/kit/.github/workflows/release.yml
+```
+
+It passes only for a file that the `release` workflow of this repository attested, and works for
+each file of the Release.
+
+### Rehearsing its release
+
+`gh workflow run cli-binaries.yml --ref <branch>` builds the four programs and the installer at
+the version the branch holds, installs them on macOS and Linux, on both architectures, beside an
+older `aikuora`, and publishes nothing: no job of it can write to the repository. Its files stay on
+the run for a day, as `cli-release`. On one machine, `build.sh` and
+[`try.sh`](../tools/release/try.sh) do the same for that machine's program:
+
+```sh
+sh tools/release/build.sh binary aarch64-apple-darwin
+sh tools/release/build.sh installer
+sh tools/release/try.sh target/distrib "$(sh tools/release/build.sh version)"
+```
+
 ## Versions and the changelog
 
 Only commits that touch a package's folder count for it. Below 1.0, `feat` raises the minor
@@ -60,7 +122,7 @@ changelog would list nothing gets no release.
 manifest version that has no tag here as a release made before, and proposes the version after it
 from every commit here that touches the package's folder. A package never released therefore
 starts at `0.0.0` with `initial-version` set to `0.1.0`, which release-please gives the first
-release of a package at 0.0.0: both SDKs do, and their first release proposes 0.1.0 of each.
+release of a package at 0.0.0, as both SDKs did.
 
 The examples name the SDKs' first versions: both name `@aikuora/sdk` `^0.1.0`, and the notes
 example's web app `@aikuora/client` `^0.1.0`. A fresh copy of either installs once they are
@@ -85,8 +147,8 @@ writes each new one above them.
 | The repository's Actions variables | `RELEASES` | `on` runs the `release-please` job; unset, or any other value, skips it, and no release pull request, tag or Release appears |
 | The repository's Actions variables | `RELEASE_APP_CLIENT_ID` | The client ID of the GitHub App release-please acts as, with Contents, Pull requests and Issues read and write |
 | The repository's Actions secrets | `RELEASE_APP_PRIVATE_KEY` | That App's private key, replaced every year |
-| The repository's environments | `release` | Deployments allowed only from tags matching `sdk-v*`, `client-v*`, `ui-v*` and `sites-v*`; no secrets |
-| The repository's rulesets | Release tags | Only that App may create, move or delete a tag matching `sdk-v*`, `client-v*`, `ui-v*` or `sites-v*` |
+| The repository's environments | `release` | Deployments allowed only from tags matching `sdk-v*`, `client-v*`, `ui-v*`, `sites-v*` and `cli-v*`; no secrets |
+| The repository's rulesets | Release tags | Only that App may create, move or delete a tag matching `sdk-v*`, `client-v*`, `ui-v*`, `sites-v*` or `cli-v*` |
 | Each package's settings on npm | Trusted publisher | GitHub Actions, `aikuora/kit`, workflow `release.yml`, environment `release`, allowed to run `npm publish`; renaming the workflow or the environment breaks it, and npm reports that only when a publish fails. A package released from another repository names that one until a maintainer [moves it](#moving-a-packages-trusted-publisher) |
 
 ## Checking a published version
@@ -114,8 +176,8 @@ days npm gives a new trusted publisher, as the steps say.
    settings, add the Actions variable `RELEASE_APP_CLIENT_ID` and the Actions secret
    `RELEASE_APP_PRIVATE_KEY` of the GitHub App release-please acts as, and add this repository to
    that App's repositories. Let the `release` environment take deployments from tags matching
-   `sdk-v*`, `client-v*`, `ui-v*` and `sites-v*`, and add the release tags' ruleset on the same
-   four patterns ([What GitHub and npm hold](#what-github-and-npm-hold)).
+   `sdk-v*`, `client-v*`, `ui-v*`, `sites-v*` and `cli-v*`, and add the release tags' ruleset on
+   the same five patterns ([What GitHub and npm hold](#what-github-and-npm-hold)).
 2. **Open the release pull request.** Set the repository variable `RELEASES` to `on`. The next
    push to `main` runs the `release-please` job, which opens the release pull request: 0.1.0 of
    `@aikuora/sdk` and of `@aikuora/client`, and `@aikuora/ui`'s next version after 0.3.0 ([How

@@ -1,0 +1,27 @@
+# Prebuilt cargo-dist binaries from its GitHub releases, whose program is `dist`.
+name = "cargo-dist"
+type = "cli"
+
+[platform.linux]
+archs = ["x86_64", "aarch64"]
+archive-prefix = "cargo-dist-{arch}-unknown-linux-musl"
+download-file = "cargo-dist-{arch}-unknown-linux-musl.tar.xz"
+checksum-file = "cargo-dist-{arch}-unknown-linux-musl.tar.xz.sha256"
+
+# Both architectures, since the release builds the command for each Mac on a machine of its own.
+[platform.macos]
+archs = ["x86_64", "aarch64"]
+archive-prefix = "cargo-dist-{arch}-apple-darwin"
+download-file = "cargo-dist-{arch}-apple-darwin.tar.xz"
+checksum-file = "cargo-dist-{arch}-apple-darwin.tar.xz.sha256"
+
+[install]
+download-url = "https://github.com/axodotdev/cargo-dist/releases/download/v{version}/{download_file}"
+checksum-url = "https://github.com/axodotdev/cargo-dist/releases/download/v{version}/{checksum_file}"
+
+[install.exes.dist]
+exe-path = "dist"
+primary = true
+
+[resolve]
+git-url = "https://github.com/axodotdev/cargo-dist"

@@ -6,42 +6,14 @@ module the platform compiles. It serves flow 2, deploying a
 project; what each version holds is the project format, `contracts/engine/project.schema.json`.
 The builder's app talks to the project's agents with `@aikuora/client`, a package of its own.
 
-```ts
-import { agent, connector, model, project, provider, tool } from "@aikuora/sdk";
-import { z } from "zod/mini";
+Its guide ships with it, so it always matches the version installed:
 
-const notes = connector({
-  name: "notes",
-  host: "api.notes.example",
-  credential: { kind: "bearer" },
-  endpoints: {
-    create: { method: "POST", path: "/notes", effect: "write", facts: { text: { in: "body" } } },
-  },
-});
+| Page | What it answers |
+|---|---|
+| [docs/project.md](docs/project.md) | How do I write a project: its connectors and its tools? |
+| [docs/agents.md](docs/agents.md) | How do I write an agent, and what changes between the test model and a real one? |
 
-const addNote = tool({
-  name: "add_note",
-  description: "Adds a note",
-  input: z.object({ text: z.string() }),
-  uses: [notes.create],
-  run: async ({ text }, call) => call(notes.create, { body: { text } }),
-});
-
-const anthropic = provider({ name: "anthropic", kind: "anthropic" });
-const standard = model({ name: "standard", provider: anthropic, id: "claude-sonnet-4-5" });
-
-const assistant = agent({
-  name: "assistant",
-  description: "Keeps the user's notes",
-  instructions: "Add a note when the user asks for one.",
-  model: standard,
-  tools: [addNote],
-});
-
-export default project({ tools: [addNote], agents: [assistant] });
-```
-
-The project's `package.json` names that file as its `main`, and its `vite.config.ts` is
+The project's `package.json` names its entry file as its `main`, and its `vite.config.ts` is
 `export { default } from "@aikuora/sdk/vite";`. `aikuora deploy` runs the build. The project brings
 `zod` (`^4.6.7`) and Vite (`^8.4.2`) itself, as peer dependencies: the SDK imports only Vite's
 types and `zod/mini`'s `toJSONSchema`, and its build uses Vite 8's Rolldown options, so any Vite 8 from 8.4.2 on builds it. Node 22.12 or
@@ -108,7 +80,11 @@ interface, `contracts/engine/tool.wit`; they are owned by `conductor` and `sandb
 (models and providers found once through them, tools' inputs as JSON Schema, two declarations with
 one name, written for the platform to refuse or refused, an agent offering a tool the project does
 not list), dispatch (input checks, endpoints a tool does not list, a call's failure), the
-environment check, a real build of the fixture projects in `test/fixtures`, and the package's
-entries and peers (`.`, `/runtime` and `/vite`, with Vite and zod). `moon run repo:typecheck`
+environment check, a real build of the fixture projects in `test/fixtures`, the package's
+entries and peers (`.`, `/runtime` and `/vite`, with Vite and zod) and the pages it ships, and the
+guide in `docs/` (`test/guide.test.ts`). The guide's blocks of code are complete files, and the only
+copy of its examples: the test type-checks them, builds them and runs their tools. It fails too on a
+name the package exports that no page has, on a name a page writes that does not exist, and on a
+quoted message nobody writes; the engine's messages are listed in the test, copied from its code. `moon run repo:typecheck`
 checks that calls to an endpoint a tool does not list, and references to a provider, model or tool
 by name or to the wrong kind of declaration, fail to type-check.

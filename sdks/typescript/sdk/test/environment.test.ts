@@ -2,12 +2,11 @@
 
 import { fileURLToPath } from "node:url";
 
-import { build, parseAst } from "vite";
-import type { InlineConfig, Rolldown } from "vite";
+import { parseAst } from "vite";
 import { afterEach, describe, expect, test } from "vite-plus/test";
 
 import { apply, replacements } from "../src/environment.ts";
-import { BUNDLE, config } from "../src/vite.ts";
+import { bundle } from "./bundle.ts";
 
 const ENVIRONMENT = {
   NODE_ENV: "production",
@@ -46,27 +45,6 @@ describe("replacements", () => {
 });
 
 const FIXTURES = fileURLToPath(new URL("./fixtures/", import.meta.url));
-const SDK = fileURLToPath(new URL("../src/", import.meta.url));
-
-/** The build of a fixture project, in memory, with `@aikuora/sdk` read from its sources. */
-async function bundle(name: string): Promise<string> {
-  const base = config(`${FIXTURES}${name}`);
-  const inline: InlineConfig = {
-    ...base,
-    configFile: false,
-    logLevel: "silent",
-    resolve: {
-      alias: [
-        { find: /^@aikuora\/sdk\/runtime$/, replacement: `${SDK}runtime.ts` },
-        { find: /^@aikuora\/sdk$/, replacement: `${SDK}index.ts` },
-      ],
-    },
-    build: { ...base.build, write: false },
-  };
-  const outputs = [await build(inline)].flat() as Rolldown.RolldownOutput[];
-  const chunk = outputs.flatMap((output) => output.output).find((each) => each.fileName === BUNDLE);
-  return chunk?.type === "chunk" ? chunk.code : "";
-}
 
 describe("the build", () => {
   afterEach(() => {
@@ -75,7 +53,7 @@ describe("the build", () => {
 
   test("bundles the project into one module that exports the tool interface", async () => {
     process.env["AIKUORA_PUBLIC_NOTES_HOST"] = "env.notes.example";
-    const code = await bundle("notes");
+    const code = await bundle(`${FIXTURES}notes`);
     expect(code).toContain('import { call } from "aikuora:tool/connector@0.2.0"');
     expect(code).toContain("export { manifest, run }");
     expect(code).toContain('host: "env.notes.example"');
@@ -84,6 +62,8 @@ describe("the build", () => {
   });
 
   test("fails on a project that reads another variable, naming it and the file", async () => {
-    await expect(bundle("secret")).rejects.toThrow("index.ts reads process.env.SECRET_TOKEN");
+    await expect(bundle(`${FIXTURES}secret`)).rejects.toThrow(
+      "index.ts reads process.env.SECRET_TOKEN",
+    );
   });
 });

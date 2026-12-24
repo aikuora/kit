@@ -1,0 +1,228 @@
+// The package's page, `docs/app.md`, is true: its examples type-check and run as the files they say
+// they are, every name the package exports is on it, and every name it writes exists.
+
+import { spawn } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import type { AddressInfo } from "node:net";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+import { createElement } from "react";
+import type { FunctionComponent } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, test } from "vite-plus/test";
+
+import {
+  examplesOf,
+  exportsOf,
+  folderWith,
+  holdsWord,
+  messagesOf,
+  shipped,
+  sourcesOf,
+  typeErrors,
+  wordsOf,
+} from "../../sdk/test/guide.ts";
+import { APPROVAL, SETTINGS, standInPlatform, standInProvider } from "./app.ts";
+import { closePlatforms } from "./platform.ts";
+import { addNote } from "./trees.ts";
+
+const PACKAGE = fileURLToPath(new URL("../", import.meta.url));
+const page = readFileSync(join(PACKAGE, "docs/app.md"), "utf8");
+
+/** What the command gives an app, which this package's code does not hold. */
+const OTHERS = new Set([
+  "dev",
+  "PORT",
+  "AIKUORA_PLATFORM",
+  "AIKUORA_ISSUER",
+  ...Object.keys(SETTINGS),
+]);
+
+const folders: string[] = [];
+const running: ChildProcess[] = [];
+
+afterEach(async () => {
+  for (const child of running.splice(0)) {
+    if (child.exitCode === null && child.kill()) await once(child, "exit");
+  }
+  closePlatforms();
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true });
+});
+
+/** The page's files in a folder of their own, where `@aikuora/client` is this package's sources. */
+function app(): string {
+  const options = {
+    target: "es2024",
+    module: "nodenext",
+    lib: ["es2024", "dom", "dom.iterable"],
+    jsx: "react-jsx",
+    strict: true,
+    noEmit: true,
+    allowImportingTsExtensions: true,
+    erasableSyntaxOnly: true,
+    verbatimModuleSyntax: true,
+    skipLibCheck: true,
+    types: ["node"],
+  };
+  const text = JSON.stringify({ compilerOptions: options, include: ["*.ts", "*.tsx"] });
+  const folder = folderWith([...examplesOf(page), { path: "tsconfig.json", text }]);
+  folders.push(folder);
+  const modules = join(folder, "node_modules");
+  const client = join(modules, "@aikuora/client");
+  mkdirSync(client, { recursive: true });
+  symlinkSync(join(PACKAGE, "src"), join(client, "src"));
+  const exports = { ".": "./src/index.ts", "./react": "./src/react.ts" };
+  writeFileSync(join(client, "package.json"), JSON.stringify({ type: "module", exports }));
+  for (const name of ["@types", "oauth4webapi", "react", "react-dom"]) {
+    symlinkSync(join(PACKAGE, "node_modules", name), join(modules, name));
+  }
+  return folder;
+}
+
+async function freePort(): Promise<number> {
+  const server = createServer().listen(0, "localhost");
+  await once(server, "listening");
+  const { port } = server.address() as AddressInfo;
+  server.close();
+  await once(server, "close");
+  return port;
+}
+
+/** Starts the page's app with its own `dev` script's program; its address, once it says it. */
+async function started(settings: Record<string, string>): Promise<string> {
+  const folder = app();
+  const manifest: { scripts: { dev: string } } = JSON.parse(
+    readFileSync(join(folder, "package.json"), "utf8"),
+  );
+  const [program = "", ...rest] = manifest.scripts.dev.split(" ");
+  const env = {
+    PATH: process.env["PATH"],
+    ...SETTINGS,
+    ...settings,
+    PORT: String(await freePort()),
+  };
+  const child = spawn(program, rest, { cwd: folder, env, stdio: ["ignore", "pipe", "pipe"] });
+  running.push(child);
+  let said = "";
+  child.stderr.on("data", (chunk: Buffer) => (said += chunk.toString()));
+  for await (const chunk of child.stdout) {
+    said += String(chunk);
+    const address = /http:\/\/localhost:\d+/.exec(said)?.[0];
+    if (address !== undefined) return address;
+  }
+  throw new Error(`the app stopped: ${said}`);
+}
+
+/** A browser as the app sees one: it keeps the cookie, follows each redirect and sends forms. */
+function browser(address: string) {
+  let cookie = "";
+  const visit = async (path: string, init: RequestInit = {}): Promise<Response> => {
+    const url = new URL(path, address);
+    const own = url.origin === address;
+    const headers = { ...(own ? { cookie } : {}), ...init.headers };
+    const response = await fetch(url, { ...init, headers, redirect: "manual" });
+    cookie = response.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+    const location = response.headers.get("location");
+    return location === null ? response : visit(new URL(location, url).href);
+  };
+  const send = (path: string, form: Record<string, string>, origin = address) =>
+    visit(path, { method: "POST", headers: { origin }, body: new URLSearchParams(form) });
+  return { visit, send };
+}
+
+/** A person signed in to the app, who asked for an event. */
+async function asked(lifetime?: number) {
+  const provider = await standInProvider(lifetime);
+  const platform = await standInPlatform();
+  const settings = { AIKUORA_ISSUER: provider.issuer, AIKUORA_PLATFORM: platform.address };
+  const { visit, send } = browser(await started(settings));
+  expect(await (await visit("/")).text()).toContain("Sign in");
+  await visit("/sign-in");
+  const waiting = await (await send("/say", { text: "Add the demo" })).text();
+  return { provider, platform, send, waiting };
+}
+
+const answer = (button: string) => ({ approval: APPROVAL, version: "3", button });
+
+test("the package ships its page, and none of its sources", () => {
+  const paths = shipped(PACKAGE);
+  expect(paths).toContain("docs/app.md");
+  expect(paths.filter((path) => /^(src|test)\//.test(path))).toEqual([]);
+});
+
+describe("the examples", () => {
+  test("type-check together", () => {
+    expect(typeErrors(app())).toBe("");
+  });
+
+  test("the app shows the exact write, and sends the person's approval of that version", async () => {
+    const { platform, send, waiting } = await asked();
+    expect(waiting).toContain("POST https://api.notes.example/notes");
+    expect(waiting).toContain("text: <b>&#34;Demo&#34;</b>");
+    expect(waiting).toContain(`name="version" value="3"`);
+    expect(platform.answers).toEqual([]);
+    const ended = await (await send("/answer", answer("approve"))).text();
+    expect(platform.answers).toEqual([{ node: "approve", tree_version: 3 }]);
+    expect(ended).toContain("Agent: Added &#60;b&#62;it&#60;/b&#62;.");
+  });
+
+  test("the app says a rejected write was not done", async () => {
+    const { platform, send } = await asked();
+    const ended = await (await send("/answer", answer("reject"))).text();
+    expect(platform.answers).toEqual([{ node: "reject", tree_version: 3 }]);
+    expect(ended).toContain("Not done: rejected");
+  });
+
+  test("the app takes no answer from another site's page", async () => {
+    const { platform, send } = await asked();
+    const refused = await send("/answer", answer("approve"), "https://elsewhere.example");
+    expect(refused.status).toBe(500);
+    expect(platform.answers).toEqual([]);
+  });
+
+  test("the app renews a sign-in that is about to expire", async () => {
+    const { provider } = await asked(30);
+    expect(provider.renewed).toBeGreaterThan(0);
+  });
+
+  test("the React component draws the write, with both buttons", async () => {
+    const file = pathToFileURL(join(app(), "approval.tsx")).href;
+    const { Approval }: { Approval: FunctionComponent<Record<string, unknown>> } = await import(
+      /* @vite-ignore */ file
+    );
+    const drawn = renderToStaticMarkup(createElement(Approval, { tree: addNote("Demo") }));
+    expect(drawn).toContain("<b>&quot;Demo&quot;</b>");
+    expect(drawn).toContain("Approve</button>");
+    expect(drawn).toContain("Reject</button>");
+  });
+});
+
+describe("the names", () => {
+  const sources = sourcesOf(join(PACKAGE, "src"));
+  const examples = examplesOf(page).map(({ text }) => text);
+
+  test("every name the package exports is on the page", () => {
+    const written = new Set(wordsOf(page));
+    const exported = ["index.ts", "react.ts"].flatMap((entry) =>
+      exportsOf(join(PACKAGE, "src", entry)),
+    );
+    expect(exported).toContain("exchange");
+    expect(exported.filter((name) => !written.has(name))).toEqual([]);
+  });
+
+  test("every name on the page exists", () => {
+    const known = [sources, ...examples].join("\n");
+    const unknown = wordsOf(page).filter((word) => !OTHERS.has(word) && !holdsWord(known, word));
+    expect(unknown).toEqual([]);
+  });
+
+  test("every error the page lists is one the package throws", () => {
+    const errors = messagesOf(page);
+    expect(errors.length).toBeGreaterThan(0);
+    expect(errors.flat().filter((name) => !holdsWord(sources, name))).toEqual([]);
+  });
+});

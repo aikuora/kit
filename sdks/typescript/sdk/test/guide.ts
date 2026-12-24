@@ -14,7 +14,10 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
-/** A complete file a page shows: its path, from the comment on its first line, and its text. */
+/**
+ * A complete file a page shows: its path, from the comment on its first line, or from beside its
+ * language where the format has no comments; and its text.
+ */
 export interface Example {
   readonly path: string;
   readonly text: string;
@@ -22,7 +25,7 @@ export interface Example {
 
 /** The languages whose blocks are files, which the tests check; any other block only shows text. */
 const CODE = new Set(["ts", "tsx", "js", "jsx", "json", "html"]);
-const FENCE = /^```(\S*)\n([\s\S]*?)^```$/gm;
+const FENCE = /^```(\S*)(?: (\S+))?\n([\s\S]*?)^```$/gm;
 const PATH = /^\/\/ (\S+\.[a-z]+)\n/;
 const INLINE = /`([^`\n]+)`/g;
 const WORD = /^[A-Za-z_$][\w$]*$/;
@@ -32,8 +35,8 @@ const BLANK = "…";
 /** The files `page` shows, in order; it fails on a block of code that does not say its path. */
 export function examplesOf(page: string): Example[] {
   const blocks = [...page.matchAll(FENCE)].filter(([, language = ""]) => CODE.has(language));
-  return blocks.map(([, language = "", text = ""]) => {
-    const path = PATH.exec(text)?.[1];
+  return blocks.map(([, language = "", beside, text = ""]) => {
+    const path = beside ?? PATH.exec(text)?.[1];
     if (path === undefined) {
       throw new Error(`a block of ${language} does not say its path: ${text.slice(0, 60)}`);
     }
@@ -107,4 +110,14 @@ export function typeErrors(folder: string): string {
     throw checked.error;
   }
   return checked.status === 0 ? "" : checked.stdout + checked.stderr;
+}
+
+/** The files npm would receive of the package in `folder`. */
+export function shipped(folder: string): string[] {
+  const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
+    cwd: folder,
+    encoding: "utf8",
+  });
+  const [{ files }]: [{ files: { path: string }[] }] = JSON.parse(packed.stdout);
+  return files.map(({ path }) => path);
 }

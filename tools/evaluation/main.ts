@@ -29,10 +29,12 @@ async function main(): Promise<number> {
   }
   const out = resolve(values.out);
   const project = join(out, "project");
+  const root = resolve(import.meta.dirname, "../..");
+  const skills = join(root, "skills");
+  if (!existsSync(skills)) throw new Error(`there is no skill to evaluate: ${skills} is missing`);
   if (existsSync(project)) throw new Error(`${project} holds another run`);
   mkdirSync(out, { recursive: true });
   const request = readFileSync(join(import.meta.dirname, "request.md"), "utf8");
-  const root = resolve(import.meta.dirname, "../..");
   const run = await evaluate({ root, agent: resolve(values.agent), request, minutes, out });
   const questions = values.person === undefined ? [] : await play(values.person, project, request);
   const report = { ...run, questions };

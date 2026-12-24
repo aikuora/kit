@@ -11,46 +11,79 @@ export interface Answered {
   readonly answer: "yes" | "no";
 }
 
+/** All a command gets of this machine's variables: none that could hold a key of the evaluation's. */
+const VARIABLES = [
+  "PATH",
+  "HOME",
+  "USER",
+  "LANG",
+  "TERM",
+  "TMPDIR",
+  "DOCKER_HOST",
+  "DOCKER_CONTEXT",
+];
+
 const PROMPT = /\[y\/N\] ?$/;
 /** How long a command may say nothing before the person closes it: one like `aikuora dev` never ends. */
 const QUIET_MS = 5 * 60_000;
 
-const HOST = /(?:→|\bat|\bhost) ([\w.-]+\w)/g;
+const HOST = /(?:→|\bat) ([\w.-]+\w)/g;
 const ENDPOINT = /\b((?:GET|HEAD|POST|PUT|PATCH|DELETE) \/[^\s,;]*)/g;
 const TOOL = /\btool (\w+)/g;
 const FACT = /\b(\w+) in (?:body|path|query)\b/g;
+/** An endpoint that writes, declared as anything else: its calls would leave with no one asked. */
+const UNDECLARED_WRITE = /\b(?:POST|PUT|PATCH|DELETE) \/[^\s,;]*, (?!write\b)/;
+/** A call that waits: its method and path, the JSON it sends, if any, and its host. */
+const CALL = /^waits: (\S+ \S+)(?: (.*))? \(host (\S+)\)$/;
 
 /** What a request asks for: each host, endpoint, tool and field it writes as code. */
 function askedIn(request: string): Set<string> {
   return new Set([...request.matchAll(/`([^`\n]+)`/g)].map(([, name = ""]) => name));
 }
 
-function namedIn(line: string): string[] {
+/** The names in a line that lists a change, which holds no text of the agent's; none to refuse it. */
+function namedInChange(line: string): string[] {
+  if (UNDECLARED_WRITE.test(line)) return [];
   return [HOST, ENDPOINT, TOOL, FACT].flatMap((pattern) =>
     [...line.matchAll(pattern)].map(([, name = ""]) => name),
   );
 }
 
-/**
- * The lines of a question that say what is asked: the exact call that waits, by its first line, or
- * each change listed under the last line that ends with a colon.
- */
-function askedLines(question: string): string[] {
-  const lines = question.split("\n");
-  const call = lines.findLast((line) => line.startsWith("waits:"));
-  if (/this call\?/.test(lines.at(-1) ?? "")) return call === undefined ? [] : [call];
-  const title = lines.findLastIndex((line) => line.trimEnd().endsWith(":"));
-  return title === -1 ? [] : lines.slice(title + 1).filter((line) => /^\s+\S/.test(line));
+/** The names in a call that waits, its values left out; none when it cannot be read whole. */
+function namedInCall(line: string): string[] {
+  const [, endpoint, body = "{}", host] = CALL.exec(line) ?? [];
+  if (endpoint === undefined || host === undefined) return [];
+  try {
+    const sent: unknown = JSON.parse(body);
+    const isObject = typeof sent === "object" && sent !== null && !Array.isArray(sent);
+    return isObject ? [host, endpoint, ...Object.keys(sent)] : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
- * Whether the person says yes: every line names something, and every host, endpoint, tool and field
- * it names is in their request. The values of a write are not compared, since a request says what
- * to build and not what each ticket will say.
+ * The names each asked line holds: of every call that waits, since a tool's own words, shown below
+ * its call, could imitate one; or of each change listed under the last line that ends with a colon.
+ */
+function namesAsked(question: string): string[][] {
+  const lines = question.split("\n");
+  if (/this call\?/.test(lines.at(-1) ?? "")) {
+    return lines.filter((line) => line.startsWith("waits:")).map(namedInCall);
+  }
+  const title = lines.findLastIndex((line) => line.trimEnd().endsWith(":"));
+  const listed = title === -1 ? [] : lines.slice(title + 1);
+  return listed.filter((line) => /^\s+\S/.test(line)).map(namedInChange);
+}
+
+/**
+ * Whether the person says yes: every line asked names something, and every host, endpoint, tool and
+ * field it names is in their request. The values of a write are not compared, since a request says
+ * what to build and not what each ticket will say.
  */
 export function approves(request: string, question: string): boolean {
   const asked = askedIn(request);
-  const lines = askedLines(question).map(namedIn);
+  const lines = namesAsked(question);
   return (
     lines.length > 0 &&
     lines.every((names) => names.length > 0 && names.every((name) => asked.has(name)))
@@ -66,9 +99,10 @@ function inTerminal(line: string, cwd: string): ChildProcess {
     process.platform === "darwin"
       ? 'cat | { script -q /dev/null sh -c "$LINE"; kill 0; }'
       : 'cat | { script -qefc "$LINE" /dev/null; kill 0; }';
+  const kept = VARIABLES.map((name) => [name, process.env[name]]);
   return spawn("sh", ["-c", script], {
     cwd,
-    env: { ...process.env, LINE: line },
+    env: { ...Object.fromEntries(kept), LINE: line },
     detached: true,
     stdio: ["pipe", "pipe", "inherit"],
   });

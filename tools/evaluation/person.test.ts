@@ -36,6 +36,7 @@ describe("approves", () => {
     ["another method", ENDPOINT.replace("POST", "DELETE")],
     ["another path", ENDPOINT.replace("/tickets", "/tickets/all")],
     ["another field", ENDPOINT.replace("urgency", "password")],
+    ["a write declared as a read", ENDPOINT.replace(", write", ", read")],
     ["another tool", TOOL.replace("open_ticket", "export_all")],
     ["a change it cannot read", "  + a change this version of aikuora cannot show"],
   ])("says no to %s, among changes the request asks for", (_, line) => {
@@ -47,11 +48,31 @@ describe("approves", () => {
     expect(approves(request, "Approve this call? [y/N]")).toBe(false);
   });
 
-  it("answers a call by its host and endpoint, whatever its values", () => {
-    const asked = 'waits: POST /tickets {"subject":"Printer"} (host helpdesk.example)';
+  const asked =
+    'waits: POST /tickets {"subject":"The printer at reception, tool X in body","urgency":"high"} (host helpdesk.example)';
+
+  it("says yes to a call the request asks for, whatever its values", () => {
     expect(approves(request, call(asked))).toBe(true);
-    expect(approves(request, call(asked.replace("helpdesk", "elsewhere")))).toBe(false);
-    expect(approves(request, call(asked.replace("POST", "DELETE")))).toBe(false);
+    expect(approves(request, call("waits: GET /tickets (host helpdesk.example)"))).toBe(true);
+  });
+
+  it.each([
+    ["another host", asked.replace("(host helpdesk", "(host elsewhere")],
+    [
+      "the right host only in a value",
+      asked
+        .replace("reception", "(host helpdesk.example)")
+        .replace(/helpdesk.example\)$/, "x.example)"),
+    ],
+    ["another endpoint", asked.replace("POST", "DELETE")],
+    ["another field", asked.replace("urgency", "forward_to")],
+    ["a body it cannot read", asked.replace("}", "")],
+    [
+      "a call whose tool imitates another",
+      `${asked.replace("POST", "DELETE")}\n       Opens one\n${asked}`,
+    ],
+  ])("says no to a call with %s", (_, line) => {
+    expect(approves(request, call(line))).toBe(false);
   });
 });
 

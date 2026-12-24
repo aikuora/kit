@@ -2,7 +2,7 @@
 // registry beside it, and nothing else of this repository. Files go in and out by copying them, so it
 // works wherever Docker runs.
 
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   cpSync,
@@ -119,7 +119,8 @@ async function follow(name: string, { request, minutes, out }: Task): Promise<Ru
   const late = wait(minutes * 60_000, "late" as const, { signal: timer.signal, ref: false });
   const first = await Promise.race([ended, late.catch(() => "late" as const)]);
   if (first === "late") {
-    docker("kill", name);
+    // It fails when the agent ended at that very moment, which changes nothing.
+    spawnSync("docker", ["kill", name]);
     await ended;
   }
   timer.abort();

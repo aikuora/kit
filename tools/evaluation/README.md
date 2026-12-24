@@ -7,7 +7,7 @@ the guide alone? It gives an agent an empty folder and a request, and reports ho
 node tools/evaluation/main.ts --agent tools/evaluation/fixtures/agent --out target/evaluation/first
 ```
 
-It needs Docker. `target/evaluation/first` then holds:
+It needs Docker, and the skill in `skills/`. `target/evaluation/first` then holds:
 
 | File | What it says |
 |---|---|
@@ -31,7 +31,7 @@ A folder with a `Dockerfile`. Its program reads the request from its standard in
 folder it starts in, and exits 0 when it is done. The last line it prints says what it cost, in US
 dollars: `{"cost_usd": 1.48}`. The image needs npm.
 
-`fixtures/agent` is a made-up one, with no model and no key. It copies a finished project.
+`fixtures/agent` is a made-up one, with no model and no key. It copies a minimal project.
 
 ## The person
 

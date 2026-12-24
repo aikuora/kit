@@ -1,0 +1,120 @@
+# Builds everything a release of the command line `aikuora` attaches: its program for macOS and
+# Linux, each on arm64 and x86-64, the shell installer and the checksums; then installs it on a
+# machine of each kind. It publishes nothing and holds no permission to. `release.yml` calls it for a
+# `cli-v*` tag and publishes what it leaves; started by hand it is the rehearsal of that release, at
+# the version the branch holds.
+#
+# cargo-dist builds, through tools/release/build.sh, but its own generated workflow is not used,
+# because it would break how this repository releases: it starts on any tag that looks like a
+# version, cannot read `cli-v0.1.0` as a version of `aikuora`, gives its whole run permission to
+# write to the repository, publishes the Release from a job outside the `release` environment, and
+# waits for none of this repository's checks.
+name: cli binaries
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  binary:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        # The targets of dist-workspace.toml, each on a machine of its own kind, so none is
+        # cross-compiled.
+        include:
+          - { target: aarch64-apple-darwin, runner: macos-15 }
+          - { target: x86_64-apple-darwin, runner: macos-15-intel }
+          - { target: aarch64-unknown-linux-musl, runner: ubuntu-24.04-arm }
+          - { target: x86_64-unknown-linux-musl, runner: ubuntu-24.04 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The C compiler of the Linux targets, which link nothing of the machine they run on.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes musl-tools
+      - uses: ./.github/actions/rust
+      # No cache: what is published is built only from the lockfile and the tagged commit.
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          cache: false
+      - run: proto install rust && proto install cargo-dist
+      - run: sh tools/release/build.sh binary "$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-binary-${{ matrix.target }}
+          # The manifest gives the archive's checksum to the installer.
+          path: |
+            target/distrib/*.tar.gz
+            target/distrib/*.sha256
+            target/distrib/manifests/*.json
+          if-no-files-found: error
+          retention-days: 1
+
+  installer:
+    name: installer and checksums
+    needs: binary
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          cache: false
+      - run: proto install rust && proto install cargo-dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: cli-binary-*
+          path: target/distrib
+          merge-multiple: true
+      - run: sh tools/release/build.sh installer
+      - id: version
+        run: |
+          version=$(sh tools/release/build.sh version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-release
+          path: |
+            target/distrib/*.tar.gz
+            target/distrib/*.sha256
+            target/distrib/sha256.sum
+            target/distrib/aikuora-installer.sh
+          if-no-files-found: error
+          retention-days: 1
+
+  install:
+    name: install on ${{ matrix.runner }}
+    needs: installer
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        runner: [macos-15, macos-15-intel, ubuntu-24.04-arm, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-release
+          path: ${{ runner.temp }}/release
+      - run: sh tools/release/try.sh "$RUNNER_TEMP/release" "$VERSION"
+        env:
+          VERSION: ${{ needs.installer.outputs.version }}

@@ -69,7 +69,7 @@ TypeScript 7.0.
 
 ## When it runs
 
-GitHub Actions runs the same moon tasks, at four moments:
+GitHub Actions runs the same moon tasks, and two workflows of their own scripts, at these moments:
 
 | When | Workflow | What runs | What it holds back |
 |---|---|---|---|
@@ -77,7 +77,9 @@ GitHub Actions runs the same moon tasks, at four moments:
 | Every pull request, when opened, pushed to or its title edited | `pull-request-title.yml` | `committed` over the subject the squash will write on `main`: the title followed by ` (#N)` | The pull request, like the four jobs above |
 | Every push to `main` | `main.yml` | Saves the build cache that pull requests and the nightly run restore, runs the end-to-end test (`e2e`) only when the push changes one of its inputs in `moon.yml`, what it builds and deploys and the tools `.prototools` pins (`moon ci` comparing the pushed commit with the one `main` held before it), and, only once the repository variable `RELEASES` is `on`, lets release-please update its release pull request and, once that pull request merges, tag each package and draft its Release ([releases.md](releases.md)) | Nothing: the change is already on `main`, and a failure shows on its commit |
 | Every night, only if `main` changed since the last successful night, or by hand | `nightly.yml` | Regardless of what changed, once Chromium, which the React packages' tests draw in, is installed with the runner's libraries: `check`, `coverage`, `packages-coverage` and `links-external`, then `e2e`, with `CI` unset, since moon skips a task marked `runInCI: false` whenever `CI` is set | Nothing: a failure shows on the run |
-| A release, started by each release tag release-please pushes: `sdk-v*`, `client-v*`, `ui-v*` or `sites-v*` | `release.yml` | `check` and `e2e`, with `CI` unset so moon runs `check`, whichever package the tag names: every check and test, the end-to-end test and the React packages' tests in Chromium included; then the tagged package is packed and published ([releases.md](releases.md)) | The publication: a failure publishes nothing, and a rehearsal started by hand publishes nothing either |
+| Every push to `main` that changes the command line, what its local run starts or the examples, or by hand | `no-network.yml` | `cli/tests/e2e_dev.rs` twice, on the engine's images built from its pinned commit: with the network, then with every destination dropped but the machine's own and Docker's networks ([below](#with-no-network)) | Nothing: the change is already on `main`, and a failure shows on its commit |
+| By hand, to rehearse a release of the command line, and in each one | `cli-binaries.yml` | Builds `aikuora` for macOS and Linux, arm64 and x86-64, its installer and checksums, and installs it on each ([releases.md](releases.md#the-command-line)) | The publication, in a release; by hand, nothing |
+| A release, started by each release tag release-please pushes: `sdk-v*`, `client-v*`, `ui-v*`, `sites-v*` or `cli-v*` | `release.yml` | `check` and `e2e`, with `CI` unset so moon runs `check`, whichever package the tag names: every check and test, the end-to-end test and the React packages' tests in Chromium included; then the tagged package is packed and published, or, for `cli-v*`, what `cli-binaries.yml` built is ([releases.md](releases.md)) | The publication: a failure publishes nothing, and a rehearsal started by hand publishes nothing either |
 
 The pre-commit hook formats the staged Rust and TypeScript files, runs the checks the staged files
 affect, and scans them for secrets; the commit-msg hook validates the message with
@@ -97,3 +99,13 @@ operator, creates a project that trusts the engine's Dex, deploys the end-to-end
 and then every example, built with both packages of the same commit, which `typecheck` builds
 first. [`cli`'s README](../cli/README.md#tests) says what it checks. It needs Docker, and its
 `aikuora login` uses the system's keychain.
+
+## With no network
+
+`aikuora dev` needs no network once its images and npm packages are downloaded, and starts within 5
+minutes. [`tools/no-network.sh`](../tools/no-network.sh) proves it in `no-network.yml`: it runs the
+end-to-end test once with the network, which downloads them, and the test removes the engine it
+started; then it drops every other destination in the machine's firewall, for the containers too,
+checks that the npm registry no longer answers, and runs the test again. The test fails a start
+that takes over 5 minutes to reach its first question. Both times are in the run's summary. It
+refuses to run anywhere but GitHub's Linux runners, since it changes the firewall.

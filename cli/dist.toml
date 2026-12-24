@@ -1,0 +1,8 @@
+# The name the released files, the installer and its settings carry, instead of the crate's.
+[package]
+name = "aikuora"
+repository = "https://github.com/aikuora/kit"
+
+[dist]
+# Released, though never to crates.io, which `publish = false` in Cargo.toml says.
+dist = true

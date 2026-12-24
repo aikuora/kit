@@ -1,0 +1,69 @@
+# `aikuora dev` starts with no network once what it uses is downloaded, within 5 minutes: its
+# end-to-end test runs once with the network, which downloads the images and the npm packages, and
+# again with every destination dropped but the machine's own and Docker's networks. The test limits
+# each start to 5 minutes itself. It runs on `main` when a push changes what it starts, and by hand.
+name: no network
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cli/**'
+      - 'crates/**'
+      - 'contracts/engine/**'
+      - 'examples/**'
+      - 'tools/engine/**'
+      - 'tools/no-network.sh'
+      - 'Cargo.lock'
+      - '.prototools'
+      - '.github/workflows/no-network.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # The end-to-end test of `aikuora dev`, as cli/Cargo.toml names it.
+  TEST: e2e_dev
+
+jobs:
+  no-network:
+    name: aikuora dev with no network
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          auto-install: true
+          cache-base: main
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # One key for every job, so this one reuses what main saves.
+          shared-key: rust
+          save-if: false
+      # The engine's images, built from its pinned commit until its release publishes them.
+      - run: sh tools/engine/engine.sh fetch && sh tools/engine/engine.sh images
+      # The projects stay between the two runs, since only what was downloaded once needs no network,
+      # and one engine runs at a time.
+      # The test's program itself, since cargo and nextest may look for the network. It finds Node
+      # and pnpm where proto installed them, not through proto's shims, for the same reason.
+      - run: |
+          set -o pipefail
+          program=$(sh tools/cargo.sh test --package cli --locked --test "$TEST" --no-run \
+            --message-format json |
+            jq --raw-output 'select(.executable and .target.name == env.TEST) | .executable')
+          node=$(proto bin node)
+          pnpm=$(proto bin pnpm)
+          export PATH="$(dirname "$node"):$(dirname "$pnpm"):$PATH"
+          sh tools/no-network.sh "$program" --nocapture --test-threads 1
+        env:
+          AIKUORA_E2E_PROJECTS: ${{ runner.temp }}/projects

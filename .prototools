@@ -17,6 +17,8 @@ cargo-nextest = "0.9.152"
 cargo-deny = "0.22.3"
 # renovate: datasource=github-releases depName=taiki-e/cargo-llvm-cov extractVersion=^v(?<version>.+)$
 cargo-llvm-cov = "0.9.4"
+# renovate: datasource=github-releases depName=axodotdev/cargo-dist extractVersion=^v(?<version>.+)$
+cargo-dist = "0.34.0"
 # renovate: datasource=github-releases depName=mozilla/sccache extractVersion=^v(?<version>.+)$
 sccache = "0.21.0"
 # renovate: datasource=github-releases depName=kucherenko/jscpd extractVersion=^v(?<version>.+)$
@@ -40,6 +42,7 @@ act = "0.2.99"
 cargo-nextest = "file://./.proto-plugins/cargo-nextest.toml"
 cargo-deny = "file://./.proto-plugins/cargo-deny.toml"
 cargo-llvm-cov = "file://./.proto-plugins/cargo-llvm-cov.toml"
+cargo-dist = "file://./.proto-plugins/cargo-dist.toml"
 sccache = "file://./.proto-plugins/sccache.toml"
 jscpd = "file://./.proto-plugins/jscpd.toml"
 lefthook = "file://./.proto-plugins/lefthook.toml"

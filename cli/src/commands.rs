@@ -166,9 +166,9 @@ pub async fn set_key(name: &str) -> anyhow::Result<Done> {
         projects::typed(&format!("Key of {name}"))?
             .ok_or_else(|| anyhow::anyhow!("no key was given on standard input"))
     };
-    dev::set_key(Path::new(PROJECT_FOLDER), name, read).await?;
+    let reached = dev::set_key(Path::new(PROJECT_FOLDER), name, read).await?;
     Ok(Done::success(format!(
-        "Set. From now on calls to {name} go to its real address with this key, and may cost money.\n\
+        "Set. From now on calls to {name} go to {reached} with this key, and may cost money.\n\
          The key is only in this project's local engine. Any program on this machine can sign in to that \
          engine as you and use it; aikuora dev --reset deletes it.\n"
     )))

@@ -60,9 +60,10 @@ impl App {
 }
 
 /// An address of nothing but a scheme, a host and a port.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
 pub struct Origin {
-    scheme: &'static str,
+    scheme: String,
     pub host: String,
     pub port: u16,
 }
@@ -75,6 +76,20 @@ pub enum OriginError {
     Elsewhere(String),
     #[error("{0} is not a connector and its address, such as crm=http://localhost:4000")]
     Unnamed(String),
+}
+
+impl TryFrom<String> for Origin {
+    type Error = OriginError;
+
+    fn try_from(text: String) -> Result<Self, OriginError> {
+        Self::parse(&text)
+    }
+}
+
+impl From<Origin> for String {
+    fn from(origin: Origin) -> Self {
+        origin.to_string()
+    }
 }
 
 impl Origin {
@@ -97,7 +112,7 @@ impl Origin {
             return Err(malformed());
         }
         Ok(Self {
-            scheme,
+            scheme: scheme.to_owned(),
             host: host.to_lowercase(),
             port,
         })
@@ -133,7 +148,7 @@ impl Origin {
 impl fmt::Display for Origin {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}://{}", self.scheme, self.host)?;
-        match (self.scheme, self.port) {
+        match (self.scheme.as_str(), self.port) {
             ("http", HTTP_PORT) | ("https", HTTPS_PORT) => Ok(()),
             (_, port) => write!(formatter, ":{port}"),
         }

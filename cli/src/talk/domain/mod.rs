@@ -165,8 +165,8 @@ fn call(method: &str, path: &str, children: &[Node]) -> String {
             continue;
         };
         match travels.as_str() {
-            "path" => path = path.replace(&format!("{{{name}}}"), &plain(value)),
-            "query" => query.push(format!("{name}={}", plain(value))),
+            "path" => path = path.replace(&format!("{{{name}}}"), &encoded(value)),
+            "query" => query.push(format!("{name}={}", encoded(value))),
             _ => {
                 body.insert(name.clone(), value.clone());
             }
@@ -182,17 +182,33 @@ fn call(method: &str, path: &str, children: &[Node]) -> String {
     }
 }
 
-/// A value as text: a string without its quotes, anything else as JSON.
-fn plain(value: &Value) -> String {
-    value
+/// A value as it travels in a path or a query: a string without its quotes, anything else as JSON,
+/// percent-encoded, so no part of a value reads as another part of the call.
+fn encoded(value: &Value) -> String {
+    let text = value
         .as_str()
-        .map_or_else(|| value.to_string(), str::to_owned)
+        .map_or_else(|| value.to_string(), str::to_owned);
+    let mut encoded = String::new();
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            encoded.push(char::from(byte));
+        } else {
+            let _ = write!(encoded, "%{byte:02X}");
+        }
+    }
+    encoded
+}
+
+/// `text` with every line after its first one set in, so none of them reads as a line of the run's
+/// own, such as a call that waits.
+fn set_in(text: &str) -> String {
+    text.lines().collect::<Vec<_>>().join("\n       ")
 }
 
 /// The lines an event is shown as.
 pub fn shown(event: &Event) -> String {
     match event {
-        Event::Message { text } => format!("you: {text}\n"),
+        Event::Message { text } => format!("you: {}\n", set_in(text)),
         Event::Answer { text, finish } => answer(text, finish),
         Event::AttemptDropped { session_step } => {
             format!("model: attempt {session_step} was dropped; asking again\n")
@@ -217,7 +233,7 @@ fn answer(text: &str, finish: &str) -> String {
     if text.is_empty() {
         format!("agent: (no words; finish: {finish})\n")
     } else {
-        format!("agent: {text}\n")
+        format!("agent: {}\n", set_in(text))
     }
 }
 
@@ -230,7 +246,7 @@ fn waiting(tree: &Tree) -> String {
     if let Node::Effect { children, .. } = &tree.root {
         for node in children {
             if let Node::Text { text: words } = node {
-                let _ = writeln!(text, "       {words}");
+                let _ = writeln!(text, "       {}", set_in(words));
             }
         }
     }

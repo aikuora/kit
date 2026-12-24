@@ -16,9 +16,7 @@ use super::adapters::compose;
 use super::adapters::folder;
 use super::adapters::terminal::Terminal;
 use super::beside::Programs;
-use super::domain::{
-    Declared, Desk, Following, Order, Origin, Place, Question, Routes, Talk, Watch,
-};
+use super::domain::{Declared, Desk, Following, Order, Origin, Question, Routes, Talk, Watch};
 use super::starting::{Local, Reached};
 use crate::talk::{Event, Kept, Talking, shown};
 
@@ -27,6 +25,9 @@ const TICK: Duration = Duration::from_millis(400);
 /// Said in place of a question when nobody is there to answer: a pipe or a file never approves.
 const ONLY_A_PERSON: &str = "This waits for a person, who answers it from a terminal: stop this run, then run \
      aikuora dev in a terminal and answer there.\n";
+/// Said in place of a question when the call would not go where it says, or that is not known.
+const NOT_OFFERED: &str = "This call is not offered for approval: aikuora dev cannot tell that it would go to that \
+     host. It is asked about once its connector reaches it again.\n";
 const HELP: &str = "Type a message to the agent, or:\n  \
     /approve       show again what waits for your approval\n  \
     /agent [NAME]  list the agents, or talk to another\n  \
@@ -114,8 +115,8 @@ struct Run<'a> {
     following: Following,
     declared: Option<Declared>,
     watch: Watch,
-    /// What answers each connector's calls.
-    places: BTreeMap<String, Place>,
+    /// Each call that waits in the terminal's own session.
+    waiting: Vec<Event>,
     /// The routes `egress` could not start with, so they are not tried again and again.
     refused: Option<Routes>,
     /// The agent messages go to. The terminal's own session with it is opened by the first message
@@ -141,7 +142,7 @@ impl<'a> Run<'a> {
             following: Following::default(),
             declared: None,
             watch: Watch::default(),
-            places: BTreeMap::new(),
+            waiting: Vec::new(),
             refused: None,
             agent: None,
             failing: None,
@@ -201,6 +202,7 @@ impl<'a> Run<'a> {
         {
             self.following.wake(&session);
             self.terminal.write(&shown(&event));
+            self.waiting.push(event.clone());
             self.ask_call(&event);
         }
         Ok(())
@@ -219,12 +221,26 @@ impl<'a> Run<'a> {
         if let Event::ToolWaiting { approval_id, tree } = event
             && let Some(effect) = tree.effect()
         {
-            self.terminal.write(&self.destination(&effect));
+            let routes = &self.local.state.routes;
+            let Some(said) = routes.said(&effect.connector, &effect.host) else {
+                self.terminal.write(NOT_OFFERED);
+                return;
+            };
+            self.terminal.write(&format!("Approved, it goes {said}.\n"));
             self.ask(Question::Call {
                 approval: approval_id.clone(),
                 tree: tree.clone(),
                 effect,
             });
+        }
+    }
+
+    /// Asks anew about each call that still waits, with where it goes now.
+    fn ask_calls_again(&mut self) {
+        self.desk.settle_calls();
+        for event in self.waiting.clone() {
+            self.terminal.write(&shown(&event));
+            self.ask_call(&event);
         }
     }
 
@@ -239,7 +255,11 @@ impl<'a> Run<'a> {
         match self.desk.read(line) {
             Order::Decide(question, approved) => self.decide(&question, approved).await,
             Order::Say(text) => self.say(&text).await,
-            Order::Offer => self.offer().await,
+            Order::Offer => {
+                self.offer().await?;
+                self.ask_calls_again();
+                Ok(())
+            }
             Order::Agent(name) => {
                 self.choose(name.as_deref());
                 Ok(())
@@ -270,9 +290,17 @@ impl<'a> Run<'a> {
                 tree,
                 effect,
             } => {
-                self.talking
-                    .answer(approval, (tree, effect), approved)
-                    .await?;
+                let answered = self.talking.answer(approval, (tree, effect), approved);
+                if let Err(error) = answered.await {
+                    self.ask_calls_again();
+                    return Err(error.into());
+                }
+                self.waiting.retain(
+                    |event| !matches!(event, Event::ToolWaiting { approval_id, .. } if approval_id == approval),
+                );
+                if let Some(session) = self.session().map(str::to_owned) {
+                    self.following.go_on(&session);
+                }
                 if approved {
                     "Approved: it is sent.\n".to_owned()
                 } else {
@@ -281,6 +309,11 @@ impl<'a> Run<'a> {
             }
         };
         self.terminal.write(&said);
+        // The call asked about next was shown before this question, not beside its own.
+        if let Some(effect) = self.desk.call() {
+            let call = format!("waits: {} (host {})\n", effect.call, effect.host);
+            self.terminal.write(&call);
+        }
         Ok(())
     }
 

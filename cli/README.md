@@ -18,7 +18,7 @@ archive of `main` of `aikuora/kit` for the templates.
 | `aikuora dev --connect <connector>=<address>` | The same, with that connector's calls sent to the developer's own server, such as `http://localhost:4000`; repeat it for each |
 | `aikuora dev --reset` | Removes the engine `aikuora dev` made for this project, with its data and its keys, and nothing of the project's code |
 | `aikuora apps add <address>` | While `aikuora dev` runs, lets the developer's own app at that address sign them in and talk to their agents, and writes its settings to a file only they can read; the sign-in comes back to `<address>/callback` |
-| `aikuora keys set <name>` | While `aikuora dev` runs, sets the real key of a connector, or of a kind of model provider (`anthropic`, `openai`), from standard input or a hidden prompt; its calls then go to its real address |
+| `aikuora keys set <name>` | While `aikuora dev` runs, sets the real key of a connector, or of a kind of model provider (`anthropic`, `openai`), from standard input or a hidden prompt; its calls then go to its real address, or to the server `--connect` gave for that connector |
 | `aikuora sessions [--limit <count>]` | Lists the project's newest agent sessions, newest first, 20 or `--limit` (1 to 100): each one's id, agent, state and when it was opened |
 | `aikuora trace <session>` | Shows the session's trace: each turn's model steps and tool calls with their session step, kind, state, start, duration, provider name and kind, model, tokens by kind, finish reason, tool, run state and error code, never a prompt, an answer or a tool's input or output |
 
@@ -56,8 +56,10 @@ flowchart LR
   projects -- "a secret to seal, and its info" --> protocol
 ```
 
-Each module has its `domain`, `application`, `ports` and `adapters`, and the others use only its
-`mod.rs`; `moon run repo:layers` checks both. `platform` sends one exchange through `link` and
+Each module keeps its rules in `domain` and what reaches the outside in `adapters`; `templates`,
+`session`, `projects`, `deploy` and `traces` put their use cases in `application`, behind `ports`,
+while `dev`, `govern` and `talk` have neither, since what they do is drive real programs and APIs.
+The others use only a module's `mod.rs`. `moon run repo:layers` checks both. `platform` sends one exchange through `link` and
 gives the status the call expects, or the platform's own words. `link` and `protocol` are crates of
 their own that only `cli` uses: [link](../crates/link/README.md) reaches one base URL and nothing
 else, and [protocol](../crates/protocol/README.md) holds the sealed credential format.
@@ -165,7 +167,7 @@ model until the key of its kind is set. One with no key set gets a test key, whi
 receive. `egress` learns its addresses only by starting again, so `dev` restarts it when they change,
 and never while a run may be calling something. `keys set` marks the key's name first, waits until
 `egress` has the real address, and only then enters the key, sealed as every credential is, so no
-stand-in ever receives it.
+stand-in ever receives it. A `keys set` that fails after that leaves the calls there.
 
 The project's test systems and apps, each folder of `systems/` and `apps/` whose package has a `dev`
 script, run beside the engine in process groups of their own, listening on this machine only and with
@@ -175,9 +177,14 @@ what they print kept in `output/`. A test system gets `HOST`, `PORT` and the tes
 `AIKUORA_APP_SECRET` and `PORT`. The issuer keeps its apps in memory, so every start tells it them again.
 
 Only a person answers what is asked, a version's changes or a call: a line counts only when standard
-input is a terminal and it was typed once the question was on screen. With a pipe or a file there,
-the question is not asked, what waits goes on waiting, and the output says a person must answer it
-by running `aikuora dev` in a terminal, which asks again. No option answers for them.
+input and output are a terminal and it was typed once the question was on screen. With a pipe or a
+file there, the question is not asked, what waits goes on waiting, and the output says a person must
+answer it by running `aikuora dev` in a terminal, which asks again. No option answers for them.
+
+Each call says where it goes once approved, from the addresses `egress` runs with; one whose host is
+not where they lead, or while that is not known, is not offered until it is. A control character in
+what a model, an app or an external system wrote is shown as its code, so it cannot hide or redraw
+what is asked.
 
 A line typed goes to the agent, in a session of the terminal's own that the next start goes on with;
 `/agent` picks another agent. A write that waits is shown as it would leave, with its values, and
@@ -237,9 +244,11 @@ the engine's own, which `moon run repo:contracts` checks byte for byte against t
   by its user: they open that engine alone, whose ports listen on this machine only. A real key is
   in none of them, only sealed in that engine's credential store, and `--reset` deletes it. Its
   issuer asks for no password, so any program of this machine can act there as the developer, a set
-  key's use included, as `keys set` says. Every approval is still the developer's: `dev` performs
-  one only after a yes a person types at its question in a terminal, for the very changes or call
-  shown.
+  key's use included, as `keys set` says. `dev` itself performs an approval only after a yes a
+  person types at its question in a terminal, for the very changes or call shown. That prevents
+  accidents and is no wall: another program of this machine that signs in as the developer can
+  approve too. A folder that is moved leaves its engine, and any key in it, behind: run `aikuora dev
+  --reset` before moving it.
 
 ## Use cases
 

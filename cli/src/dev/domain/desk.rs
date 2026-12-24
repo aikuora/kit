@@ -51,18 +51,18 @@ impl Desk {
         self.asked.push_back(question);
     }
 
-    /// The call that waited was settled, here or elsewhere, so it is asked about no more.
+    /// The calls that waited were settled, here or elsewhere, or have to be asked about anew.
     pub fn settle_calls(&mut self) {
         self.asked
             .retain(|asked| matches!(asked, Question::Changes(_)));
     }
 
-    /// The oldest call that waits for an answer.
+    /// The call that is asked about now.
     pub fn call(&self) -> Option<&Effect> {
-        self.asked.iter().find_map(|asked| match asked {
-            Question::Call { effect, .. } => Some(effect),
-            Question::Changes(_) => None,
-        })
+        match self.asked.front() {
+            Some(Question::Call { effect, .. }) => Some(effect),
+            _ => None,
+        }
     }
 
     /// The words that ask the oldest question.

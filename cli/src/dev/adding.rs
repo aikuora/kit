@@ -28,21 +28,35 @@ pub async fn add_app(project: &Path, address: &str) -> anyhow::Result<PathBuf> {
 }
 
 /// Sets the real key of what `name` names: a connector, or a kind of model provider, for each
-/// provider of that kind. The run first sends its calls to the real system, so the key is never sent
-/// anywhere else; what its calls reach from now on.
+/// provider of that kind. The run first sends its calls to where the key belongs, so it never reaches
+/// the stand-in, a test system or the test model; where its calls go from now on, in words.
 pub async fn set_key(
     project: &Path,
     name: &str,
     read: impl FnOnce(&str) -> anyhow::Result<String>,
-) -> anyhow::Result<()> {
+) -> anyhow::Result<String> {
     let local = Local::join(project)?;
     let reached = local.reached()?;
     let declared = reached.governance().credentials().await?;
+    let named = named(&declared, name)?;
+    let key = read(name)?;
+    let key = key.trim();
+    anyhow::ensure!(!key.is_empty(), "no key was given");
+    prepare(&local, name).await?;
+    enter(&reached, &named, (name, key)).await?;
+    Ok(match local.kept_routes()?.given(name) {
+        Some(origin) => format!("your own server at {origin}"),
+        None => "its real address".to_owned(),
+    })
+}
+
+/// What `name` names among `declared`, all of it one connector or model providers of one kind.
+fn named<'a>(declared: &'a [Credential], name: &str) -> anyhow::Result<Vec<&'a Credential>> {
     let named: Vec<&Credential> = declared
         .iter()
         .filter(|each| each.keyed_as() == name)
         .collect();
-    if named.is_empty() {
+    let Some(first) = named.first() else {
         let mut known: Vec<&str> = declared.iter().map(Credential::keyed_as).collect();
         known.sort_unstable();
         known.dedup();
@@ -50,24 +64,42 @@ pub async fn set_key(
             "the version deployed declares no connector and no kind of model provider named {name}; it has: {}",
             known.join(", ")
         );
-    }
-    let key = read(name)?;
-    let key = key.trim();
-    anyhow::ensure!(!key.is_empty(), "no key was given");
-    let already = local.keyed(name, true)?;
-    let entered = enter(&local, &reached, &named, (name, key)).await;
-    if entered.is_err() && !already {
-        local.keyed(name, false)?;
-    }
-    entered
+    };
+    anyhow::ensure!(
+        named.iter().all(|each| each.kind() == first.kind()),
+        "{name} names both a connector and a kind of model provider, whose keys are not the same: rename the connector"
+    );
+    Ok(named)
 }
 
+/// Marks `name` as set and waits for the run to act on it; the mark is taken back when it does not.
+async fn prepare(local: &Local, name: &str) -> anyhow::Result<()> {
+    let already = local.keyed(name, true)?;
+    let switched = switched(local, name).await;
+    if switched.is_err() && !already {
+        local.keyed(name, false)?;
+    }
+    switched
+}
+
+/// Enters `key` for each of `named`. From the first try on, the platform may hold it even when it
+/// answers a failure, so the calls of `name` never go back to what answered them before.
 async fn enter(
-    local: &Local,
     reached: &Reached,
     named: &[&Credential],
     (name, key): (&str, &str),
 ) -> anyhow::Result<()> {
+    for credential in named {
+        let entered = reached.governance().enter(credential, key).await;
+        entered.map_err(|error| {
+            anyhow::anyhow!("{error}; the key of {name} may not be set, and calls to it already go to its real address: run aikuora keys set {name} again")
+        })?;
+    }
+    Ok(())
+}
+
+/// Waits until the run sends the calls of `name` to where its real key belongs.
+async fn switched(local: &Local, name: &str) -> anyhow::Result<()> {
     let switched = async {
         while !local.kept_routes()?.keyed.contains(name) {
             tokio::time::sleep(POLL).await;
@@ -78,9 +110,28 @@ async fn enter(
         .await
         .map_err(|_| {
             anyhow::anyhow!("aikuora dev is still busy with a run: set the key again once it ends")
-        })??;
-    for credential in named {
-        reached.governance().enter(credential, key).await?;
+        })?
+}
+
+#[cfg(test)]
+mod tests {
+    use protocol::ProviderKind;
+
+    use super::*;
+
+    #[test]
+    fn a_key_is_never_shared_by_a_connector_and_a_model_provider() {
+        let connector = |name: &str| Credential::Connector {
+            name: name.to_owned(),
+        };
+        let model = |name: &str| Credential::Model {
+            name: name.to_owned(),
+            kind: ProviderKind::Openai,
+        };
+        let declared = [connector("records"), model("main"), model("spare")];
+        assert_eq!(named(&declared, "openai").unwrap().len(), 2);
+        assert_eq!(named(&declared, "records").unwrap().len(), 1);
+        assert!(named(&declared, "main").is_err());
+        assert!(named(&[connector("openai"), model("main")], "openai").is_err());
     }
-    Ok(())
 }

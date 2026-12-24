@@ -36,21 +36,26 @@ pub struct Routes {
     /// The names whose real key was set when these were made.
     #[serde(default)]
     pub keyed: BTreeSet<String>,
+    /// What answers each connector at its address. One that is not here is not known to answer
+    /// anything, and none of its calls may be approved.
+    #[serde(default)]
+    places: BTreeMap<String, Place>,
 }
 
 impl Default for Routes {
     /// No connector, and every model call to the test model.
     fn default() -> Self {
-        Self::new(&BTreeMap::new(), &BTreeSet::new())
+        Self::new(BTreeMap::new(), &BTreeSet::new())
     }
 }
 
 impl Routes {
     /// The addresses of `places`, with the official one for each provider kind in `keyed`.
-    pub fn new(places: &BTreeMap<String, Place>, keyed: &BTreeSet<String>) -> Self {
+    pub fn new(places: BTreeMap<String, Place>, keyed: &BTreeSet<String>) -> Self {
         let connectors = places
             .iter()
-            .map(|(name, place)| (name.clone(), place.address()));
+            .map(|(name, place)| (name.clone(), place.address()))
+            .collect();
         let models = MODELS.iter().map(|(kind, test, official)| {
             let address = if keyed.contains(kind.as_str()) {
                 official
@@ -60,15 +65,40 @@ impl Routes {
             (kind.as_str().to_owned(), (*address).to_owned())
         });
         Self {
-            connectors: connectors.collect(),
+            connectors,
             models: models.collect(),
             keyed: keyed.clone(),
+            places,
+        }
+    }
+
+    /// The same addresses, with nothing known of what `egress` really reaches: it did not start with
+    /// others, and may not run with these.
+    pub fn unknown(self) -> Self {
+        Self {
+            places: BTreeMap::new(),
+            ..self
+        }
+    }
+
+    /// Where a call of `connector` that is shown to go to `host` really goes, in words; `None` when
+    /// that is not known or is another system.
+    pub fn said(&self, connector: &str, host: &str) -> Option<String> {
+        self.places.get(connector)?.said(connector, host)
+    }
+
+    /// The developer's own server that `connector`'s calls go to.
+    pub fn given(&self, connector: &str) -> Option<&Origin> {
+        match self.places.get(connector)? {
+            Place::Given(origin) => Some(origin),
+            _ => None,
         }
     }
 }
 
 /// What answers a connector's calls.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Place {
     StandIn,
     /// The test system the project came with, at a port of this machine.
@@ -124,14 +154,15 @@ impl Place {
         }
     }
 
-    /// Where a call goes, in words, for a connector that declares `host`.
-    pub fn said(&self, connector: &str, host: &str) -> String {
-        match self {
+    /// Where a call that is shown to go to `host` goes, in words; `None` when it is another host.
+    fn said(&self, connector: &str, host: &str) -> Option<String> {
+        Some(match self {
             Self::StandIn => format!("to a stand-in system, never to {host}"),
             Self::TestSystem(_) => format!("to the test system {connector}, never to {host}"),
             Self::Given(origin) => format!("to {origin}, never to {host}"),
+            Self::Declared(reached) if reached != host => return None,
             Self::Declared(_) => format!("to {host} itself, with the key you set"),
-        }
+        })
     }
 }
 
@@ -160,7 +191,7 @@ mod tests {
         };
         let keyed = ["crm", "mail", "openai"].map(str::to_owned).into();
         let places = beside.places(&connectors(), &keyed);
-        let routes = Routes::new(&places, &keyed);
+        let routes = Routes::new(places, &keyed);
         let expected = [
             ("crm", "http://host.docker.internal:3000"),
             ("mail", "https://mail.example"),
@@ -175,6 +206,14 @@ mod tests {
         ];
         let models = models.map(|(kind, address)| (kind.to_owned(), address.to_owned()));
         assert_eq!(routes.models, models.into());
+
+        let said = routes.said("mail", "mail.example").unwrap();
+        assert!(said.contains("mail.example itself"), "{said}");
+        assert_eq!(routes.said("mail", "old.example"), None, "another host");
+        assert_eq!(routes.said("gone", "gone.example"), None);
+        let kept = serde_json::to_string(&routes).unwrap();
+        assert_eq!(serde_json::from_str::<Routes>(&kept).unwrap(), routes);
+        assert_eq!(routes.unknown().said("records", "records.example"), None);
     }
 
     #[test]

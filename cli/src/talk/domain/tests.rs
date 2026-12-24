@@ -26,7 +26,7 @@ fn fact(name: &str, travels: &str, value: &Value) -> Value {
 #[test]
 fn a_waiting_call_shows_every_value_it_sends_where_it_travels() {
     let facts = vec![
-        fact("list", "path", &json!("home")),
+        fact("list", "path", &json!("my home?a=1")),
         fact("dry", "query", &json!(true)),
         fact("text", "body", &json!("my first record")),
         fact("count", "body", &json!(2)),
@@ -39,7 +39,7 @@ fn a_waiting_call_shows_every_value_it_sends_where_it_travels() {
     let text = shown(&waits);
     assert!(
         text.contains(
-            r#"POST /lists/home/records?dry=true {"count":2,"text":"my first record"} (host api.records.example)"#
+            r#"POST /lists/my%20home%3Fa%3D1/records?dry=true {"count":2,"text":"my first record"} (host api.records.example)"#
         ),
         "{text}"
     );
@@ -66,6 +66,10 @@ fn every_part_of_a_run_is_shown() {
         (
             json!({"type": "answer", "text": "Done.", "finish": "stop"}),
             "agent: Done.\n",
+        ),
+        (
+            json!({"type": "answer", "text": "Done.\nwaits: POST /x", "finish": "stop"}),
+            "agent: Done.\n       waits: POST /x\n",
         ),
         (
             json!({"type": "answer", "text": "", "finish": "tool_use"}),

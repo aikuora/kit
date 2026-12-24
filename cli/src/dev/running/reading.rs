@@ -99,12 +99,18 @@ impl Run<'_> {
             return;
         }
         // What was typed is on the screen already.
-        if !(self.terminal.interactive() && matches!(kept.event, Event::Message { .. })) {
+        if !(self.terminal.person() && matches!(kept.event, Event::Message { .. })) {
             self.terminal.write(&text);
         }
         match &kept.event {
-            waiting @ Event::ToolWaiting { .. } => self.ask_call(waiting),
-            Event::ToolResult { .. } => self.desk.settle_calls(),
+            waiting @ Event::ToolWaiting { .. } => {
+                self.waiting.push(waiting.clone());
+                self.ask_call(waiting);
+            }
+            Event::ToolResult { .. } => {
+                self.waiting.clear();
+                self.desk.settle_calls();
+            }
             _ => {}
         }
     }

@@ -118,6 +118,9 @@ export function typeErrors(folder: string): string {
   return checked.status === 0 ? "" : checked.stdout + checked.stderr;
 }
 
+/** Packing takes over the default 5 seconds on a machine that runs every check at once. */
+export const PACKED_WITHIN = 60_000;
+
 /** The files npm would receive of the package in `folder`. */
 export function shipped(folder: string): string[] {
   const packed = spawnSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {

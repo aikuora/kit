@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test } from "vite-plus/test";
 
-import { shipped } from "./guide.ts";
+import { PACKED_WITHIN, shipped } from "./guide.ts";
 
 test("the package offers a project's code, its runtime and its build, with Vite and zod as peers", () => {
   const manifest: unknown = JSON.parse(
@@ -22,7 +22,7 @@ test("the package offers a project's code, its runtime and its build, with Vite 
   expect(manifest).not.toHaveProperty("peerDependenciesMeta");
 });
 
-test("the package ships its pages, and none of its sources", () => {
+test("the package ships its pages, and none of its sources", { timeout: PACKED_WITHIN }, () => {
   const paths = shipped(fileURLToPath(new URL("../", import.meta.url)));
   expect(paths).toEqual(expect.arrayContaining(["docs/agents.md", "docs/project.md"]));
   expect(paths.filter((path) => /^(src|test)\//.test(path))).toEqual([]);

@@ -7,9 +7,13 @@
 #   engine.sh up         builds and starts the engine, and prints how to sign in
 #   engine.sh ports      prints the host ports of the engine's services
 #   engine.sh down       stops and removes the engine, volumes included
+#   engine.sh images     builds each of the engine's images from the checkout, as
+#                        aikuora-kit-e2e/<name>:local, for the test of `aikuora dev`
+#   engine.sh released <tag>  copies to contracts/engine/images.json the digest of each image the
+#                        engine's release <tag>, such as engine-v0.1.0, published
 #   engine.sh contracts  fails when a copy in contracts/engine differs by one byte from the file of
-#                        the same name in the checkout's contracts/external, or when that file is
-#                        absent
+#                        the same name in the checkout's contracts/external, or, for compose.yaml,
+#                        from its deploy/dev/compose.yaml, or when that file is absent
 #
 # `up`, `ports` and `down` run the checkout's deploy/local/run.sh, whose header says what each
 # does, with the same arguments and AIKUORA_LOCAL_PROJECT set to
@@ -20,7 +24,7 @@ set -eu
 # What names this repository's engine; from here on, the script is the same in each repository.
 repo=kit
 # renovate: datasource=git-refs depName=https://github.com/aikuora/engine currentValue=main
-ENGINE_COMMIT=5a28c876aa732f7d925f108471c16ae53a8827f6
+ENGINE_COMMIT=8e9f8bf7ad2bf03b4d20be6344f3d0602fd658f9
 url=https://github.com/aikuora/engine
 cd "$(dirname "$0")/../.."
 root=$(pwd)
@@ -51,6 +55,22 @@ run() {
     sh "$engine/deploy/local/run.sh" "$@"
 }
 
+images() {
+  if [ ! -f "$engine/Dockerfile" ]; then
+    echo "target/engine holds no engine: run \`sh tools/engine/engine.sh fetch\` first" >&2
+    exit 1
+  fi
+  for name in conductor vault egress sandbox model issuer keys standin; do
+    docker build --quiet --target "$name" --tag "aikuora-kit-e2e/$name:local" "$engine"
+  done
+}
+
+released() {
+  tag=${1:?the release, such as engine-v0.1.0}
+  curl --fail --silent --show-error --location --proto '=https' \
+    --output contracts/engine/images.json "$url/releases/download/$tag/images.json"
+}
+
 contracts() {
   if [ ! -d "$engine/contracts/external" ]; then
     echo "target/engine holds no contracts: run \`sh tools/engine/engine.sh fetch\` first" >&2
@@ -58,7 +78,13 @@ contracts() {
   fi
   differ=0
   for copy in contracts/engine/*; do
-    pinned=$engine/contracts/external/${copy#contracts/engine/}
+    case $copy in
+      # Published with the engine's release, so no checkout holds it: `released` copies it.
+      */images.json) continue ;;
+      # What runs the engine from its images, a contract as much as its APIs are.
+      */compose.yaml) pinned=$engine/deploy/dev/compose.yaml ;;
+      *) pinned=$engine/contracts/external/${copy#contracts/engine/} ;;
+    esac
     if [ ! -f "$copy" ]; then
       echo "contracts/engine holds no copy" >&2
       differ=1
@@ -79,9 +105,11 @@ contracts() {
 case "${1:-}" in
   fetch) fetch ;;
   up | ports | down) run "$@" ;;
+  images) images ;;
+  released) released "${2:-}" ;;
   contracts) contracts ;;
   *)
-    echo "usage: engine.sh fetch|up|ports|down|contracts" >&2
+    echo "usage: engine.sh fetch|up|ports|down|images|released <tag>|contracts" >&2
     exit 2
     ;;
 esac

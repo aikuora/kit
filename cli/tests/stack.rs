@@ -7,13 +7,7 @@ use std::process::Command;
 
 use anyhow::{Context, Result, ensure};
 
-/// This repository's root: the nearest folder above the test's crate that holds the engine's
-/// script.
-pub fn repository() -> PathBuf {
-    let mut folder = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    while !folder.join("tools/engine/engine.sh").is_file() && folder.pop() {}
-    folder
-}
+use super::repository::repository;
 
 /// The engine's root: its checkout at the pinned commit, which `engine:fetch` makes.
 pub fn root() -> PathBuf {

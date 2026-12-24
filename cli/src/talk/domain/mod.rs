@@ -1,0 +1,258 @@
+//! A session's events as the platform API writes them, and the lines each is shown as: everything
+//! the run did, with nothing left out.
+
+use std::fmt::Write;
+
+use serde::Deserialize;
+use serde_json::{Map, Value};
+
+/// One event a session kept, and its place among the session's events.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Kept {
+    pub seq: u64,
+    pub event: Event,
+}
+
+/// The platform API's `SessionEventKind`.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    Message {
+        text: String,
+    },
+    Answer {
+        text: String,
+        finish: String,
+    },
+    AttemptDropped {
+        session_step: String,
+    },
+    ToolCall {
+        tool: String,
+        input: Value,
+    },
+    ToolWaiting {
+        approval_id: String,
+        tree: Tree,
+    },
+    ToolResult {
+        state: String,
+        #[serde(default)]
+        output: Option<Value>,
+        #[serde(default)]
+        error: Option<Failure>,
+    },
+    TurnEnded {
+        reason: String,
+        #[serde(default)]
+        code: Option<String>,
+    },
+    /// An event this version of `aikuora` does not know.
+    #[serde(other)]
+    Unknown,
+}
+
+/// Why a tool's run failed: its code, and what the platform kept of it.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Failure {
+    pub code: String,
+    pub parameters: Value,
+}
+
+/// The interface tree an approval is shown in.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Tree {
+    pub version: u32,
+    pub root: Node,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum Node {
+    Effect {
+        connector: String,
+        host: String,
+        method: String,
+        path: String,
+        #[serde(default)]
+        children: Vec<Node>,
+    },
+    Fact {
+        name: String,
+        #[serde(rename = "in")]
+        travels: String,
+        value: Value,
+    },
+    Text {
+        text: String,
+    },
+    Action {
+        action: String,
+        id: String,
+    },
+    #[serde(other)]
+    Unknown,
+}
+
+/// The external call an approval would let leave, with every value it sends.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Effect {
+    pub connector: String,
+    pub host: String,
+    /// The method, the path with its values, and the body when it has one.
+    pub call: String,
+    /// The tree's node that approves it, and the one that rejects it.
+    approve: String,
+    reject: String,
+}
+
+impl Effect {
+    /// The node an answer names.
+    pub fn node(&self, approved: bool) -> &str {
+        if approved {
+            &self.approve
+        } else {
+            &self.reject
+        }
+    }
+}
+
+impl Tree {
+    /// The call this tree asks about; `None` for a tree this version of `aikuora` cannot show
+    /// whole, which must then not be answered here.
+    pub fn effect(&self) -> Option<Effect> {
+        let Node::Effect {
+            connector,
+            host,
+            method,
+            path,
+            children,
+        } = &self.root
+        else {
+            return None;
+        };
+        if children.contains(&Node::Unknown) {
+            return None;
+        }
+        let action = |wanted: &str| {
+            children.iter().find_map(|node| match node {
+                Node::Action { action, id } if action == wanted => Some(id.clone()),
+                _ => None,
+            })
+        };
+        Some(Effect {
+            connector: connector.clone(),
+            host: host.clone(),
+            call: call(method, path, children),
+            approve: action("approve")?,
+            reject: action("reject")?,
+        })
+    }
+}
+
+/// The call as it leaves: each fact in the path, the query or the body, where it travels.
+fn call(method: &str, path: &str, children: &[Node]) -> String {
+    let mut path = path.to_owned();
+    let mut query = Vec::new();
+    let mut body = Map::new();
+    for node in children {
+        let Node::Fact {
+            name,
+            travels,
+            value,
+        } = node
+        else {
+            continue;
+        };
+        match travels.as_str() {
+            "path" => path = path.replace(&format!("{{{name}}}"), &plain(value)),
+            "query" => query.push(format!("{name}={}", plain(value))),
+            _ => {
+                body.insert(name.clone(), value.clone());
+            }
+        }
+    }
+    if !query.is_empty() {
+        path = format!("{path}?{}", query.join("&"));
+    }
+    if body.is_empty() {
+        format!("{method} {path}")
+    } else {
+        format!("{method} {path} {}", Value::Object(body))
+    }
+}
+
+/// A value as text: a string without its quotes, anything else as JSON.
+fn plain(value: &Value) -> String {
+    value
+        .as_str()
+        .map_or_else(|| value.to_string(), str::to_owned)
+}
+
+/// The lines an event is shown as.
+pub fn shown(event: &Event) -> String {
+    match event {
+        Event::Message { text } => format!("you: {text}\n"),
+        Event::Answer { text, finish } => answer(text, finish),
+        Event::AttemptDropped { session_step } => {
+            format!("model: attempt {session_step} was dropped; asking again\n")
+        }
+        Event::ToolCall { tool, input } => format!("tool: {tool} {input}\n"),
+        Event::ToolWaiting { tree, .. } => waiting(tree),
+        Event::ToolResult {
+            state,
+            output,
+            error,
+        } => result(state, output.as_ref(), error.as_ref()),
+        Event::TurnEnded { reason, code } => match code {
+            Some(code) => format!("turn ended: {reason}, {code}\n"),
+            None => format!("turn ended: {reason}\n"),
+        },
+        Event::Unknown => "an event this version of aikuora cannot show; update aikuora\n".into(),
+    }
+}
+
+/// A model's answer; one that only chose tools says nothing.
+fn answer(text: &str, finish: &str) -> String {
+    if text.is_empty() {
+        format!("agent: (no words; finish: {finish})\n")
+    } else {
+        format!("agent: {text}\n")
+    }
+}
+
+/// The exact call a tool waits to make, under the words the platform shows with it.
+fn waiting(tree: &Tree) -> String {
+    let Some(effect) = tree.effect() else {
+        return "a call waits that this version of aikuora cannot show; update aikuora\n".into();
+    };
+    let mut text = format!("waits: {} (host {})\n", effect.call, effect.host);
+    if let Node::Effect { children, .. } = &tree.root {
+        for node in children {
+            if let Node::Text { text: words } = node {
+                let _ = writeln!(text, "       {words}");
+            }
+        }
+    }
+    text
+}
+
+fn result(state: &str, output: Option<&Value>, error: Option<&Failure>) -> String {
+    match (output, error) {
+        (_, Some(failure)) if is_empty(&failure.parameters) => {
+            format!("tool {state}: {}\n", failure.code)
+        }
+        (_, Some(failure)) => {
+            format!("tool {state}: {} {}\n", failure.code, failure.parameters)
+        }
+        (Some(output), None) => format!("tool {state}: {output}\n"),
+        (None, None) => format!("tool {state}\n"),
+    }
+}
+
+fn is_empty(parameters: &Value) -> bool {
+    parameters.is_null() || parameters.as_object().is_some_and(Map::is_empty)
+}
+
+#[cfg(test)]
+mod tests;

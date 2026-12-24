@@ -84,7 +84,7 @@ pub fn runs(version: &Version) -> bool {
 }
 
 /// One line per change: what it reaches, how, and with which values.
-fn line(change: &Change) -> String {
+pub fn line(change: &Change) -> String {
     match change {
         Change::Connector {
             name,

@@ -1,7 +1,7 @@
 // What the app's server is told by its environment, checked once at start so it never runs with a
 // setting it cannot use: the platform and project it talks to, the provider it signs people in at
 // with its client id and secret there, the secret the project admin was shown when they added the
-// app, the port it listens on and its own address.
+// app, the port and the address it listens at, and its own address as a browser reaches it.
 
 /** The port the server listens on when `PORT` is not set. */
 const DEFAULT_PORT = 8080;
@@ -21,6 +21,8 @@ export interface Config {
   /** The app's origin as a browser reaches it, such as `https://notes.acme.example`. */
   readonly address: URL;
   readonly port: number;
+  /** The address it listens at, or every one of this machine when not set, as once hosted. */
+  readonly host: string | undefined;
   /** The platform's address, such as `https://aikuora.acme.example`. */
   readonly platform: string;
   /** The project's id. */
@@ -96,6 +98,7 @@ export function configOf(env: Environment): Config {
   return {
     address: address(env, listens),
     port: listens,
+    host: env.HOST?.trim() || undefined,
     platform: reached("AIKUORA_PLATFORM", required(env, "AIKUORA_PLATFORM")).origin,
     project: project.toLowerCase(),
     issuer: browsed("AIKUORA_ISSUER", required(env, "AIKUORA_ISSUER")),

@@ -14,6 +14,11 @@ archive of `main` of `aikuora/kit` for the templates.
 | `aikuora logout --operator <address>` | Removes that platform's operator credential from the system's keychain |
 | `aikuora projects create <name> --oidc <issuer> --client-id <id>...` | Creates the project trusting each `--oidc` issuer with the `--client-id` that follows it (1 to 8 pairs), reads each provider's client secret, seals it so only the platform's `vault` opens it and stores it once, prints the project's id and its first project admin's invitation, and writes the id for that platform to `aikuora/.aikuora/project.json` |
 | `aikuora deploy [<folder>]` | Builds `aikuora/`, or the folder, with pnpm and `@aikuora/sdk/vite`, uploads the bundle as a new version and prints what waits for a project admin and which model providers need a key |
+| `aikuora dev` | Runs the project in `aikuora/` on this machine: starts the engine in Docker, deploys, asks for approval of what the version may newly do, sends what is typed to its agent and shows every run in full, and deploys every save; Ctrl-C stops the engine and keeps its data |
+| `aikuora dev --connect <connector>=<address>` | The same, with that connector's calls sent to the developer's own server, such as `http://localhost:4000`; repeat it for each |
+| `aikuora dev --reset` | Removes the engine `aikuora dev` made for this project, with its data and its keys, and nothing of the project's code |
+| `aikuora apps add <address>` | While `aikuora dev` runs, lets the developer's own app at that address sign them in and talk to their agents, and writes its settings to a file only they can read; the sign-in comes back to `<address>/callback` |
+| `aikuora keys set <name>` | While `aikuora dev` runs, sets the real key of a connector, or of a kind of model provider (`anthropic`, `openai`), from standard input or a hidden prompt; its calls then go to its real address |
 | `aikuora sessions [--limit <count>]` | Lists the project's newest agent sessions, newest first, 20 or `--limit` (1 to 100): each one's id, agent, state and when it was opened |
 | `aikuora trace <session>` | Shows the session's trace: each turn's model steps and tool calls with their session step, kind, state, start, duration, provider name and kind, model, tokens by kind, finish reason, tool, run state and error code, never a prompt, an answer or a tool's input or output |
 
@@ -31,10 +36,20 @@ flowchart LR
   projects["projects: create, project_id"]
   deploy["deploy: deploy, answer"]
   traces["traces: sessions, trace, listed, traced"]
+  dev["dev: a project on this machine"]
+  govern["govern: what waits, and each act"]
+  talk["talk: an agent's sessions"]
+  sign_in["sign_in: a sign-in with no browser"]
   platform["platform: one exchange with a platform"]
   link["link: HTTP to one base URL"]
   protocol["protocol: the sealed format"]
-  main -- "a command" --> templates & session & projects & deploy & traces
+  main -- "a command" --> templates & session & projects & deploy & traces & dev
+  dev -- "a version" --> deploy
+  dev -- "an approval, a key, an app" --> govern
+  dev -- "a message, an answer" --> talk
+  govern & talk -- "a sign-in" --> sign_in
+  govern -- "a secret to seal" --> projects
+  dev & govern & talk -- "a call to the platform" --> platform
   deploy & traces -- "the project's id" --> projects
   projects & deploy & traces -- "a call to the platform" --> platform
   templates & platform -- "a path and a body" --> link
@@ -119,10 +134,93 @@ operation API answers no content, so none can be printed. A refusal is the platf
 for every command. Interface: `sessions`, `trace`, `listed`, `traced`, `Ports`, `Target`,
 `SessionId`, `MOST_SESSIONS` and the adapter `OperationApi`.
 
+**dev** runs the project in `aikuora/` on an engine of its own. It needs Docker, with Compose 2.23.1
+or later, and the developer's Node and pnpm. Everything it keeps is in `aikuora/.aikuora/dev/`, which
+only its user reads and git ignores: the engine's Compose file, a copy of the engine's own; the
+installation's keys, which the engine's key maker writes; `state.json`, with the ports, the
+operator's credential, the project's id, the terminal's secrets as an app and what was shown last;
+and `added.json`, with the apps added, their secrets, and the names, never the values, of the keys
+set. A run holds the folder's lock, so a second one in the same project is refused. The images are the
+ones the engine's release published, each by its digest in
+[`images.json`](../contracts/engine/images.json); while that list is empty, or to try others,
+`AIKUORA_DEV_ENGINE_IMAGES` names them, `{name}` standing for each program's.
+The Compose project is named after the folder and a digest of its path, so two folders never share
+an engine, and every Docker command names it. The ports are free ones from 20,000 to 32,000, picked
+once, since the issuer's address is part of the project.
+
+The first start makes a project governed by the local issuer's one person, `developer`, whom it
+signs in with no password, and adds the terminal as an app of the project. A start that was cut
+short goes on where it stopped. Each start then deploys. The bundle's own manifest, read with
+Node, names its agents and connectors. What the version may newly do is then shown and asked
+about: `y` approves, anything but `y`, `yes`, `n`, `no` or nothing asks again, and `/approve` shows it
+again after a no. A few times a second it compares the project's files with those last deployed, by
+their size and time, and deploys them once they stop changing; its apps, its test systems, the
+lockfile and what starts with a dot are no part of that. A version that does not build changes
+nothing.
+
+Nothing leaves this machine until the developer sets a key. A connector's calls go where `--connect`
+says; else, once its key is set, to the host it declares; else to the project's own test system for
+it, `systems/<connector>/`; else to the engine's stand-in system. A model provider's go to the test
+model until the key of its kind is set. One with no key set gets a test key, which only those ever
+receive. `egress` learns its addresses only by starting again, so `dev` restarts it when they change,
+and never while a run may be calling something. `keys set` marks the key's name first, waits until
+`egress` has the real address, and only then enters the key, sealed as every credential is, so no
+stand-in ever receives it.
+
+The project's test systems and apps, each folder of `systems/` and `apps/` whose package has a `dev`
+script, run beside the engine in process groups of their own, listening on this machine only and with
+what they print kept in `output/`. A test system gets `HOST`, `PORT` and the test key, as
+`<CONNECTOR>_API_KEY`. An app gets `HOST` and the settings `apps add` writes, `AIKUORA_PLATFORM`,
+`AIKUORA_PROJECT`, `AIKUORA_ISSUER`, `AIKUORA_CLIENT_ID`, `AIKUORA_CLIENT_SECRET`,
+`AIKUORA_APP_SECRET` and `PORT`. The issuer keeps its apps in memory, so every start tells it them again.
+
+Only a person answers what is asked, a version's changes or a call: a line counts only when standard
+input is a terminal and it was typed once the question was on screen. With a pipe or a file there,
+the question is not asked, what waits goes on waiting, and the output says a person must answer it
+by running `aikuora dev` in a terminal, which asks again. No option answers for them.
+
+A line typed goes to the agent, in a session of the terminal's own that the next start goes on with;
+`/agent` picks another agent. A write that waits is shown as it would leave, with its values, and
+asked about. `dev` reads the engine's feed of events as its operator to learn which sessions go on,
+and each session's content as the developer, so a run an app started is shown too, marked with its
+session; its writes are approved in the app, and what was answered there is shown. A line that
+starts with `/` and is no command of the terminal's goes to the agent too, since the test model
+takes `/<tool> {json}` as a call to make. Messages may come from a pipe, and the end of the input
+stops the engine as Ctrl-C does. Each start is a whole one: an engine a killed run left up is
+stopped first, since preparing its credential store again takes a running one's access. Interface:
+`dev`, `reset`, `add_app`, `set_key` and `Origin`.
+
+**govern** is a governance client the engine's Compose file registers: it signs the developer in for
+each batch of reads and again for each act, as the governance API asks, and seals a key for the act's
+ticket before sending it. What a version waits for is asked in plain words, one block per call a tool
+wants to make, from what the platform answers and never from the bundle, which could say something
+else of itself here. A thing that is new since the last approval is marked, and what was approved
+until then is shown below it:
+
+```text
+  The tool save wants to write to records.example.
+    It will send: author (new), text
+    The call: POST /records, with author and text in the body (records.create)
+    It needs no key here.
+    Approved until now: POST /records to records.example, with text in the body
+```
+
+Interface: `Governance`, `Credential`, `Waiting` and `Asking`.
+
+**talk** uses the platform API as an app does for the person it signed in: it trades their ID token
+for a platform token, again whenever the platform refuses the one it has, opens and continues a
+session, reads its events and answers an approval with a node of the tree it was shown in. A tree with
+a part it does not know is never offered for approval. Interface: `Talking`, `App`, `Event`, `Kept`,
+`Tree`, `Effect` and `shown`.
+
 ## Contracts
 
 It consumes the engine's [operation API](../contracts/engine/operation.openapi.json) and
-[deploy API](../contracts/engine/deploy.openapi.json), and writes the
+[deploy API](../contracts/engine/deploy.openapi.json) and, for the local run, its
+[governance API](../contracts/engine/governance.openapi.json),
+[platform API](../contracts/engine/platform.openapi.json),
+[feed of events](../contracts/engine/events.openapi.json) and
+[Compose file](../contracts/engine/compose.yaml), and writes the
 [sealed credential](../contracts/engine/sealed.schema.json) format; it owns none. Each is a copy of
 the engine's own, which `moon run repo:contracts` checks byte for byte against the commit
 `tools/engine/engine.sh` pins.
@@ -134,6 +232,14 @@ the engine's own, which `moon run repo:contracts` checks byte for byte against t
 - **Identity:** each command that reaches a platform acts there as its operator, with the
   credential kept for that platform alone and sent only to its address; `aikuora deploy` trades it
   for a deploy credential of the project it uploads to.
+- **The local run:** `aikuora dev` keeps its own engine's operator credential and the terminal app's
+  secrets in `state.json`, and each added app's in `added.json` and its settings file, readable only
+  by its user: they open that engine alone, whose ports listen on this machine only. A real key is
+  in none of them, only sealed in that engine's credential store, and `--reset` deletes it. Its
+  issuer asks for no password, so any program of this machine can act there as the developer, a set
+  key's use included, as `keys set` says. Every approval is still the developer's: `dev` performs
+  one only after a yes a person types at its question in a terminal, for the very changes or call
+  shown.
 
 ## Use cases
 
@@ -188,7 +294,9 @@ folder in a scratch folder; the keychain entries' names, never the system's keyc
 answer's text and `project.json`; the session list's and the trace's text, and `--limit`'s range;
 the wire types against the documents' examples; the API adapters against a stand-in platform; and
 the pnpm adapter with a stand-in program. `moon run repo:e2e` runs `tests/e2e_deploy.rs` against the
-engine at the commit `tools/engine/engine.sh` pins, started in Docker by `tests/stack.rs` under a
+engine at the commit `tools/engine/engine.sh` pins, and `tests/e2e_dev.rs`, which plays a developer
+with `aikuora dev` in a pseudo-terminal on the engine's images of that commit, as its header says. For
+the first, the engine is started in Docker by `tests/stack.rs` under a
 Compose project of its own, removed when the test ends: `aikuora login --operator` with the
 credential the engine printed, `aikuora projects create` trusting the engine's Dex with the
 platform's client secret there on standard input, which `conductor` marks stored, `vault` holds

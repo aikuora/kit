@@ -63,7 +63,7 @@ stand-ins of the provider and the platform, `moon run repo:notes-web-build` buil
 `moon run repo:notes-system-test` runs the notes test system's tests, which are in
 `tools/examples` since the system a builder copies has no dependency,
 `moon run repo:e2e` deploys each example's `aikuora/`, as a project of its own, with the packages of the
-same commit, on the engine `tools/engine/engine.sh` pins (`cli/tests/e2e_deploy.rs`), and
+same commit, on the engine `tools/engine/engine.sh` pins (`cli/tests/e2e_deploy.rs`), and runs the starter with `aikuora dev` (`cli/tests/e2e_dev.rs`), and
 `moon run repo:published` fails on an example without a version of its own, or whose range of
 `@aikuora/sdk` or `@aikuora/client`, in its `aikuora/` or one of its apps, neither a published version
 nor the package's next release satisfies.

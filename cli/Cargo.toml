@@ -5,7 +5,7 @@ description = "aikuora, the command line a builder starts, signs in, creates and
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
-# `tests/stack.rs` is a module of the end-to-end test, not a test of its own, so the tests are
+# `tests/stack.rs` is a module of the end-to-end tests, not a test of its own, so the tests are
 # named below instead of found.
 autotests = false
 
@@ -17,6 +17,11 @@ path = "src/main.rs"
 [[test]]
 name = "e2e_deploy"
 path = "tests/e2e_deploy.rs"
+
+# The local run's, on the engine's images.
+[[test]]
+name = "e2e_dev"
+path = "tests/e2e_dev.rs"
 
 [dependencies]
 anyhow.workspace = true
@@ -36,9 +41,11 @@ link = { workspace = true, features = ["tls"] }
 protocol.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# The S256 challenge of a sign-in (RFC 7636), only in `sign_in`.
+sha2 = "0.11.3"
 tar = { version = "0.4.46", default-features = false }
 thiserror.workspace = true
-tokio = { workspace = true, features = ["process", "sync", "time"] }
+tokio = { workspace = true, features = ["process", "signal", "sync", "time"] }
 
 # The system's own keychain on each platform, behind the `Keychain` port.
 [target.'cfg(target_os = "macos")'.dependencies]

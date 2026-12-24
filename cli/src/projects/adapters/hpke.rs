@@ -27,28 +27,33 @@ impl Sealer for HpkeSealer {
         info: &[u8],
         secret: &ClientSecret,
     ) -> Result<Sealed, PortError> {
-        let refused = || PortError("the platform's public key is not an X25519 key".to_owned());
-        let public = URL_SAFE_NO_PAD
-            .decode(&sealing.public_key)
-            .map_err(|_| refused())?;
-        let public = <Suite as Kem>::PublicKey::from_bytes(&public).map_err(|_| refused())?;
-        let (enc, ciphertext) = ::hpke::single_shot_seal::<AesGcm128, HkdfSha256, Suite>(
-            &OpModeS::Base,
-            &public,
-            info,
-            secret.expose(),
-            AAD,
-        )
-        .map_err(|error| PortError(format!("sealing failed: {error}")))?;
-        Ok(Sealed {
-            format: SEALED_FORMAT,
-            key: sealing.key.clone(),
-            ticket: sealing.ticket.clone(),
-            kind: None,
-            enc: URL_SAFE_NO_PAD.encode(enc.to_bytes()),
-            ciphertext: URL_SAFE_NO_PAD.encode(ciphertext),
-        })
+        seal(sealing, info, secret.expose())
     }
+}
+
+/// `secret` sealed for the project's key, as a secret of no model provider's kind.
+pub fn seal(sealing: &Sealing, info: &[u8], secret: &[u8]) -> Result<Sealed, PortError> {
+    let refused = || PortError("the platform's public key is not an X25519 key".to_owned());
+    let public = URL_SAFE_NO_PAD
+        .decode(&sealing.public_key)
+        .map_err(|_| refused())?;
+    let public = <Suite as Kem>::PublicKey::from_bytes(&public).map_err(|_| refused())?;
+    let (enc, ciphertext) = ::hpke::single_shot_seal::<AesGcm128, HkdfSha256, Suite>(
+        &OpModeS::Base,
+        &public,
+        info,
+        secret,
+        AAD,
+    )
+    .map_err(|error| PortError(format!("sealing failed: {error}")))?;
+    Ok(Sealed {
+        format: SEALED_FORMAT,
+        key: sealing.key.clone(),
+        ticket: sealing.ticket.clone(),
+        kind: None,
+        enc: URL_SAFE_NO_PAD.encode(enc.to_bytes()),
+        ciphertext: URL_SAFE_NO_PAD.encode(ciphertext),
+    })
 }
 
 #[cfg(test)]

@@ -10,6 +10,7 @@
 //! ends, even when it fails, by `aikuora logout`: the binary that made the entry, which the
 //! keychain never asks about.
 
+mod repository;
 mod stack;
 
 use std::io::Write;
@@ -19,7 +20,8 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, ensure};
 use link::Link;
-use stack::{Stack, repository};
+use repository::repository;
+use stack::Stack;
 
 /// The project the deploys build, whose connector's host its build reads.
 const PROJECT_FOLDER: &str = "cli/tests/deployed";

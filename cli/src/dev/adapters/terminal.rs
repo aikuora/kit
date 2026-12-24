@@ -1,0 +1,83 @@
+//! The developer's terminal: the lines typed in it, read on a thread of their own since a read of
+//! standard input cannot be given up, and what is written to it around the prompt.
+
+use std::io::{BufRead, IsTerminal, Write};
+
+use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+
+/// What the terminal shows while it waits for a message.
+const READY: &str = "> ";
+
+pub struct Terminal {
+    lines: UnboundedReceiver<String>,
+    /// What waits at the end of the screen for a line.
+    prompt: Option<String>,
+    /// Whether a person types the lines: standard input is a terminal, not a pipe or a file.
+    person: bool,
+    interactive: bool,
+}
+
+impl Terminal {
+    pub fn open() -> Self {
+        let (sender, lines) = unbounded_channel();
+        std::thread::spawn(move || {
+            let lines = std::io::stdin().lock().lines();
+            lines
+                .map_while(Result::ok)
+                .all(|line| sender.send(line).is_ok())
+        });
+        Self {
+            lines,
+            prompt: None,
+            person: std::io::stdin().is_terminal(),
+            interactive: std::io::stdin().is_terminal() && std::io::stdout().is_terminal(),
+        }
+    }
+
+    /// Whether a person is there to answer: only a terminal's lines may approve anything.
+    pub fn person(&self) -> bool {
+        self.person
+    }
+
+    /// Whether what is typed is already on the screen.
+    pub fn interactive(&self) -> bool {
+        self.interactive
+    }
+
+    /// The next line, or `None` once its input ended. Giving up the wait loses no line.
+    pub async fn line(&mut self) -> Option<String> {
+        let line = self.lines.recv().await;
+        if self.prompt.take().is_some() && !self.interactive {
+            self.write("\n");
+        }
+        line
+    }
+
+    /// Writes `text`, in place of the prompt when one waits.
+    pub fn write(&mut self, text: &str) {
+        let mut out = std::io::stdout().lock();
+        if self.prompt.take().is_some() {
+            let cleared = if self.interactive { "\r\x1b[K" } else { "\n" };
+            let _ = out.write_all(cleared.as_bytes());
+        }
+        let _ = out.write_all(text.as_bytes());
+        let _ = out.flush();
+    }
+
+    /// Drops the lines typed before a question is on screen, which cannot be its answer.
+    fn forget_typed(&mut self) {
+        while self.lines.try_recv().is_ok() {}
+    }
+
+    /// Shows `question`, or the message prompt, unless it already waits there.
+    pub fn prompt(&mut self, question: Option<&str>) {
+        let wanted = question.unwrap_or(READY);
+        if self.prompt.as_deref() != Some(wanted) {
+            if question.is_some() {
+                self.forget_typed();
+            }
+            self.write(wanted);
+            self.prompt = Some(wanted.to_owned());
+        }
+    }
+}

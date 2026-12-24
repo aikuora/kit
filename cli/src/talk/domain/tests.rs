@@ -1,0 +1,116 @@
+use serde_json::json;
+
+use super::*;
+
+fn event(value: Value) -> Event {
+    serde_json::from_value(value).unwrap()
+}
+
+fn tree(path: &str, facts: Vec<Value>) -> Value {
+    let mut children =
+        vec![json!({"kind": "text", "id": "description", "text": "Saves a record."})];
+    children.extend(facts);
+    children.push(json!({"kind": "action", "id": "yes", "action": "approve"}));
+    children.push(json!({"kind": "action", "id": "no", "action": "reject"}));
+    json!({"id": "5f0c7a3e-2b1d-4e8f-9a6c-3d2e1f0a9b8c", "version": 1, "root": {
+        "kind": "effect", "id": "effect", "tool": "save", "connector": "records",
+        "host": "api.records.example", "method": "POST", "path": path, "write": true,
+        "children": children,
+    }})
+}
+
+fn fact(name: &str, travels: &str, value: &Value) -> Value {
+    json!({"kind": "fact", "id": name, "name": name, "in": travels, "value": value})
+}
+
+#[test]
+fn a_waiting_call_shows_every_value_it_sends_where_it_travels() {
+    let facts = vec![
+        fact("list", "path", &json!("home")),
+        fact("dry", "query", &json!(true)),
+        fact("text", "body", &json!("my first record")),
+        fact("count", "body", &json!(2)),
+    ];
+    let waits = event(json!({
+        "type": "tool_waiting", "tool_call_id": "1",
+        "approval_id": "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b",
+        "tree": tree("/lists/{list}/records", facts),
+    }));
+    let text = shown(&waits);
+    assert!(
+        text.contains(
+            r#"POST /lists/home/records?dry=true {"count":2,"text":"my first record"} (host api.records.example)"#
+        ),
+        "{text}"
+    );
+    assert!(text.contains("Saves a record."), "{text}");
+}
+
+#[test]
+fn an_answer_names_the_trees_own_nodes_and_an_unknown_tree_gives_none() {
+    let read = |value: Value| serde_json::from_value::<Tree>(value).unwrap();
+    let effect = read(tree("/records", vec![])).effect().unwrap();
+    assert_eq!((effect.node(true), effect.node(false)), ("yes", "no"));
+    let unknown = tree("/records", vec![json!({"kind": "chart", "id": "chart"})]);
+    assert_eq!(read(unknown).effect(), None);
+}
+
+#[test]
+fn every_part_of_a_run_is_shown() {
+    let shown_of = |value: Value| shown(&event(value));
+    for (value, said) in [
+        (
+            json!({"type": "message", "id": "1", "text": "save it"}),
+            "you: save it\n",
+        ),
+        (
+            json!({"type": "answer", "text": "Done.", "finish": "stop"}),
+            "agent: Done.\n",
+        ),
+        (
+            json!({"type": "answer", "text": "", "finish": "tool_use"}),
+            "agent: (no words; finish: tool_use)\n",
+        ),
+        (
+            json!({"type": "tool_call", "tool_call_id": "1", "tool": "save", "input": {"text": "x"}}),
+            "tool: save {\"text\":\"x\"}\n",
+        ),
+        (
+            json!({"type": "tool_result", "tool_call_id": "1", "state": "succeeded", "output": {"id": 7}}),
+            "tool succeeded: {\"id\":7}\n",
+        ),
+        (
+            json!({"type": "tool_result", "tool_call_id": "1", "state": "failed",
+                "error": {"code": "approval_rejected", "parameters": {}}}),
+            "tool failed: approval_rejected\n",
+        ),
+        (
+            json!({"type": "tool_result", "tool_call_id": "1", "state": "failed",
+                "error": {"code": "tool_failed", "parameters": {"reason": "answered 500"}}}),
+            "tool failed: tool_failed {\"reason\":\"answered 500\"}\n",
+        ),
+        (
+            json!({"type": "turn_ended", "reason": "provider_failed", "code": "key_refused"}),
+            "turn ended: provider_failed, key_refused\n",
+        ),
+        (
+            json!({"type": "something_new"}),
+            "an event this version of aikuora cannot show; update aikuora\n",
+        ),
+    ] {
+        assert_eq!(shown_of(value), said);
+    }
+}
+
+#[test]
+fn the_contracts_own_events_are_read() {
+    let platform = include_str!("../../../../contracts/engine/platform.openapi.json");
+    let platform: Value = serde_json::from_str(platform).unwrap();
+    let examples = &platform["components"]["schemas"]["SessionEvents"]["examples"];
+    let events = examples[0]["events"].as_array().unwrap();
+    assert_ne!(events.len(), 0);
+    for each in events {
+        let kept: Kept = serde_json::from_value(each.clone()).unwrap();
+        assert_ne!(kept.event, Event::Unknown, "{each}");
+    }
+}

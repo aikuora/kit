@@ -1,6 +1,7 @@
 //! pnpm in the project's folder, its output shown to the builder as it runs. `pnpm install` gets
 //! `--config.engine-strict=true`, so pnpm refuses a Node outside the project's `engines.node`.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
@@ -11,24 +12,45 @@ use super::super::ports::{BuildFailure, Builder};
 pub struct Pnpm {
     /// The program to run, `pnpm` on the builder's `PATH`.
     program: PathBuf,
+    /// Whether its output is shown only once it fails.
+    quiet: bool,
 }
 
 impl Pnpm {
     pub fn new(program: impl Into<PathBuf>) -> Self {
         Self {
             program: program.into(),
+            quiet: false,
+        }
+    }
+
+    /// The same pnpm, its output shown only once it fails, as a deploy on every save needs it.
+    pub fn quiet(self) -> Self {
+        Self {
+            quiet: true,
+            ..self
         }
     }
 
     async fn run(&self, folder: &Path, arguments: &[&str]) -> Result<(), BuildFailure> {
-        let status = Command::new(&self.program)
+        let mut command = Command::new(&self.program);
+        command
             .args(arguments)
             .current_dir(folder)
             .stdin(Stdio::null())
-            .kill_on_drop(true)
-            .status()
-            .await
-            .map_err(|error| BuildFailure(error.to_string()))?;
+            .kill_on_drop(true);
+        let failed = |error: std::io::Error| BuildFailure(error.to_string());
+        let status = if self.quiet {
+            let output = command.output().await.map_err(failed)?;
+            if !output.status.success() {
+                let mut shown = std::io::stderr().lock();
+                let _ = shown.write_all(&output.stdout);
+                let _ = shown.write_all(&output.stderr);
+            }
+            output.status
+        } else {
+            command.status().await.map_err(failed)?
+        };
         if status.success() {
             Ok(())
         } else {

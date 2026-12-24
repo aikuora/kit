@@ -1,0 +1,423 @@
+//! `aikuora dev` end to end, as a developer uses it: the starter in a folder of its own, the engine
+//! in Docker from images built at its pinned commit, and a pseudo-terminal, since only a terminal's
+//! lines may approve anything. The developer refuses what the version may do, is asked again and
+//! approves it; the agent then asks to send a write, which leaves once when approved and never when
+//! rejected, as the stand-in system's own record of what it received says. A start with a pipe in
+//! place of the terminal approves nothing, whatever the pipe says. A save is deployed, an app
+//! is added, a real key sends a connector's calls to its real host, and `--reset` removes the engine.
+//! A second test runs the notes template, with its app and its test system. `moon run repo:e2e` runs it.
+
+mod repository;
+
+use std::io::{Read, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, ensure};
+use link::Link;
+use repository::repository;
+use serde_json::{Value, json};
+
+/// The images `engine.sh images` builds from the engine's checkout.
+const IMAGES: &str = "aikuora-kit-e2e/{name}:local";
+/// Names the folder to keep the projects in, for the run with no network: a project is one
+/// `aikuora dev` already ran in, so its packages are installed.
+const KEPT: &str = "AIKUORA_E2E_PROJECTS";
+/// The first start prepares the engine's database and keys, and installs the project's packages.
+const STARTED_WITHIN: Duration = Duration::from_secs(300);
+const ANSWERED_WITHIN: Duration = Duration::from_secs(60);
+const CTRL_C: &str = "\u{3}";
+
+/// A copy of a template in a folder of its own, its engine removed with it when dropped.
+struct Project {
+    folder: PathBuf,
+    /// Whether the folder stays for the next run of this test, with the packages it installed.
+    kept: bool,
+}
+
+impl Project {
+    /// In the home folder, as a developer's is: outside this repository, whose pnpm workspace would
+    /// take the project in, and where a Docker that runs in a virtual machine shares it.
+    fn of(template: &str) -> Result<Self> {
+        let kept = std::env::var_os(KEPT);
+        let folder = match &kept {
+            Some(kept) => PathBuf::from(kept).join(template),
+            None => std::env::home_dir()
+                .context("no home folder")?
+                .join(format!(".aikuora-e2e-{}-{template}", std::process::id())),
+        };
+        let kept = kept.is_some();
+        if kept && folder.is_dir() {
+            return Ok(Self { folder, kept });
+        }
+        std::fs::create_dir_all(&folder)?;
+        let project = Self { folder, kept };
+        let example = repository().join("examples").join(template);
+        for part in ["aikuora", "apps", "systems"] {
+            if example.join(part).is_dir() {
+                copy(&example.join(part), &project.folder.join(part))?;
+            }
+        }
+        Ok(project)
+    }
+
+    /// The command run in the folder, with the test's images.
+    fn aikuora(&self, program: &str) -> Command {
+        let mut command = Command::new(program);
+        command
+            .current_dir(&self.folder)
+            .env("AIKUORA_DEV_ENGINE_IMAGES", IMAGES);
+        command
+    }
+
+    /// The Compose project `aikuora dev` started here, as Docker lists it by its file.
+    fn engine(&self) -> Result<String> {
+        let listed = Command::new("docker")
+            .args(["compose", "ls", "--all", "--format", "json"])
+            .output()?;
+        let listed: Vec<Value> = serde_json::from_slice(&listed.stdout)?;
+        let file = self.folder.canonicalize()?.join("aikuora/.aikuora/dev");
+        let file = file.to_string_lossy().into_owned();
+        listed
+            .iter()
+            .find(|each| {
+                each["ConfigFiles"]
+                    .as_str()
+                    .is_some_and(|at| at.starts_with(&file))
+            })
+            .and_then(|each| each["Name"].as_str())
+            .map(str::to_owned)
+            .context("Docker lists no engine of this folder")
+    }
+
+    /// Every call the stand-in system received, its method, path and body.
+    async fn received(&self) -> Result<Vec<Value>> {
+        let port = Command::new("docker")
+            .args(["port", &format!("{}-standin-1", self.engine()?), "8081"])
+            .output()?;
+        let address = String::from_utf8(port.stdout)?;
+        let control = Link::new(&format!("http://{}", address.trim()))?;
+        let answer = control
+            .send(link::Outgoing {
+                method: "GET",
+                path: "/received",
+                bearer: None,
+                body: None,
+            })
+            .await?;
+        Ok(answer.json()?)
+    }
+}
+
+/// Copies a folder without what its tools wrote in it.
+fn copy(from: &Path, to: &Path) -> Result<()> {
+    std::fs::create_dir(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        if entry.file_type()?.is_file() {
+            std::fs::copy(entry.path(), to.join(name))?;
+        } else if name != "node_modules" && name != "dist" && name != ".aikuora" {
+            copy(&entry.path(), &to.join(name))?;
+        }
+    }
+    Ok(())
+}
+
+impl Drop for Project {
+    fn drop(&mut self) {
+        let _ = self
+            .aikuora(env!("CARGO_BIN_EXE_aikuora"))
+            .args(["dev", "--reset"])
+            .output();
+        if !self.kept {
+            let _ = std::fs::remove_dir_all(&self.folder);
+        }
+    }
+}
+
+/// A run of `aikuora dev`: what it showed so far, and where the next expected words are looked for.
+struct Dev {
+    child: Child,
+    input: ChildStdin,
+    pieces: Receiver<String>,
+    shown: String,
+    read: usize,
+}
+
+impl Dev {
+    /// Runs it in a pseudo-terminal, which the system's own `script` makes.
+    fn in_terminal(project: &Project) -> Result<Self> {
+        let binary = env!("CARGO_BIN_EXE_aikuora");
+        let mut command = project.aikuora("script");
+        if cfg!(target_os = "macos") {
+            command.args(["-q", "/dev/null", binary, "dev"]);
+        } else {
+            command.args(["-qec", &format!("{binary} dev"), "/dev/null"]);
+        }
+        Self::started(command)
+    }
+
+    /// Runs it with a pipe as its standard input.
+    fn in_pipe(project: &Project) -> Result<Self> {
+        let mut command = project.aikuora(env!("CARGO_BIN_EXE_aikuora"));
+        command.arg("dev");
+        Self::started(command)
+    }
+
+    fn started(mut command: Command) -> Result<Self> {
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()?;
+        let input = child.stdin.take().context("no standard input")?;
+        let mut output = child.stdout.take().context("no standard output")?;
+        let (sender, pieces) = channel();
+        std::thread::spawn(move || {
+            let mut piece = [0; 4096];
+            while let Ok(count @ 1..) = output.read(&mut piece) {
+                let text = String::from_utf8_lossy(&piece[..count]).into_owned();
+                let _ = sender.send(text);
+            }
+        });
+        Ok(Self {
+            child,
+            input,
+            pieces,
+            shown: String::new(),
+            read: 0,
+        })
+    }
+
+    /// Waits until `words` are shown after the last ones waited for; what was shown up to them.
+    fn until(&mut self, words: &str, within: Duration) -> Result<String> {
+        let started = Instant::now();
+        loop {
+            self.shown.extend(self.pieces.try_iter());
+            if let Some(at) = self.shown[self.read..].find(words) {
+                let end = self.read + at + words.len();
+                let found = self.shown[self.read..end].to_owned();
+                self.read = end;
+                return Ok(found);
+            }
+            ensure!(
+                started.elapsed() < within && self.child.try_wait()?.is_none(),
+                "never showed {words:?}, only: {}",
+                self.shown
+            );
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+
+    fn type_in(&mut self, text: &str) -> Result<()> {
+        self.input.write_all(text.as_bytes())?;
+        Ok(self.input.flush()?)
+    }
+
+    fn line(&mut self, text: &str) -> Result<()> {
+        self.type_in(&format!("{text}\n"))
+    }
+}
+
+impl Drop for Dev {
+    fn drop(&mut self) {
+        let _ = self.type_in(CTRL_C);
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+#[tokio::test]
+async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
+    let project = Project::of("starter")?;
+    pipes_approve_nothing(&project)?;
+    let mut dev = Dev::in_terminal(&project)?;
+    let changes = dev.until("Approve these changes? [y/N] ", STARTED_WITHIN)?;
+    for said in [
+        "The tool save wants to write to records.example.",
+        "It will send: text",
+        "The call: POST /records, with text in the body (records.create)",
+    ] {
+        ensure!(changes.contains(said), "{said:?} is not in: {changes}");
+    }
+    dev.line("n")?;
+    dev.until("Not approved", ANSWERED_WITHIN)?;
+    dev.line("/approve")?;
+    dev.until("Approve these changes? [y/N] ", ANSWERED_WITHIN)?;
+    dev.line("y")?;
+    dev.until("Approved: version", ANSWERED_WITHIN)?;
+
+    dev.line("save my first record")?;
+    let waiting = dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
+    let call = r#"POST /records {"text":"my first record"}"#;
+    ensure!(waiting.contains(call), "{call} is not in: {waiting}");
+    assert_eq!(project.received().await?, [] as [Value; 0]);
+    dev.line("y")?;
+    let sent = dev.until("turn ended: answered", ANSWERED_WITHIN)?;
+    ensure!(sent.contains("tool succeeded"), "{sent}");
+
+    dev.line("save a second one")?;
+    dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
+    dev.line("n")?;
+    let rejected = dev.until("turn ended", ANSWERED_WITHIN)?;
+    ensure!(rejected.contains("tool failed"), "{rejected}");
+    let received = project.received().await?;
+    assert_eq!(received.len(), 1, "{received:?}");
+    assert_eq!(received[0]["path"], "/records");
+    assert_eq!(received[0]["body"], json!({"text": "my first record"}));
+
+    // A save is deployed on its own; what was approved stays approved.
+    let tool = project.folder.join("aikuora/tools/save.ts");
+    let saved = std::fs::read_to_string(&tool)? + "// saved\n";
+    std::fs::write(&tool, saved)?;
+    dev.until("Nothing waits for your approval", ANSWERED_WITHIN)?;
+    what_a_save_adds_is_asked_as_new(&project, &mut dev)?;
+
+    an_app_gets_its_settings(&project)?;
+    a_set_key_ends_the_stand_in(&project, &mut dev).await?;
+
+    dev.type_in(CTRL_C)?;
+    dev.until("Its data is kept", ANSWERED_WITHIN)?;
+    drop(dev);
+    reset_removes_its_engine_alone(&project)
+}
+
+/// A template with an app and a test system: both start, the app's page answers, and an approved
+/// write reaches the test system and not the stand-in.
+#[tokio::test]
+async fn a_templates_app_and_test_system_start_with_it() -> Result<()> {
+    let project = Project::of("notes")?;
+    let mut dev = Dev::in_terminal(&project)?;
+    let changes = dev.until("Approve these changes? [y/N] ", STARTED_WITHIN)?;
+    ensure!(changes.contains("the test system notes"), "{changes}");
+    dev.line("y")?;
+    dev.until("apps/web runs: open ", STARTED_WITHIN)?;
+    let address = dev.until("\n", ANSWERED_WITHIN)?;
+    let page = Link::new(address.trim())?
+        .send(link::Outgoing {
+            method: "GET",
+            path: "/",
+            bearer: None,
+            body: None,
+        })
+        .await?;
+    assert_eq!(page.status, 200);
+    dev.line("add a note buy bread")?;
+    dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
+    dev.line("y")?;
+    let sent = dev.until("turn ended: answered", ANSWERED_WITHIN)?;
+    ensure!(sent.contains("tool succeeded"), "{sent}");
+    dev.line("list my notes")?;
+    let listed = dev.until("turn ended: answered", ANSWERED_WITHIN)?;
+    ensure!(listed.contains("buy bread"), "{listed}");
+    assert_eq!(project.received().await?, [] as [Value; 0]);
+    dev.type_in(CTRL_C)?;
+    dev.until("Its data is kept", ANSWERED_WITHIN)?;
+    Ok(())
+}
+
+/// A save that sends more waits again, with what is new marked beside what was approved.
+fn what_a_save_adds_is_asked_as_new(project: &Project, dev: &mut Dev) -> Result<()> {
+    let connector = project.folder.join("aikuora/connectors/records.ts");
+    let declared = std::fs::read_to_string(&connector)?;
+    let more = r#"facts: { author: { in: "body" }, text:"#;
+    std::fs::write(&connector, declared.replace("facts: { text:", more))?;
+    let changes = dev.until("Approve these changes? [y/N] ", ANSWERED_WITHIN)?;
+    for said in [
+        "The tool save wants to write to records.example.",
+        "It will send: author (new), text",
+        "Approved until now: POST /records to records.example, with text in the body",
+    ] {
+        ensure!(changes.contains(said), "{said:?} is not in: {changes}");
+    }
+    dev.line("y")?;
+    dev.until("Approved: version", ANSWERED_WITHIN)?;
+    Ok(())
+}
+
+/// `apps add` writes settings only this user reads, and the same ones when asked again.
+fn an_app_gets_its_settings(project: &Project) -> Result<()> {
+    let settings = || -> Result<String> {
+        let added = project
+            .aikuora(env!("CARGO_BIN_EXE_aikuora"))
+            .args(["apps", "add", "http://localhost:3000"])
+            .output()?;
+        ensure!(added.status.success(), "apps add failed");
+        let file = project
+            .folder
+            .join("aikuora/.aikuora/dev/apps/app-localhost-3000.env");
+        ensure!(file.metadata()?.permissions().mode() & 0o077 == 0);
+        let text = std::fs::read_to_string(file)?;
+        let said = String::from_utf8_lossy(&added.stdout).into_owned();
+        for line in text.lines().filter(|line| line.contains("SECRET=")) {
+            let secret = line.rsplit('=').next().unwrap_or_default();
+            ensure!(secret.len() > 20 && !said.contains(secret), "{said}");
+        }
+        Ok(text)
+    };
+    let first = settings()?;
+    ensure!(first.contains("PORT=3000\n"), "the port is not in {first}");
+    assert_eq!(first, settings()?);
+    Ok(())
+}
+
+/// Once its key is set, a connector's calls go to the host it declares, which does not exist here,
+/// and no more to the stand-in, which never saw the key.
+async fn a_set_key_ends_the_stand_in(project: &Project, dev: &mut Dev) -> Result<()> {
+    let before = project.received().await?.len();
+    let mut set = project
+        .aikuora(env!("CARGO_BIN_EXE_aikuora"))
+        .args(["keys", "set", "records"])
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let mut input = set.stdin.take().context("no standard input")?;
+    writeln!(input, "a real key")?;
+    drop(input);
+    ensure!(set.wait()?.success(), "keys set failed");
+    dev.line("save a third one")?;
+    let asked = dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
+    ensure!(asked.contains("records.example itself"), "{asked}");
+    dev.line("y")?;
+    let failed = dev.until("turn ended", ANSWERED_WITHIN)?;
+    ensure!(failed.contains("tool failed"), "{failed}");
+    assert_eq!(project.received().await?.len(), before);
+    Ok(())
+}
+
+/// `--reset` leaves nothing of the engine, and the developer's code as it was.
+fn reset_removes_its_engine_alone(project: &Project) -> Result<()> {
+    let engine = project.engine()?;
+    let reset = project
+        .aikuora(env!("CARGO_BIN_EXE_aikuora"))
+        .args(["dev", "--reset"])
+        .status()?;
+    ensure!(reset.success(), "--reset failed");
+    ensure!(project.engine().is_err(), "its containers remain");
+    let volumes = Command::new("docker")
+        .args(["volume", "ls", "--quiet", "--filter"])
+        .arg(format!("label=com.docker.compose.project={engine}"))
+        .output()?;
+    ensure!(volumes.stdout.is_empty(), "its data remains");
+    ensure!(!project.folder.join("aikuora/.aikuora/dev").exists());
+    ensure!(project.folder.join("aikuora/tools/save.ts").is_file());
+    Ok(())
+}
+
+/// With a pipe where the terminal would be, a yes is no approval: the changes go on waiting.
+fn pipes_approve_nothing(project: &Project) -> Result<()> {
+    let mut dev = Dev::in_pipe(project)?;
+    dev.line("y")?;
+    let shown = dev.until("This waits for a person", STARTED_WITHIN)?;
+    ensure!(!shown.contains("[y/N]"), "{shown}");
+    dev.line("/approve")?;
+    dev.until("This waits for a person", ANSWERED_WITHIN)?;
+    dev.line("y")?;
+    dev.line("/approve")?;
+    let shown = dev.until("This waits for a person", ANSWERED_WITHIN)?;
+    ensure!(!shown.contains("Approved"), "{shown}");
+    Ok(())
+}

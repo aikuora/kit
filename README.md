@@ -76,7 +76,7 @@ Besides its configuration, the repository holds:
 | `tools/schema` | What the contract tests share: checking a value against a schema of `contracts/engine` |
 | `tools/keys` | The engine's maker of an installation's authority and certificates, which `link`'s TLS tests make throwaway ones with ([README](tools/keys/README.md)) |
 | `tools/engine` | `engine.sh`, which clones the engine at its pinned commit, runs its local run and compares the contract copies with it |
-| `contracts/engine` | Byte-for-byte copies of the engine's platform, deploy and operation APIs, its project format, its sealed credential format and its tool interface, at the pinned commit |
+| `contracts/engine` | Byte-for-byte copies of the engine's platform, deploy and operation APIs, its project format, its governance API, its events, its sealed credential format, its tool interface and the Compose file that runs it from images, at the pinned commit, with `images.json`, the images its release published |
 
 ## Documentation
 

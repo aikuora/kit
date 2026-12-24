@@ -104,7 +104,10 @@ impl Schemas {
             let path = reference.split('#').next().unwrap_or_default();
             if !path.is_empty() {
                 let named = folder.join(path);
-                found.push((uri(&named), self.document(&named)?.clone()));
+                found.push((
+                    uri(&named),
+                    self.document(&kept(folder, named.clone()))?.clone(),
+                ));
             }
         }
         found.push((uri(file), document));
@@ -128,6 +131,16 @@ impl Schemas {
         self.documents
             .get(&key)
             .ok_or_else(|| SchemaError::Unresolved(file.display().to_string()))
+    }
+}
+
+/// Where `named`, a file a document in `folder` refers to, is read: beside that document when it is
+/// not where the reference says, since the engine's contracts, of two folders there, are copied into
+/// one here.
+fn kept(folder: &Path, named: PathBuf) -> PathBuf {
+    match named.file_name() {
+        Some(name) if !named.is_file() => folder.join(name),
+        _ => named,
     }
 }
 

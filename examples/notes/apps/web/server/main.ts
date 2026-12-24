@@ -27,7 +27,9 @@ function configured(): { config: Config; assets: Assets } {
 const log = logTo(process.stdout);
 const { config, assets } = configured();
 const server = createServer(handler({ config, provider: provider(config), assets, log }));
-server.listen(config.port, () => log({ listening: config.port, address: config.address.origin }));
+server.listen(config.port, config.host, () =>
+  log({ listening: config.port, address: config.address.origin }),
+);
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {

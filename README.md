@@ -72,7 +72,8 @@ Besides its configuration, the repository holds:
 | Folder | What it holds |
 |---|---|
 | `tools/checks` | The repository's own checks; [docs/checks.md](docs/checks.md) says what each one rejects |
-| `tools/packages` | The checks of the packages in `packages/`, run by Node: `licenses`, `colors`, `brand`, `drawing` and `pack` ([docs/checks.md](docs/checks.md)) |
+| `skills/aikuora` | The skill that teaches a coding agent to build on Aikuora: how to work, and which page of the guide to read. It follows the [Agent Skills format](https://agentskills.io/specification), so any agent that supports it can use it |
+| `tools/packages` | The checks of the packages in `packages/` and of the skill, run by Node: `licenses`, `colors`, `brand`, `drawing`, `pack` and `skill` ([docs/checks.md](docs/checks.md)) |
 | `tools/evaluation` | The evaluation with a coding agent: a request, and a runner that gives it to an agent in an empty folder with the skill and reports how it went ([README](tools/evaluation/README.md)) |
 | `tools/schema` | What the contract tests share: checking a value against a schema of `contracts/engine` |
 | `tools/keys` | The engine's maker of an installation's authority and certificates, which `link`'s TLS tests make throwaway ones with ([README](tools/keys/README.md)) |

@@ -130,7 +130,7 @@ jobs:
         run: pnpm --filter @aikuora/ui exec playwright install --with-deps chromium
       - run: >-
           moon ci --downstream deep --include-relations repo:boundaries repo:licenses repo:colors
-          repo:brand repo:drawing repo:packages-test ui:typecheck ui:build ui:test sites:typecheck
+          repo:brand repo:drawing repo:skill repo:packages-test ui:typecheck ui:build ui:test sites:typecheck
           sites:build sites:pack sites:test ui-docs:typecheck ui-docs:build ui-docs:test
 
   workflows:

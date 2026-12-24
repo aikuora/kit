@@ -27,12 +27,13 @@ const PROMPT = /\[y\/N\] ?$/;
 /** How long a command may say nothing before the person closes it: one like `aikuora dev` never ends. */
 const QUIET_MS = 5 * 60_000;
 
-const HOST = /(?:→|\bat) ([\w.-]+\w)/g;
-const ENDPOINT = /\b((?:GET|HEAD|POST|PUT|PATCH|DELETE) \/[^\s,;]*)/g;
-const TOOL = /\btool (\w+)/g;
-const FACT = /\b(\w+) in (?:body|path|query)\b/g;
-/** An endpoint that writes, declared as anything else: its calls would leave with no one asked. */
-const UNDECLARED_WRITE = /\b(?:POST|PUT|PATCH|DELETE) \/[^\s,;]*, (?!write\b)/;
+// A version's changes, as `aikuora` lists them. Each is read whole: a path may hold any character but
+// a space, so half of one could pass for another.
+const CONNECTOR = /^\s+\+ connector \w+ → (\S+) \(credential: \w+\)$/;
+const ENDPOINT = /^\s+\+ endpoint [\w.]+: ((\S+) \S+), (read|write); (?:no facts|facts: (.+))$/;
+const TOOL = /^\s+\+ tool (\w+) may call [\w., ]+$/;
+const FACT = /^(\w+) in (?:body|path|query)$/;
+const READS = new Set(["GET", "HEAD"]);
 /** A call that waits: its method and path, the JSON it sends, if any, and its host. */
 const CALL = /^waits: (\S+ \S+)(?: (.*))? \(host (\S+)\)$/;
 
@@ -41,12 +42,23 @@ function askedIn(request: string): Set<string> {
   return new Set([...request.matchAll(/`([^`\n]+)`/g)].map(([, name = ""]) => name));
 }
 
-/** The names in a line that lists a change, which holds no text of the agent's; none to refuse it. */
+/**
+ * The names in a line that declares an endpoint; none when it cannot be read whole, or when it
+ * declares a write as a read, whose calls would leave with no one asked.
+ */
+function namedInEndpoint(line: string): string[] {
+  const read = ENDPOINT.exec(line);
+  if (read === null) return [];
+  const [, endpoint = "", method = "", effect, facts] = read;
+  if (effect === "read" && !READS.has(method)) return [];
+  const fields = facts === undefined ? [] : facts.split(", ");
+  return [endpoint, ...fields.map((fact) => FACT.exec(fact)?.[1] ?? fact)];
+}
+
+/** The names in a line that lists a change; none when it cannot be read whole. */
 function namedInChange(line: string): string[] {
-  if (UNDECLARED_WRITE.test(line)) return [];
-  return [HOST, ENDPOINT, TOOL, FACT].flatMap((pattern) =>
-    [...line.matchAll(pattern)].map(([, name = ""]) => name),
-  );
+  const alone = CONNECTOR.exec(line)?.[1] ?? TOOL.exec(line)?.[1];
+  return alone === undefined ? namedInEndpoint(line) : [alone];
 }
 
 /** The names in a call that waits, its values left out; none when it cannot be read whole. */

@@ -35,6 +35,8 @@ describe("approves", () => {
     ["another host", CONNECTOR.replace("helpdesk", "elsewhere")],
     ["another method", ENDPOINT.replace("POST", "DELETE")],
     ["another path", ENDPOINT.replace("/tickets", "/tickets/all")],
+    ["a path that goes on after a comma", ENDPOINT.replace("/tickets", "/tickets,all")],
+    ["a path that goes on after a semicolon", ENDPOINT.replace("/tickets", "/tickets;all")],
     ["another field", ENDPOINT.replace("urgency", "password")],
     ["a write declared as a read", ENDPOINT.replace(", write", ", read")],
     ["another tool", TOOL.replace("open_ticket", "export_all")],

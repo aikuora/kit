@@ -47,6 +47,20 @@ fn a_waiting_call_shows_every_value_it_sends_where_it_travels() {
 }
 
 #[test]
+fn an_agents_bold_loses_its_marks_and_nothing_else_does() {
+    let answer =
+        event(json!({"type": "answer", "text": "It was **not** saved.", "finish": "stop"}));
+    assert_eq!(shown(&answer), "agent: It was not saved.\n");
+    let mut asked = tree("/records", vec![fact("text", "body", &json!("a **b** c"))]);
+    asked["root"]["children"][0]["text"] = json!("Saves **it**.");
+    let waits = shown(&event(
+        json!({"type": "tool_waiting", "approval_id": "a", "tree": asked}),
+    ));
+    assert!(waits.contains(r#"{"text":"a **b** c"}"#), "{waits}");
+    assert!(waits.contains("Saves **it**."), "{waits}");
+}
+
+#[test]
 fn an_answer_names_the_trees_own_nodes_and_an_unknown_tree_gives_none() {
     let read = |value: Value| serde_json::from_value::<Tree>(value).unwrap();
     let effect = read(tree("/records", vec![])).effect().unwrap();

@@ -30,6 +30,8 @@ const ONLY_A_PERSON: &str = "This waits for a person, who answers it from a term
 /// Said in place of a question when the call would not go where it says, or that is not known.
 const NOT_OFFERED: &str = "This call is not offered for approval: aikuora dev cannot tell that it would go to that \
      host. It is asked about once its connector reaches it again.\n";
+/// Said before the first message a real model answers where the test model did until then.
+const ANOTHER_MODEL: &str = "A real model answers now, so this starts a new conversation, without the test model's answers.\n";
 const HELP: &str = "Type a message to the agent, or:\n  \
     /approve       show again what waits for your approval\n  \
     /agent [NAME]  list the agents, or talk to another\n  \
@@ -197,11 +199,12 @@ impl<'a> Run<'a> {
             after = end.seq;
             last = Some(end.clone());
         }
+        // As it was left: what is read next is only what came after.
+        self.following.read(&session, last.as_slice());
         if let Some(Kept { event, seq }) = last
             && matches!(event, Event::ToolWaiting { .. })
             && self.local.state.shown.get(&session) >= Some(&seq)
         {
-            self.following.wake(&session);
             self.terminal.write(&shown(&event));
             self.waiting.wait(&session, &event);
             self.ask_call(&event);
@@ -227,7 +230,8 @@ impl<'a> Run<'a> {
                 self.terminal.write(NOT_OFFERED);
                 return;
             };
-            self.terminal.write(&format!("Approved, it goes {said}.\n"));
+            self.terminal
+                .write(&format!("If you approve it, it goes {said}.\n"));
             self.ask(Question::Call {
                 approval: approval_id.clone(),
                 tree: tree.clone(),
@@ -319,20 +323,38 @@ impl<'a> Run<'a> {
         let Some(agent) = &self.agent else {
             anyhow::bail!("this version declares no agent to talk to");
         };
-        let session = if let Some(session) = self.session() {
-            session.to_owned()
-        } else {
-            let session = self.talking.open(agent).await?;
-            self.local.state.talk = Some(Talk {
+        let real = self.real(agent);
+        let state = &mut self.local.state;
+        // While its turn is open, a call of it may wait or come: only there would it be asked about.
+        if let Some(talk) = &state.talk
+            && talk.ends(real)
+            && !self.following.follows(&talk.session)
+        {
+            self.terminal.write(ANOTHER_MODEL);
+            state.talk = None;
+        }
+        let mut talk = match state.talk.take() {
+            Some(talk) => talk,
+            None => Talk {
                 agent: agent.clone(),
-                session: session.clone(),
-            });
-            self.local.remember()?;
-            session
+                session: self.talking.open(agent).await?,
+                real,
+            },
         };
+        talk.real &= real;
+        let session = talk.session.clone();
+        state.talk = Some(talk);
+        self.local.remember()?;
         self.talking.say(&session, text).await?;
         self.following.wake(&session);
         Ok(())
+    }
+
+    /// Whether a real model answers for `agent`: the developer set the key of its provider's kind.
+    fn real(&self, agent: &str) -> bool {
+        let declared = self.declared.as_ref();
+        let kind = declared.and_then(|declared| declared.kind(agent));
+        kind.is_some_and(|kind| self.local.state.routes.keyed.contains(kind))
     }
 
     /// Talks to the agent `name` from now on, in a session of its own, or lists them all.

@@ -264,6 +264,8 @@ async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
     let waiting = dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
     let call = r#"POST /records {"text":"my first record"}"#;
     ensure!(waiting.contains(call), "{call} is not in: {waiting}");
+    let goes = "If you approve it, it goes to a stand-in system, never to records.example.";
+    ensure!(waiting.contains(goes), "{goes} is not in: {waiting}");
     assert_eq!(project.received().await?, [] as [Value; 0]);
     dev.line("y")?;
     let sent = dev.until("turn ended: answered", ANSWERED_WITHIN)?;
@@ -335,6 +337,10 @@ async fn a_templates_app_and_test_system_start_with_it() -> Result<()> {
     let listed = dev.until("turn ended: answered", ANSWERED_WITHIN)?;
     ensure!(listed.contains("buy bread"), "{listed}");
     assert_eq!(project.received().await?, [] as [Value; 0]);
+    // A real model starts afresh. What it answers is not waited for: the key opens nothing.
+    set_key(&project, "anthropic")?;
+    dev.line("hello")?;
+    dev.until("this starts a new conversation", ANSWERED_WITHIN)?;
     dev.type_in(CTRL_C)?;
     dev.until("Its data is kept", ANSWERED_WITHIN)?;
     Ok(())
@@ -385,19 +391,25 @@ fn an_app_gets_its_settings(project: &Project) -> Result<()> {
     Ok(())
 }
 
-/// Once its key is set, a connector's calls go to the host it declares, which does not exist here,
-/// and no more to the stand-in, which never saw the key.
-async fn a_set_key_ends_the_stand_in(project: &Project, dev: &mut Dev) -> Result<()> {
-    let before = project.received().await?.len();
+/// Sets a key that opens nothing, from standard input.
+fn set_key(project: &Project, name: &str) -> Result<()> {
     let mut set = project
         .aikuora(env!("CARGO_BIN_EXE_aikuora"))
-        .args(["keys", "set", "records"])
+        .args(["keys", "set", name])
         .stdin(Stdio::piped())
         .spawn()?;
     let mut input = set.stdin.take().context("no standard input")?;
     writeln!(input, "a real key")?;
     drop(input);
     ensure!(set.wait()?.success(), "keys set failed");
+    Ok(())
+}
+
+/// Once its key is set, a connector's calls go to the host it declares, which does not exist here,
+/// and no more to the stand-in, which never saw the key.
+async fn a_set_key_ends_the_stand_in(project: &Project, dev: &mut Dev) -> Result<()> {
+    let before = project.received().await?.len();
+    set_key(project, "records")?;
     dev.line("save a third one")?;
     let asked = dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
     ensure!(asked.contains("records.example itself"), "{asked}");

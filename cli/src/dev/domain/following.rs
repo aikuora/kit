@@ -88,6 +88,8 @@ mod tests {
         assert!(following.follows("one") && following.running());
         following.read("one", &[waiting]);
         assert!(following.follows("one") && !following.running());
+        following.read("one", &[]);
+        assert!(following.follows("one"), "its call still waits");
         following.go_on("one");
         following.read("one", &[]);
         assert!(

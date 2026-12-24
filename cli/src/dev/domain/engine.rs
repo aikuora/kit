@@ -54,6 +54,17 @@ pub struct State {
 pub struct Talk {
     pub agent: String,
     pub session: String,
+    /// Whether only a real model answered in it, never the test model.
+    #[serde(default)]
+    pub real: bool,
+}
+
+impl Talk {
+    /// Whether its next message belongs in a new session: a `real` model would take the test
+    /// model's answers in this one for its own.
+    pub fn ends(&self, real: bool) -> bool {
+        real && !self.real
+    }
 }
 
 /// What a version declares that a local run acts on, from its manifest.
@@ -62,6 +73,21 @@ pub struct Declared {
     pub connectors: Vec<Connector>,
     #[serde(default)]
     pub agents: Vec<Agent>,
+    #[serde(default)]
+    pub models: Vec<Model>,
+    #[serde(default)]
+    pub providers: Vec<Provider>,
+}
+
+impl Declared {
+    /// The kind of the provider whose model `agent` runs on.
+    pub fn kind(&self, agent: &str) -> Option<&str> {
+        let agent = self.agents.iter().find(|each| each.name == agent)?;
+        let model = self.models.iter().find(|each| each.name == agent.model)?;
+        let mut providers = self.providers.iter();
+        let provider = providers.find(|each| each.name == model.provider)?;
+        Some(&provider.kind)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -73,6 +99,21 @@ pub struct Connector {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Agent {
     pub name: String,
+    /// The name of the model it runs on.
+    pub model: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Model {
+    pub name: String,
+    /// The name of its provider.
+    pub provider: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct Provider {
+    pub name: String,
+    pub kind: String,
 }
 
 /// Where an installation keeps its keys, and whose files they are.
@@ -144,6 +185,31 @@ mod tests {
         assert!(first.starts_with("aikuora-mynotes-"), "{first}");
         assert_ne!(first, second);
         assert_eq!(first, project_name(Path::new("/home/ada/My Notes")));
+    }
+
+    #[test]
+    fn a_real_model_never_goes_on_from_the_test_models_answers() {
+        let declared: Declared = serde_json::from_value(json!({
+            "connectors": [],
+            "agents": [
+                {"name": "assistant", "model": "standard"},
+                {"name": "planner", "model": "gone"},
+            ],
+            "models": [{"name": "standard", "provider": "main", "id": "a-model"}],
+            "providers": [{"name": "main", "kind": "anthropic"}],
+        }))
+        .unwrap();
+        assert_eq!(declared.kind("assistant"), Some("anthropic"));
+        assert_eq!(declared.kind("planner"), None);
+        // One kept before this was recorded may hold the test model's answers.
+        let kept = r#"{"agent": "assistant", "session": "1"}"#;
+        let tested: Talk = serde_json::from_str(kept).unwrap();
+        assert!(tested.ends(true) && !tested.ends(false));
+        let real = Talk {
+            real: true,
+            ..tested
+        };
+        assert!(!real.ends(true) && !real.ends(false));
     }
 
     #[test]

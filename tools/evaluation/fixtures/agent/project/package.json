@@ -1,0 +1,9 @@
+{
+  "name": "helpdesk",
+  "private": true,
+  "type": "module",
+  "main": "index.ts",
+  "dependencies": {
+    "@aikuora/sdk": "^0.1.0"
+  }
+}

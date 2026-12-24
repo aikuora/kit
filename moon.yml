@@ -101,6 +101,7 @@ tasks:
       - 'tools/engine/**/*.ts'
       - 'tools/packages/**/*.ts'
       - 'tools/examples/**/*.ts'
+      - 'tools/evaluation/*.ts'
       - 'tsconfig.json'
       - 'package.json'
       - 'contracts/engine/tool.wit'
@@ -237,10 +238,11 @@ tasks:
     command: 'pnpm exec vp test run tools/engine/'
     inputs: ['tools/engine/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
 
-  # The tests of the Node checks in tools/packages, with Vitest through Vite+.
+  # The tests of the Node checks in tools/packages and of the evaluation with a coding agent, with
+  # Vitest through Vite+.
   packages-test:
-    command: 'pnpm exec vp test run tools/packages/'
-    inputs: ['tools/packages/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
+    command: 'pnpm exec vp test run tools/packages/ tools/evaluation/'
+    inputs: ['tools/{packages,evaluation}/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
 
   # The line coverage of the Node checks' tests, measured nightly.
   packages-coverage:

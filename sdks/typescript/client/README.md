@@ -16,28 +16,9 @@ npm install @aikuora/client
 | `@aikuora/client` | `exchange` and `revoke`, which trade an ID token for a platform token and sign its person out, and `client`, which asks for tool calls, reads and answers approvals, and opens, sends to and streams sessions |
 | `@aikuora/client/react` | `<Tree>`, which draws an interface tree with the app's components; it needs React 19.3, an optional peer dependency the app installs itself |
 
-The app's server trades the ID token the project's provider made for the app, when it signed the
-end user in, for a platform token, with the app's client id and the secret the project admin was
-shown when they added the app; then it opens a session with an agent as that person, sends it a
-message and reads the answer as the model writes it:
-
-```ts
-import { client, exchange } from "@aikuora/client";
-
-const where = { platform: "https://aikuora.acme.example", project: "<the project's id>" };
-const app = { clientId: "<the app's client id>", secret: "<the app's secret>" };
-const traded = await exchange({ ...where, idToken: "<the end user's ID token>", app });
-const platform = client({ ...where, token: () => traded.token });
-const session = await platform.sessions.open("assistant");
-const sent = await platform.send(session, "Add a note that says hello.");
-for await (const streamed of platform.stream(session)) {
-  if (streamed.type === "text") {
-    console.log(streamed.piece.session_step, streamed.piece.text);
-  } else if (streamed.event.event.type === "turn_ended" && streamed.event.seq > sent.seq) {
-    break;
-  }
-}
-```
+Its guide ships with it, so it always matches the version installed. [docs/app.md](docs/app.md)
+answers how an app talks to an agent: it signs a person in, speaks as them, shows them the exact
+write and sends their answer.
 
 ## How it works
 
@@ -143,4 +124,9 @@ sending, an approval's tree drawn by `<Tree>` as it was read, and the readers fo
 and the React adapter (each node drawn with the app's component for its kind and nothing of its own,
 markup in a text or a value drawn as text, an action answering with its node and the tree's version,
 a tree with a node of an unknown kind left undrawn, and React imported by that entry alone, with
-React the package's only peer, optional, and no dependency at all).
+React the package's only peer, optional, and no dependency at all). It also proves the guide,
+`docs/app.md` (`test/guide.test.ts`), whose blocks of code are complete files and the only copy of
+its examples: the test type-checks them, starts the app against a stand-in provider and a stand-in
+platform (`test/app.ts`), and signs in, asks, approves and rejects as a browser does. It fails too on
+a name the package exports that the page does not have, on a name it writes that does not exist, and
+when the packed package lacks the page. It reads pages with `../sdk/test/guide.ts`.

@@ -129,6 +129,7 @@ tasks:
     inputs:
       - 'sdks/typescript/client/**/*'
       - '!sdks/typescript/client/src/generated/**/*'
+      - 'sdks/typescript/sdk/test/guide.ts'
       - 'contracts/engine/platform.openapi.json'
       - 'contracts/engine/sealed.schema.json'
       - 'pnpm-lock.yaml'

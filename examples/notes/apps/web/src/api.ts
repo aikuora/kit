@@ -7,7 +7,7 @@ import type { Approval } from "@aikuora/client";
 
 import type { Person } from "./chat/conversation.ts";
 
-/** Who is signed in, if anyone, and the provider's name for the sign-in button. */
+/** Who is signed in, if anyone, and the provider's host, as the sign-in button names it. */
 export interface Signed {
   readonly provider: string;
   readonly person: Person | null;

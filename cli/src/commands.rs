@@ -41,7 +41,7 @@ pub enum Requested<'a> {
     Named(&'a str),
 }
 
-/// Copies the template into `folder`'s new `aikuora/`, or lists the templates.
+/// Copies the template's folders into `folder`, or lists the templates.
 pub async fn init(folder: &Path, template: Requested<'_>) -> anyhow::Result<Done> {
     let pick = match template {
         Requested::Default => Pick::Default,

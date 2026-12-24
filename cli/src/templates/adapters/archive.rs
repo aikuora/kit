@@ -1,5 +1,5 @@
-//! Templates from GitHub's archive of `main` of `aikuora/kit`: each `examples/<name>/aikuora/` is a
-//! template, so a change merged there reaches the next `aikuora init` with no release of anything.
+//! Templates from GitHub's archive of `main` of `aikuora/kit`: each `examples/<name>/` with an
+//! `aikuora/` is a template, that folder with the `apps/` and `systems/` beside it, so a change merged there reaches the next `aikuora init` with no release of anything.
 
 use std::collections::BTreeMap;
 use std::io::Read;
@@ -9,7 +9,9 @@ use link::{Link, Outgoing};
 use tar::EntryType;
 use tokio::sync::OnceCell;
 
-use super::super::domain::{FilePath, Template, TemplateFile, TemplateName, one_line};
+use super::super::domain::{
+    FilePath, PROJECT_FOLDER, Template, TemplateFile, TemplateName, one_line,
+};
 use super::super::ports::{PortError, Templates};
 
 /// Where GitHub serves repositories' archives.
@@ -102,28 +104,30 @@ impl Templates for GitHubArchive {
     }
 }
 
-/// The description in a template's `package.json`, as one line.
+/// Whether a file is the manifest of a template's project, which every template has.
+fn is_manifest(file: &TemplateFile) -> bool {
+    file.path.names() == [PROJECT_FOLDER, "package.json"]
+}
+
+/// The description in the manifest of a template's project, as one line.
 fn description(files: &[TemplateFile]) -> String {
     files
         .iter()
-        .find(|file| file.path.to_string() == "package.json")
+        .find(|file| is_manifest(file))
         .and_then(|file| serde_json::from_slice::<serde_json::Value>(&file.bytes).ok())
         .and_then(|manifest| manifest["description"].as_str().map(one_line))
         .unwrap_or_default()
 }
 
-/// The template and the path below its `aikuora/` of an archive's entry, when it is one:
-/// `<top>/examples/<name>/aikuora/<path>`, never an absolute path.
+/// The template and the path in it of an archive's entry, when it is a file of one:
+/// `<top>/examples/<name>/<folder>/<path>`, the folder one a template fills, never an absolute path.
 fn place(entry: &str) -> Option<(TemplateName, FilePath)> {
-    let mut names = entry.splitn(5, '/');
+    let mut names = entry.splitn(4, '/');
     names.next().filter(|top| !top.is_empty())?;
     if names.next()? != "examples" {
         return None;
     }
     let name = TemplateName::parse(names.next()?).ok()?;
-    if names.next()? != "aikuora" {
-        return None;
-    }
     Some((name, FilePath::parse(names.next()?)?))
 }
 
@@ -144,9 +148,9 @@ impl<R: Read> Read for Bounded<R> {
     }
 }
 
-/// Every template in a gzipped tar archive: the regular files under `examples/<name>/aikuora/` whose
-/// path holds only plain names; any other entry is skipped. A template is kept only with its
-/// `package.json`.
+/// Every template in a gzipped tar archive: the regular files in the folders a template fills
+/// under `examples/<name>/` whose path holds only plain names; any other entry is skipped. A
+/// template is kept only with its `aikuora/package.json`.
 fn read(archive: &[u8], limits: Limits) -> Result<Contents, PortError> {
     let failed = |error: std::io::Error| PortError(format!("the templates' archive: {error}"));
     let unpacked = Bounded {
@@ -179,11 +183,7 @@ fn read(archive: &[u8], limits: Limits) -> Result<Contents, PortError> {
             .or_default()
             .push(TemplateFile { path, bytes });
     }
-    contents.retain(|_, files| {
-        files
-            .iter()
-            .any(|file| file.path.to_string() == "package.json")
-    });
+    contents.retain(|_, files| files.iter().any(is_manifest));
     Ok(contents)
 }
 

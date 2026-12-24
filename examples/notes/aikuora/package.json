@@ -1,6 +1,6 @@
 {
   "name": "notes",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "An agent that adds and lists notes: its write's text travels as a declared fact, the value an approval shows.",

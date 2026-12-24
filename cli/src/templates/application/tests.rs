@@ -3,7 +3,6 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use super::*;
-use crate::templates::domain::TemplateFile;
 
 /// Templates held in memory, counting how often they are asked for.
 #[derive(Default)]
@@ -17,7 +16,7 @@ impl Held {
         let mut held = Self::default();
         for name in names {
             let file = TemplateFile {
-                path: FilePath::parse("package.json").unwrap(),
+                path: FilePath::parse("aikuora/package.json").unwrap(),
                 bytes: format!("{{\"name\": \"{name}\"}}").into_bytes(),
             };
             held.templates.insert(
@@ -27,6 +26,19 @@ impl Held {
         }
         held
     }
+}
+
+/// The starter's project with an app and a test system beside it.
+fn with_an_app() -> Held {
+    let mut held = Held::with(&["starter"]);
+    let (_, files) = held.templates.get_mut("starter").unwrap();
+    for path in ["apps/web/index.html", "systems/notes/server.ts"] {
+        files.push(TemplateFile {
+            path: FilePath::parse(path).unwrap(),
+            bytes: Vec::new(),
+        });
+    }
+    held
 }
 
 impl Templates for Held {
@@ -93,11 +105,11 @@ impl Choose for Picker {
     }
 }
 
-/// A folder in memory: the paths that exist, and the projects created with their files.
+/// A folder in memory: the paths that exist, and the folders made with their files.
 #[derive(Default)]
 struct Disk {
     existing: Vec<PathBuf>,
-    created: RefCell<Vec<(PathBuf, Vec<TemplateFile>)>>,
+    created: RefCell<Vec<(Vec<PathBuf>, Vec<TemplateFile>)>>,
 }
 
 impl Folder for Disk {
@@ -105,10 +117,15 @@ impl Folder for Disk {
         Ok(self.existing.iter().any(|each| each == path))
     }
 
-    fn create(&self, project: &Path, files: &[TemplateFile]) -> Result<(), PortError> {
+    fn create(
+        &self,
+        _folder: &Path,
+        made: &[PathBuf],
+        files: &[TemplateFile],
+    ) -> Result<(), PortError> {
         self.created
             .borrow_mut()
-            .push((project.to_owned(), files.to_vec()));
+            .push((made.to_vec(), files.to_vec()));
         Ok(())
     }
 }
@@ -125,15 +142,15 @@ fn name(text: &str) -> TemplateName {
     TemplateName::parse(text).unwrap()
 }
 
-fn created_template(ports: &Ports<Held, Picker, Disk>) -> Vec<(PathBuf, String)> {
+fn created_template(ports: &Ports<Held, Picker, Disk>) -> Vec<(Vec<PathBuf>, String)> {
     ports
         .folder
         .created
         .borrow()
         .iter()
-        .map(|(project, files)| {
+        .map(|(made, files)| {
             (
-                project.clone(),
+                made.clone(),
                 String::from_utf8(files[0].bytes.clone()).unwrap(),
             )
         })
@@ -152,13 +169,13 @@ async fn the_default_template_becomes_aikuora_without_asking() {
         outcome,
         Outcome::Created {
             template: name("starter"),
-            files: vec![FilePath::parse("package.json").unwrap()],
+            files: vec![FilePath::parse("aikuora/package.json").unwrap()],
         }
     );
     assert_eq!(
         created_template(&ports),
         [(
-            PathBuf::from("./aikuora"),
+            vec![PathBuf::from("./aikuora")],
             "{\"name\": \"starter\"}".to_owned()
         )]
     );
@@ -171,7 +188,10 @@ async fn another_folder_gets_its_own_aikuora() {
     init(&ports, Path::new("acme"), &Pick::Default)
         .await
         .unwrap();
-    assert_eq!(created_template(&ports)[0].0, PathBuf::from("acme/aikuora"));
+    assert_eq!(
+        created_template(&ports)[0].0,
+        [PathBuf::from("acme/aikuora")]
+    );
 }
 
 #[tokio::test]
@@ -187,6 +207,49 @@ async fn a_folder_with_aikuora_is_refused_before_any_template_is_fetched() {
     }
     assert_eq!(ports.templates.asked.get(), 0);
     assert!(ports.folder.created.borrow().is_empty());
+}
+
+#[tokio::test]
+async fn a_templates_app_and_test_system_go_beside_its_project() {
+    let ports = ports(with_an_app(), Picker::absent(), Disk::default());
+    init(&ports, Path::new("acme"), &Pick::Default)
+        .await
+        .unwrap();
+    let created = ports.folder.created.borrow();
+    let (made, files) = &created[0];
+    assert_eq!(
+        *made,
+        ["acme/aikuora", "acme/apps", "acme/systems"].map(PathBuf::from)
+    );
+    assert_eq!(files.len(), 3);
+}
+
+#[tokio::test]
+async fn any_folder_of_the_template_that_exists_is_refused_before_writing() {
+    for held in ["acme/apps", "acme/systems"] {
+        let disk = Disk {
+            existing: vec![PathBuf::from(held)],
+            ..Disk::default()
+        };
+        let ports = ports(with_an_app(), Picker::absent(), disk);
+        let refused = init(&ports, Path::new("acme"), &Pick::Default).await;
+        assert_eq!(refused, Err(InitError::Exists(held.to_owned())));
+        assert!(ports.folder.created.borrow().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn a_folder_the_template_does_not_fill_may_exist() {
+    let disk = Disk {
+        existing: vec![PathBuf::from("acme/apps")],
+        ..Disk::default()
+    };
+    let ports = ports(Held::with(&["starter"]), Picker::absent(), disk);
+    let outcome = init(&ports, Path::new("acme"), &Pick::Default).await;
+    assert!(
+        matches!(outcome, Ok(Outcome::Created { .. })),
+        "{outcome:?}"
+    );
 }
 
 #[tokio::test]

@@ -1,15 +1,16 @@
 // What the app's server is told by its environment, checked once at start so it never runs with a
-// setting it cannot use: its own address, the platform and project it talks to, the provider it
-// signs people in at with its client id and secret there, and the file that holds the secret the
-// project admin was shown when they added the app.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+// setting it cannot use: the platform and project it talks to, the provider it signs people in at
+// with its client id and secret there, the secret the project admin was shown when they added the
+// app, the port it listens on and its own address.
 
-/** The server's own folder's parent, which holds the built pages in `dist/`. */
-const APP = join(import.meta.dirname, "..");
-
-/** The port the server listens on when `NOTES_PORT` is not set. */
+/** The port the server listens on when `PORT` is not set. */
 const DEFAULT_PORT = 8080;
+
+/**
+ * The app's own setting: its address as a browser reaches it, where that is not this machine's
+ * `localhost` and the port it listens on, as once it is hosted.
+ */
+const ADDRESS = "NOTES_ADDRESS";
 
 /** The hosts a browser may reach over plain HTTP: only this machine's, as in a local run. */
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -26,21 +27,12 @@ export interface Config {
   readonly project: string;
   /** The provider's issuer, exactly as its ID tokens name it. */
   readonly issuer: URL;
-  /**
-   * Where this server reaches the issuer's origin, when it cannot reach it at the issuer's own,
-   * as inside Compose; the issuer's own origin otherwise.
-   */
-  readonly issuerBase: URL;
-  /** The provider's name, as the sign-in button says it: "Google". */
-  readonly provider: string;
   /** The app's client id at the provider, which the project lists. */
   readonly clientId: string;
   /** The app's secret at the provider. */
   readonly clientSecret: string;
-  /** The file that holds the secret the project admin was shown, read at each exchange. */
-  readonly appSecretFile: string;
-  /** The built pages. */
-  readonly assets: string;
+  /** The secret the project admin was shown when they added the app. */
+  readonly appSecret: string;
 }
 
 /** A setting the server cannot start with. */
@@ -60,8 +52,8 @@ function required(env: Environment, name: string): string {
 }
 
 /** An address a browser goes to: https, or plain HTTP only on this machine, as in a local run. */
-function browsed(env: Environment, name: string): URL {
-  const parsed = reached(env, name, required(env, name));
+function browsed(name: string, text: string): URL {
+  const parsed = reached(name, text);
   if (parsed.protocol === "http:" && !LOOPBACK.has(parsed.hostname)) {
     throw new ConfigError(`${name} must be https, or http on this machine: ${parsed.href}`);
   }
@@ -69,7 +61,7 @@ function browsed(env: Environment, name: string): URL {
 }
 
 /** An address only this server reaches, which may be plain HTTP on a private network. */
-function reached(env: Environment, name: string, text: string): URL {
+function reached(name: string, text: string): URL {
   if (!URL.canParse(text)) throw new ConfigError(`${name} is not an address: ${text}`);
   const parsed = new URL(text);
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
@@ -79,50 +71,36 @@ function reached(env: Environment, name: string, text: string): URL {
 }
 
 function port(env: Environment): number {
-  const text = env.NOTES_PORT?.trim();
+  const text = env.PORT?.trim();
   if (text === undefined || text === "") return DEFAULT_PORT;
   const value = Number(text);
   if (!Number.isInteger(value) || value < 1 || value > 65535) {
-    throw new ConfigError(`NOTES_PORT is not a port: ${text}`);
+    throw new ConfigError(`PORT is not a port: ${text}`);
   }
   return value;
 }
 
-function secretIn(env: Environment, name: string): string {
-  const file = required(env, name);
-  let secret: string;
-  try {
-    secret = readFileSync(file, "utf8").trim();
-  } catch {
-    throw new ConfigError(`${name} names a file that cannot be read: ${file}`);
-  }
-  if (secret === "") throw new ConfigError(`${name} names an empty file: ${file}`);
-  return secret;
-}
-
-/** The origin the server reaches the issuer at: one of its own, or the issuer's. */
-function base(env: Environment, issuer: URL): URL {
-  const text = env.NOTES_ISSUER_BASE?.trim();
-  if (text === undefined || text === "") return new URL(issuer.origin);
-  return new URL(reached(env, "NOTES_ISSUER_BASE", text).origin);
+/** The app's origin: the one it is told, or this machine's `localhost` at the port it listens on. */
+function address(env: Environment, listens: number): URL {
+  const text = env[ADDRESS]?.trim() || `http://localhost:${listens}`;
+  return new URL(browsed(ADDRESS, text).origin);
 }
 
 /** The configuration `env` gives, or a `ConfigError` saying the first setting that is wrong. */
 export function configOf(env: Environment): Config {
-  const project = required(env, "NOTES_PROJECT");
-  if (!UUID.test(project)) throw new ConfigError(`NOTES_PROJECT is not a project's id: ${project}`);
-  const issuer = browsed(env, "NOTES_ISSUER");
+  const project = required(env, "AIKUORA_PROJECT");
+  if (!UUID.test(project)) {
+    throw new ConfigError(`AIKUORA_PROJECT is not a project's id: ${project}`);
+  }
+  const listens = port(env);
   return {
-    address: new URL(browsed(env, "NOTES_ADDRESS").origin),
-    port: port(env),
-    platform: reached(env, "NOTES_PLATFORM", required(env, "NOTES_PLATFORM")).origin,
+    address: address(env, listens),
+    port: listens,
+    platform: reached("AIKUORA_PLATFORM", required(env, "AIKUORA_PLATFORM")).origin,
     project: project.toLowerCase(),
-    issuer,
-    issuerBase: base(env, issuer),
-    provider: required(env, "NOTES_PROVIDER"),
-    clientId: required(env, "NOTES_CLIENT_ID"),
-    clientSecret: secretIn(env, "NOTES_CLIENT_SECRET_FILE"),
-    appSecretFile: required(env, "NOTES_APP_SECRET_FILE"),
-    assets: env.NOTES_ASSETS?.trim() || join(APP, "dist"),
+    issuer: browsed("AIKUORA_ISSUER", required(env, "AIKUORA_ISSUER")),
+    clientId: required(env, "AIKUORA_CLIENT_ID"),
+    clientSecret: required(env, "AIKUORA_CLIENT_SECRET"),
+    appSecret: required(env, "AIKUORA_APP_SECRET"),
   };
 }

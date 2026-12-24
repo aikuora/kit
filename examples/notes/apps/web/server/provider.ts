@@ -63,29 +63,12 @@ export function pending(): Pending {
   };
 }
 
-/** How oauth4webapi reaches the provider: its own `fetch`, and whether plain HTTP is allowed. */
-interface Reaching {
-  readonly [oauth.customFetch]: (
-    url: string,
-    init: oauth.CustomFetchOptions<string, URLSearchParams | undefined>,
-  ) => Promise<Response>;
-  readonly [oauth.allowInsecureRequests]?: boolean;
-}
-
-/** Requests to the issuer's origin sent to the base the server reaches it at instead. */
-function reaching({ issuer, issuerBase }: Config): Reaching {
-  const reach: Reaching[typeof oauth.customFetch] = (url, init) => {
-    const target = new URL(url);
-    if (target.origin === issuer.origin) {
-      target.protocol = issuerBase.protocol;
-      target.host = issuerBase.host;
-    }
-    return fetch(target, init);
-  };
-  // oauth4webapi refuses plain HTTP unless told; the configuration takes it only for an issuer on
-  // this machine, as in a local run.
-  const plain = issuer.protocol === "http:";
-  return { [oauth.customFetch]: reach, ...(plain ? { [oauth.allowInsecureRequests]: true } : {}) };
+/**
+ * Whether plain HTTP is allowed: oauth4webapi refuses it unless told, and the configuration takes
+ * it only for an issuer on this machine, as in a local run.
+ */
+function reaching({ issuer }: Config): { readonly [oauth.allowInsecureRequests]?: boolean } {
+  return issuer.protocol === "http:" ? { [oauth.allowInsecureRequests]: true } : {};
 }
 
 function tokensOf(answer: oauth.TokenEndpointResponse, kept?: string): ProviderTokens {

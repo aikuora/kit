@@ -1,7 +1,7 @@
 //! What `aikuora init` needs: where templates come from, a way to pick one, and the folder it
 //! writes.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::domain::{Template, TemplateFile, TemplateName};
 
@@ -28,12 +28,17 @@ pub trait Choose {
     fn pick(&self, templates: &[Template]) -> Result<usize, PortError>;
 }
 
-/// The builder's folder, where the template becomes `aikuora/`.
+/// The builder's folder, which the template's folders go in.
 pub trait Folder {
     /// Whether anything exists at `path`.
     fn exists(&self, path: &Path) -> Result<bool, PortError>;
 
-    /// Creates `project` and writes the files below it, refusing a `project` that exists and
-    /// leaving nothing behind when a file cannot be written.
-    fn create(&self, project: &Path, files: &[TemplateFile]) -> Result<(), PortError>;
+    /// Creates each folder of `made`, all directly in `folder`, and writes `files`, each below one
+    /// of them. It refuses one that exists, and leaves none it made behind when it fails.
+    fn create(
+        &self,
+        folder: &Path,
+        made: &[PathBuf],
+        files: &[TemplateFile],
+    ) -> Result<(), PortError>;
 }

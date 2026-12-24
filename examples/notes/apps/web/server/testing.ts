@@ -174,6 +174,8 @@ export class PlatformStandIn {
   readonly issued: string[] = [];
   /** How long each platform token lasts, in seconds. */
   lifetimeS = 900;
+  /** The secret it takes from the app. */
+  appSecret = APP_SECRET;
   /** Whether it refuses the session routes' token, as once the person signed out. */
   refusing = false;
   /** The frames its stream writes, then holds open. */
@@ -215,7 +217,7 @@ export class PlatformStandIn {
     const path = request.url ?? "";
     const authorization = request.headers.authorization ?? "";
     this.taken.push({ path, authorization, body });
-    const app = isBasic(authorization, CLIENT_ID, APP_SECRET);
+    const app = isBasic(authorization, CLIENT_ID, this.appSecret);
     if (path === `${ROUTES}/token` || path === `${ROUTES}/token/revoke`) {
       if (!app) json(response, 401, { error: "invalid_client" });
       else if (path.endsWith("/revoke")) json(response, 200, {});
@@ -245,7 +247,6 @@ export function kept(seq: number, event: Record<string, unknown>): string {
 /** The app's server, with what it logged and every answer a browser got from it. */
 export interface Running {
   readonly address: string;
-  readonly secretFile: string;
   readonly logged: string[];
   /** Every header and body the app answered, as a browser received them. */
   readonly answered: string[];
@@ -259,21 +260,15 @@ export interface Running {
   frames(answer: Response, count: number): Promise<string[]>;
 }
 
-async function written(name: string, text: string, folder: string): Promise<string> {
-  const path = join(folder, name);
-  await writeFile(path, text);
-  return path;
-}
-
-/** A folder of the test's own, with built pages and the app's secret file. */
-async function folderOfPages(): Promise<{ assets: string; secretFile: string }> {
+/** A folder of the test's own with built pages. */
+async function folderOfPages(): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "notes-web-"));
   folders.push(folder);
   const assets = join(folder, "dist");
   await mkdir(join(assets, "assets"), { recursive: true });
-  await written("index.html", "<!doctype html><title>Notes</title>", assets);
-  await written("app.js", "export {};", join(assets, "assets"));
-  return { assets, secretFile: await written("app-secret", `${APP_SECRET}\n`, folder) };
+  await writeFile(join(assets, "index.html"), "<!doctype html><title>Notes</title>");
+  await writeFile(join(assets, "assets/app.js"), "export {};");
+  return assets;
 }
 
 /** A server on a free port whose handler is set once its address is known. */
@@ -322,7 +317,7 @@ export async function startApp(
   provider_: ProviderStandIn,
   platform: PlatformStandIn,
 ): Promise<Running> {
-  const { assets, secretFile } = await folderOfPages();
+  const pages = new Assets(await folderOfPages());
   const { address, set } = await serving();
   const config: Config = {
     address: new URL(address),
@@ -330,21 +325,18 @@ export async function startApp(
     platform: platform.address,
     project: PROJECT,
     issuer: new URL(provider_.issuer),
-    issuerBase: new URL(provider_.issuer),
-    provider: "Dex",
     clientId: CLIENT_ID,
     clientSecret: CLIENT_SECRET,
-    appSecretFile: secretFile,
-    assets,
+    appSecret: APP_SECRET,
   };
   let shift = 0;
   const logged: string[] = [];
   const answered: string[] = [];
   const log = (line: Record<string, string | number>) => logged.push(JSON.stringify(line));
   const now = () => Date.now() + shift;
-  set(handler({ config, provider: provider(config), assets: new Assets(assets), log, now }));
+  set(handler({ config, provider: provider(config), assets: pages, log, now }));
   const later = (ms: number) => (shift += ms);
-  return { address, secretFile, logged, answered, later, ...browser(address, answered) };
+  return { address, logged, answered, later, ...browser(address, answered) };
 }
 
 /** The value of the cookie `name` an answer sets, as `name=value` for the next request. */

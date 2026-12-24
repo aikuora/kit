@@ -117,7 +117,7 @@ async function signOut(state: State, { request, response }: Call): Promise<void>
 async function me(state: State, { request, response }: Call): Promise<void> {
   const found = state.people.find(request.headers.cookie);
   const person = found === undefined ? null : { email: found.kept.email };
-  answer(response, 200, { provider: state.config.provider, person });
+  answer(response, 200, { provider: state.config.issuer.host, person });
 }
 
 /** A message the browser sends: the id it made for it, and its text. */

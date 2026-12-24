@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "vp build",
+    "dev": "vp build && node server/main.ts",
     "start": "node server/main.ts",
     "test": "vp test run"
   },

@@ -70,8 +70,9 @@ tasks:
 
   # Both packages are built first, `@aikuora/sdk`'s types generated from the tool interface and the
   # project format, and `@aikuora/client`'s from the platform API, so they cannot drift; then the
-  # repository's own TypeScript tools, both packages, their tests included, the end-to-end project
-  # and every example, its apps included, are checked against what they built. `@aikuora/client`'s
+  # repository's own TypeScript tools, the examples' test systems, both packages, their tests
+  # included, the end-to-end project and every example, its apps included, are checked against what
+  # they built. `@aikuora/client`'s
   # orval configuration is checked on its own, without the declarations of orval and its
   # dependencies, which import optional packages, or their types, that this repository does not
   # install. Its inputs are only the folders it builds or checks, so TypeScript anywhere else
@@ -99,6 +100,7 @@ tasks:
       - 'examples/**/{tsconfig*,package}.json'
       - 'tools/engine/**/*.ts'
       - 'tools/packages/**/*.ts'
+      - 'tools/examples/**/*.ts'
       - 'tsconfig.json'
       - 'package.json'
       - 'contracts/engine/tool.wit'
@@ -152,6 +154,16 @@ tasks:
       - 'sdks/typescript/client/src/**/*'
       - 'pnpm-lock.yaml'
     outputs: ['examples/notes/apps/web/dist/**/*']
+
+  # The notes example's test system, with Vitest through Vite+. Its test is in tools/examples, since
+  # the system a builder copies depends on nothing but Node.
+  notes-system-test:
+    command: 'pnpm exec vp test run tools/examples/'
+    inputs:
+      - 'examples/notes/systems/notes/**/*'
+      - 'tools/examples/**/*'
+      - 'vite.config.ts'
+      - 'pnpm-lock.yaml'
 
   # Every feature, since `link`'s `serve` has no other crate here to turn it on.
   clippy:
@@ -348,6 +360,7 @@ tasks:
       - '~:client-test'
       - '~:notes-web-test'
       - '~:notes-web-build'
+      - '~:notes-system-test'
       - '~:clippy'
       - '~:deny'
       - '~:filesize'

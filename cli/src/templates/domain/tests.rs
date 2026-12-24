@@ -34,23 +34,32 @@ fn a_template_name_is_one_plain_folder_name() {
 
 #[test]
 fn a_file_path_holds_only_plain_names() {
-    let path = FilePath::parse("tools/add-note.ts").unwrap();
-    assert_eq!(path.names(), ["tools", "add-note.ts"]);
-    assert_eq!(path.to_string(), "tools/add-note.ts");
-    assert!(FilePath::parse(".gitignore").is_some());
+    let path = FilePath::parse("aikuora/tools/add-note.ts").unwrap();
+    assert_eq!(path.names(), ["aikuora", "tools", "add-note.ts"]);
+    assert_eq!(path.to_string(), "aikuora/tools/add-note.ts");
+    for safe in [
+        "aikuora/.gitignore",
+        "apps/web/index.html",
+        "systems/notes/server.ts",
+    ] {
+        assert!(FilePath::parse(safe).is_some(), "{safe}");
+    }
     for unsafe_path in [
         "",
         "/etc/passwd",
         "../outside",
-        "tools/../../outside",
-        "./index.ts",
-        "tools//index.ts",
-        "tools/",
-        "C:/Windows",
-        "tools\\..\\outside",
-        "nul\0byte",
-        "tools/\u{1b}[2J.ts",
-        "tools/line\nbreak.ts",
+        "aikuora/../../outside",
+        "./aikuora/index.ts",
+        "aikuora//index.ts",
+        "aikuora/",
+        "aikuora",
+        "README.md",
+        "docs/guide.md",
+        "aikuora/C:/Windows",
+        "aikuora/tools\\..\\outside",
+        "aikuora/nul\0byte",
+        "aikuora/\u{1b}[2J.ts",
+        "aikuora/line\nbreak.ts",
     ] {
         assert_eq!(FilePath::parse(unsafe_path), None, "{unsafe_path}");
     }
@@ -79,8 +88,8 @@ fn the_list_has_one_line_per_template_by_name() {
 #[test]
 fn the_answer_names_each_file_and_the_next_commands() {
     let files = [
-        FilePath::parse("package.json").unwrap(),
-        FilePath::parse("index.ts").unwrap(),
+        FilePath::parse("aikuora/package.json").unwrap(),
+        FilePath::parse("aikuora/index.ts").unwrap(),
     ];
     let name = TemplateName::parse("notes").unwrap();
     assert_eq!(
@@ -96,6 +105,35 @@ fn the_answer_names_each_file_and_the_next_commands() {
         )
     );
     assert!(elsewhere.contains("Next:\n  cd acme\n  pnpm --dir aikuora install\n"));
+}
+
+#[test]
+fn the_answer_names_every_folder_the_template_fills_once() {
+    let files = [
+        "systems/notes/server.ts",
+        "apps/web/index.html",
+        "aikuora/index.ts",
+        "aikuora/package.json",
+    ]
+    .map(|path| FilePath::parse(path).unwrap());
+    assert_eq!(folders(&files), ["aikuora", "apps", "systems"]);
+    let name = TemplateName::parse("notes").unwrap();
+    let here = created(Path::new("."), &name, &files);
+    assert!(
+        here.starts_with("Created aikuora, apps, systems from the notes template:\n"),
+        "{here}"
+    );
+    let elsewhere = created(Path::new("acme"), &name, &files);
+    assert!(
+        elsewhere.starts_with(
+            "Created acme/aikuora, acme/apps, acme/systems from the notes template:\n"
+        ),
+        "{elsewhere}"
+    );
+    assert!(
+        elsewhere.contains("\n  acme/systems/notes/server.ts\n"),
+        "{elsewhere}"
+    );
 }
 
 #[test]

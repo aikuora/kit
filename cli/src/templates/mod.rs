@@ -1,5 +1,5 @@
-//! Templates: starting a project's `aikuora/` from one of the examples on `main` of `aikuora/kit`. Its
-//! public interface is what this file re-exports.
+//! Templates: starting a project, its `aikuora/` with the apps and the test systems it comes with,
+//! from one of the examples on `main` of `aikuora/kit`. Its public interface is what this file re-exports.
 
 mod adapters;
 mod application;

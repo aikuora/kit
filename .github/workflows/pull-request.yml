@@ -65,7 +65,7 @@ jobs:
       - run: >-
           moon ci --downstream none repo:links repo:diagrams repo:ts-format-check repo:ts-lint
           repo:typecheck repo:sdk-test repo:client-test repo:notes-web-test repo:notes-web-build
-          repo:engine-test
+          repo:notes-system-test repo:engine-test
 
   # The React packages in packages/: the Node checks that judge them, run from tools/packages, with
   # those checks' tests, and every task of `ui`, `sites` and the documentation, `ui-docs`.

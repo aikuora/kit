@@ -61,10 +61,16 @@ fn github_like() -> Vec<u8> {
             "kit-main/examples/starter/aikuora/package.json",
             br#"{"description": "A read."}"#,
         ),
+        file("kit-main/examples/notes/README.md", b"in no folder"),
+        file("kit-main/examples/notes/docs/guide.md", b"another folder"),
+        file("kit-main/examples/notes/apps", b"a file, not a folder"),
+        file("kit-main/examples/notes/apps/web/index.html", b"<p>"),
+        file("kit-main/examples/notes/systems/notes/server.ts", b"serve"),
         file(
-            "kit-main/examples/starter/README.md",
-            b"beside aikuora/, not in it",
+            "kit-main/examples/notes/apps/../../../escape.ts",
+            b"outside",
         ),
+        file("kit-main/examples/onlyapp/apps/web/package.json", b"{}"),
         file(
             "kit-main/examples/notes/aikuora/../../../escape.ts",
             b"outside",
@@ -82,6 +88,11 @@ fn github_like() -> Vec<u8> {
         ),
         Entry {
             path: "kit-main/examples/notes/aikuora/link.ts",
+            kind: EntryType::Symlink,
+            bytes: b"",
+        },
+        Entry {
+            path: "kit-main/examples/notes/systems/link.ts",
             kind: EntryType::Symlink,
             bytes: b"",
         },
@@ -132,19 +143,27 @@ async fn each_examples_aikuora_folder_is_a_template_with_its_description() {
 }
 
 #[tokio::test]
-async fn only_regular_files_with_plain_paths_below_aikuora_are_kept() {
+async fn only_regular_files_with_plain_paths_in_a_templates_folders_are_kept() {
     let templates = GitHubArchive::new(stand_in(StatusCode::OK, github_like()).await);
     let files = templates.files(&name("notes")).await.unwrap().unwrap();
     assert_eq!(
         paths(&files),
-        [".gitignore", "package.json", "tools/add-note.ts"]
+        [
+            "aikuora/.gitignore",
+            "aikuora/package.json",
+            "aikuora/tools/add-note.ts",
+            "apps/web/index.html",
+            "systems/notes/server.ts",
+        ]
     );
     let manifest = files
         .iter()
-        .find(|file| file.path.to_string() == "package.json");
+        .find(|file| file.path.to_string() == "aikuora/package.json");
     assert_eq!(manifest.unwrap().bytes, NOTES_MANIFEST);
     assert_eq!(templates.files(&name("store")).await.unwrap(), None);
-    assert_eq!(templates.files(&name("nomanifest")).await.unwrap(), None);
+    for no_project in ["nomanifest", "onlyapp"] {
+        assert_eq!(templates.files(&name(no_project)).await.unwrap(), None);
+    }
 }
 
 #[tokio::test]

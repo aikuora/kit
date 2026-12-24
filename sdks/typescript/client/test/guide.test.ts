@@ -15,7 +15,9 @@ import type { FunctionComponent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test } from "vite-plus/test";
 
+import { client } from "../src/index.ts";
 import {
+  dottedOf,
   examplesOf,
   exportsOf,
   folderWith,
@@ -27,7 +29,7 @@ import {
   wordsOf,
 } from "../../sdk/test/guide.ts";
 import { APPROVAL, SETTINGS, standInPlatform, standInProvider } from "./app.ts";
-import { closePlatforms } from "./platform.ts";
+import { PROJECT, closePlatforms } from "./platform.ts";
 import { addNote } from "./trees.ts";
 
 const PACKAGE = fileURLToPath(new URL("../", import.meta.url));
@@ -137,7 +139,7 @@ function browser(address: string) {
 /** A person signed in to the app, who asked for an event. */
 async function asked(lifetime?: number) {
   const provider = await standInProvider(lifetime);
-  const platform = await standInPlatform();
+  const platform = await standInPlatform(lifetime);
   const settings = { AIKUORA_ISSUER: provider.issuer, AIKUORA_PLATFORM: platform.address };
   const { visit, send } = browser(await started(settings));
   expect(await (await visit("/")).text()).toContain("Sign in");
@@ -162,7 +164,7 @@ describe("the examples", () => {
   test("the app shows the exact write, and sends the person's approval of that version", async () => {
     const { platform, send, waiting } = await asked();
     expect(waiting).toContain("POST https://api.notes.example/notes");
-    expect(waiting).toContain("text: <b>&#34;Demo&#34;</b>");
+    expect(waiting).toContain("text:</p><pre>&#34;Demo\\u{202e}&#34;</pre>");
     expect(waiting).toContain(`name="version" value="3"`);
     expect(platform.answers).toEqual([]);
     const ended = await (await send("/answer", answer("approve"))).text();
@@ -175,6 +177,24 @@ describe("the examples", () => {
     const ended = await (await send("/answer", answer("reject"))).text();
     expect(platform.answers).toEqual([{ node: "reject", tree_version: 3 }]);
     expect(ended).toContain("Not done: rejected");
+  });
+
+  test("the app says an answer came late, and takes the next message", async () => {
+    const { platform, send } = await asked();
+    platform.expired = true;
+    const ended = await (await send("/answer", answer("approve"))).text();
+    expect(platform.answers).toEqual([]);
+    expect(ended).toContain("Your answer came late. The write is expired.");
+    expect(ended).toContain('action="/say"');
+  });
+
+  test("the app sends a person whose sign-in is over to sign in again", async () => {
+    const { provider, platform, send } = await asked(30);
+    provider.over = true;
+    const again = await (await send("/answer", answer("approve"))).text();
+    expect(platform.answers).toEqual([]);
+    expect(again).not.toContain("Demo");
+    expect(again).toContain('action="/say"');
   });
 
   test("the app takes no answer from another site's page", async () => {
@@ -195,7 +215,7 @@ describe("the examples", () => {
       /* @vite-ignore */ file
     );
     const drawn = renderToStaticMarkup(createElement(Approval, { tree: addNote("Demo") }));
-    expect(drawn).toContain("<b>&quot;Demo&quot;</b>");
+    expect(drawn).toContain("<pre>&quot;Demo&quot;</pre>");
     expect(drawn).toContain("Approve</button>");
     expect(drawn).toContain("Reject</button>");
   });
@@ -218,6 +238,19 @@ describe("the names", () => {
     const known = [sources, ...examples].join("\n");
     const unknown = wordsOf(page).filter((word) => !OTHERS.has(word) && !holdsWord(known, word));
     expect(unknown).toEqual([]);
+  });
+
+  test("every method on the page is one the client has", () => {
+    const token = () => "a token";
+    const api = new Map(
+      Object.entries(client({ platform: "https://a.example", project: PROJECT, token })),
+    );
+    const methods = dottedOf(page).map((name) => name.split("."));
+    const own = methods.filter(([group = ""]) => api.has(group));
+    expect(own).toContainEqual(["toolCalls", "request"]);
+    for (const [group = "", method = ""] of own) {
+      expect(api.get(group), `${group}.${method}`).toHaveProperty(method);
+    }
   });
 
   test("every error the page lists is one the package throws", () => {

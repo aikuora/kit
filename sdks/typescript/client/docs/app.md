@@ -131,8 +131,13 @@ export async function endSignIn(url: URL, pending: Pending): Promise<Proof> {
   return proofOf(await oauth.processAuthorizationCodeResponse(server, app, answer, checks));
 }
 
-/** A new proof of the same person, with no new sign-in. */
+/** The sign-in cannot be renewed, so the person has to sign in again. */
+export class SignInOver extends Error {}
+
+/** A new proof of the same person, with no new sign-in. It fails once the sign-in is over. */
 export async function renew({ refreshToken }: Proof): Promise<Proof> {
+  // Some providers give nothing to renew with.
+  if (refreshToken === "") throw new SignInOver();
   const server = await provider();
   const answer = await oauth.refreshTokenGrantRequest(server, app, secret, refreshToken, options);
   return proofOf(await oauth.processRefreshTokenResponse(server, app, answer), refreshToken);
@@ -147,10 +152,11 @@ This file uses `@aikuora/client`. One `Person` is one person who signed in, with
 
 ```ts
 // person.ts
-import { client, exchange } from "@aikuora/client";
+import { AnswerRefused, client, exchange, PlatformError, TokenRefused } from "@aikuora/client";
 import type { InterfaceTree, PlatformToken, SessionEvent } from "@aikuora/client";
+import { ResponseBodyError } from "oauth4webapi";
 
-import { renew, setting } from "./sign-in.ts";
+import { renew, setting, SignInOver } from "./sign-in.ts";
 import type { Proof } from "./sign-in.ts";
 
 /** The agent's name in your project. */
@@ -163,6 +169,15 @@ const app = { clientId: setting("AIKUORA_CLIENT_ID"), secret: setting("AIKUORA_A
 export interface Waiting {
   readonly approval: string;
   readonly tree: InterfaceTree;
+}
+
+/** Whether the sign-in is over, so only a new one helps. */
+export function mustSignIn(error: unknown): boolean {
+  if (error instanceof TokenRefused || error instanceof ResponseBodyError) {
+    return error.error === "invalid_grant";
+  }
+  if (error instanceof PlatformError) return error.status === 401;
+  return error instanceof SignInOver;
 }
 
 export class Person {
@@ -188,9 +203,26 @@ export class Person {
 
   /** Answers a write with the button the person pressed. */
   async answer(approval: string, button: string, version: number): Promise<void> {
-    await this.#aikuora.approvals.answer(approval, button, version);
+    const waiting = this.waiting;
+    if (waiting?.approval !== approval || this.#session === undefined) return;
+    // So a second press of the button does nothing.
     this.waiting = undefined;
-    if (this.#session !== undefined) await this.#follow(this.#session);
+    try {
+      await this.#aikuora.approvals.answer(approval, button, version);
+    } catch (error) {
+      this.waiting = waiting;
+      if (!(error instanceof AnswerRefused)) throw error;
+      if (await this.#stillWaits(approval)) return;
+    }
+    await this.#follow(this.#session);
+  }
+
+  /** Reads again a write whose answer was refused. It may have expired. */
+  async #stillWaits(approval: string): Promise<boolean> {
+    const { state, tree } = await this.#aikuora.approvals.read(approval);
+    this.waiting = state === "pending" ? { approval, tree } : undefined;
+    if (state !== "pending") this.lines.push(`Your answer came late. The write is ${state}.`);
+    return state === "pending";
   }
 
   /** Reads what happens, from the last thing seen. */
@@ -242,6 +274,7 @@ export class Person {
 - **`send`** sends a message. **`stream`** gives what happens next, one event at a time.
 - **`tool_waiting`** is the event of a write that waits. Its `tree` says exactly what will be sent.
 - **`approvals.answer`** sends the person's answer. It names the button and the version they saw.
+- **`approvals.read`** says how a write stands. The app asks when an answer is refused.
 
 ## 4. Show the page
 
@@ -255,7 +288,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { TreeNode } from "@aikuora/client";
 
-import { Person } from "./person.ts";
+import { mustSignIn, Person } from "./person.ts";
 import type { Waiting } from "./person.ts";
 import { ADDRESS, endSignIn, setting, startSignIn } from "./sign-in.ts";
 import type { Pending } from "./sign-in.ts";
@@ -269,6 +302,13 @@ function safe(text: string): string {
   return text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 }
 
+/** A value as it will be sent. Characters that cannot be seen are written out. */
+function shown(value: unknown): string {
+  return JSON.stringify(value).replace(/\p{Cf}/gu, (hidden) => {
+    return `\\u{${hidden.codePointAt(0)?.toString(16)}}`;
+  });
+}
+
 /** One part of a write that waits. */
 function draw(node: TreeNode): string {
   switch (node.kind) {
@@ -277,7 +317,7 @@ function draw(node: TreeNode): string {
       return `<h2>${safe(node.tool)} wants to send</h2><p>${safe(sent)}</p>${node.children.map(draw).join("")}`;
     }
     case "fact":
-      return `<p>${safe(node.name)}: <b>${safe(JSON.stringify(node.value))}</b></p>`;
+      return `<p>${safe(node.name)}:</p><pre>${safe(shown(node.value))}</pre>`;
     case "text":
       return `<p>${safe(node.text)}</p>`;
     case "action":
@@ -305,10 +345,13 @@ function idOf(request: IncomingMessage): string {
   return /(?:^|; )app=([^;]+)/.exec(request.headers.cookie ?? "")?.[1] ?? "";
 }
 
+// A browser keeps a Secure cookie only from https. On this computer the app has none.
+const COOKIE = `HttpOnly; SameSite=Lax; Path=/${ADDRESS.startsWith("https:") ? "; Secure" : ""}`;
+
 /** Sends the browser to `location`, with a new id when there is one to keep. */
 function go(response: ServerResponse, location: string, id?: string): void {
   if (id !== undefined) {
-    response.setHeader("set-cookie", `app=${id}; HttpOnly; Secure; SameSite=Lax; Path=/`);
+    response.setHeader("set-cookie", `app=${id}; ${COOKIE}`);
   }
   response.writeHead(303, { location }).end();
 }
@@ -368,6 +411,10 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
 
 createServer((request, response) => {
   handle(request, response).catch((error: unknown) => {
+    if (mustSignIn(error)) {
+      people.delete(idOf(request));
+      return go(response, "/sign-in");
+    }
     console.error(error);
     if (!response.headersSent) response.writeHead(500);
     response.end("Something failed. Look at the app's terminal.");
@@ -405,9 +452,10 @@ const components: TreeComponents = {
     </section>
   ),
   fact: ({ node, json }) => (
-    <p>
-      {node.name}: <b>{json}</b>
-    </p>
+    <>
+      <p>{node.name}:</p>
+      <pre>{json}</pre>
+    </>
   ),
   text: ({ node }) => <p>{node.text}</p>,
   action: ({ node, act }) => (
@@ -445,8 +493,8 @@ something they saw only in part.
 A write waits for the person here too: `approval_id` names its approval, and `approvals.read` gives
 its tree.
 
-**Send a message again.** If the connection breaks, call `send` with the `id` it gave you. The agent
-gets the message once.
+**Send a message again.** Make its id first, with `crypto.randomUUID()`, and pass it to `send`. If the
+connection breaks, call `send` again with the same id. The agent gets the message once.
 
 ## When something fails
 

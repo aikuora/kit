@@ -116,6 +116,7 @@ tasks:
     inputs:
       - 'sdks/typescript/sdk/**/*'
       - '!sdks/typescript/sdk/src/generated/**/*'
+      - 'examples/starter/aikuora/tsconfig.json'
       - 'contracts/engine/tool.wit'
       - 'contracts/engine/project.schema.json'
       - 'pnpm-lock.yaml'

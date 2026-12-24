@@ -1,6 +1,6 @@
 // The package's pages, `docs/`, are true: their examples type-check, build and run as the files they
-// say they are, every name the package exports is on a page, and every name, limit and message a page
-// gives exists.
+// say they are, every name the package exports is on a page, and every name and message a page gives
+// exists. The limits a page gives are read by hand from the engine's code.
 
 import { readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,6 +49,7 @@ const ENGINE = new Set([
   "facts in the path or the query cannot be sent yet",
   "the tool stopped with an error",
   "the tool ran past its time limit",
+  "the tool ran past its memory limit",
   "no_grant",
   "rejected",
   "expired",
@@ -64,6 +65,7 @@ const ENGINE = new Set([
   "model_not_found",
   "rate_limited",
   "output_limit",
+  "too_many_answers",
   "too_many_tool_calls",
   "not_offered",
 ]);

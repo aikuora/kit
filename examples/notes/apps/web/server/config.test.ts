@@ -27,6 +27,8 @@ describe("the server's settings", () => {
     expect(config.clientSecret).toBe("the client secret");
     expect(config.appSecret).toBe("the app secret");
     expect(config.port).toBe(8080);
+    expect(config.host).toBeUndefined();
+    expect(configOf(settings({ HOST: "127.0.0.1" })).host).toBe("127.0.0.1");
     expect(config.address.origin).toBe("http://localhost:8080");
   });
 

@@ -1,12 +1,16 @@
 //! `aikuora`, the command line a builder starts, signs in, creates and deploys projects with, and
 //! reads their agent sessions' traces with. Its modules are `templates`, `session`, `projects`,
-//! `deploy` and `traces`; this file reads the arguments and runs one command.
+//! `deploy`, `dev`, `govern`, `talk` and `traces`; this file reads the arguments and runs one command.
 
 mod commands;
 mod deploy;
+mod dev;
+mod govern;
 mod platform;
 mod projects;
 mod session;
+mod sign_in;
+mod talk;
 mod templates;
 mod traces;
 
@@ -70,6 +74,28 @@ enum Command {
         #[arg(long, value_name = "ID")]
         project: Option<String>,
     },
+    /// Runs the project in `aikuora/` on this machine: starts the engine in Docker, deploys, asks
+    /// you to approve what the version may do, and lets you talk to its agents. Every save is
+    /// deployed. Ctrl-C stops it and keeps its data.
+    Dev {
+        /// Removes this project's engine from this machine, with its data and its keys, and ends.
+        #[arg(long, conflicts_with = "connect")]
+        reset: bool,
+        /// Sends a connector's calls to a server of yours on this machine, such as
+        /// `crm=http://localhost:4000`. Repeat it for each connector.
+        #[arg(long, value_name = "CONNECTOR=ADDRESS")]
+        connect: Vec<String>,
+    },
+    /// The apps that talk to the project `aikuora dev` runs.
+    Apps {
+        #[command(subcommand)]
+        command: AppsCommand,
+    },
+    /// The real keys the project `aikuora dev` runs uses.
+    Keys {
+        #[command(subcommand)]
+        command: KeysCommand,
+    },
     /// Lists a project's newest agent sessions, newest first: each one's id, agent, state and
     /// when it was opened.
     Sessions {
@@ -129,17 +155,33 @@ fn positioned(matches: &ArgMatches, id: &str, values: Vec<String>) -> Vec<(usize
     positions.into_iter().flatten().zip(values).collect()
 }
 
+#[derive(Subcommand)]
+enum AppsCommand {
+    /// Lets an app of yours sign you in and talk to your agents, while `aikuora dev` runs, and writes
+    /// the settings it needs to a file only you can read.
+    Add {
+        /// The app's address, such as `http://localhost:3000`.
+        address: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum KeysCommand {
+    /// Sets the real key of a connector or a model provider, while `aikuora dev` runs: its calls then
+    /// go to its real address. The key comes from standard input, or a hidden prompt.
+    Set {
+        /// The connector's name, or the kind of model provider: `anthropic` or `openai`.
+        name: String,
+    },
+}
+
 /// Runs the command the arguments name.
 async fn run(arguments: Arguments, matches: &ArgMatches) -> anyhow::Result<commands::Done> {
     match arguments.command {
         Command::Init { folder, template } => {
             let folder = folder.unwrap_or_else(|| PathBuf::from("."));
-            let template = match &template {
-                None => commands::Requested::Default,
-                Some(None) => commands::Requested::Ask,
-                Some(Some(name)) => commands::Requested::Named(name),
-            };
-            commands::init(&folder, template).await
+            let named = template.as_ref().and_then(Option::as_deref);
+            commands::init(&folder, template.is_some(), named).await
         }
         Command::Login { operator } => commands::login(&operator),
         Command::Logout { operator } => commands::logout(&operator),
@@ -164,6 +206,13 @@ async fn run(arguments: Arguments, matches: &ArgMatches) -> anyhow::Result<comma
             let folder = folder.unwrap_or_else(|| PathBuf::from("aikuora"));
             commands::deploy(&folder, platform.as_deref(), project.as_deref()).await
         }
+        Command::Dev { reset, connect } => commands::dev(reset, &connect).await,
+        Command::Apps {
+            command: AppsCommand::Add { address },
+        } => commands::add_app(&address).await,
+        Command::Keys {
+            command: KeysCommand::Set { name },
+        } => commands::set_key(&name).await,
         Command::Sessions {
             limit,
             platform,

@@ -60,6 +60,7 @@ secret needs a restart:
 | `AIKUORA_CLIENT_SECRET` | The app's client secret at the provider |
 | `AIKUORA_APP_SECRET` | The secret the project admin was shown |
 | `PORT` | The port it listens on, `8080` when not set |
+| `HOST` | Optional: the address it listens at, as `127.0.0.1` for this machine alone; every one when not set |
 | `NOTES_ADDRESS` | Optional, the app's own: its address as a browser reaches it, https, or http only on this machine. `http://localhost:<PORT>` when not set, so a hosted app sets it |
 
 With Node 22.18 or later, from `apps/web/`, one command builds the pages and starts the server:

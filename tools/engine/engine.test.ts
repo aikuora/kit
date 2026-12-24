@@ -55,6 +55,14 @@ describe("engine.sh contracts", () => {
     expect(result.stderr).toContain("contracts/engine/platform.openapi.json: differs");
   });
 
+  it("compares the Compose file with the one the engine runs from, and not the release's list", () => {
+    const copies = { ...COPIES, "compose.yaml": "services: {}\n", "images.json": "{}\n" };
+    const root = repository(copies, COPIES);
+    expect(contracts(root).stderr).toContain("contracts/engine/compose.yaml: the engine at");
+    write(join(root, "target/engine/deploy/dev"), { "compose.yaml": copies["compose.yaml"] });
+    expect(contracts(root).status).toBe(0);
+  });
+
   it("fails on a copy of a file the checkout lacks", () => {
     const result = contracts(repository({ "sealed.schema.json": CONTRACT }, COPIES));
     expect(result.status).toBe(1);

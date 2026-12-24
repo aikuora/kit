@@ -322,6 +322,7 @@ export async function startApp(
   const config: Config = {
     address: new URL(address),
     port: 0,
+    host: undefined,
     platform: platform.address,
     project: PROJECT,
     issuer: new URL(provider_.issuer),

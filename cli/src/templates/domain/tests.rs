@@ -95,8 +95,7 @@ fn the_answer_names_each_file_and_the_next_commands() {
     assert_eq!(
         created(Path::new("."), &name, &files),
         "Created aikuora from the notes template:\n  aikuora/index.ts\n  aikuora/package.json\nNext:\n  \
-         pnpm --dir aikuora install\n  aikuora login --operator <address>\n  \
-         aikuora projects create <name> --oidc <issuer> --client-id <id>\n  aikuora deploy\n"
+         aikuora dev\n"
     );
     let elsewhere = created(Path::new("acme"), &name, &files);
     assert!(
@@ -104,7 +103,7 @@ fn the_answer_names_each_file_and_the_next_commands() {
             "Created acme/aikuora from the notes template:\n  acme/aikuora/index.ts\n"
         )
     );
-    assert!(elsewhere.contains("Next:\n  cd acme\n  pnpm --dir aikuora install\n"));
+    assert!(elsewhere.contains("Next:\n  cd acme\n  aikuora dev\n"));
 }
 
 #[test]

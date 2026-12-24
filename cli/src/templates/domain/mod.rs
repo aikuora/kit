@@ -174,12 +174,7 @@ pub fn created(folder: &Path, template: &TemplateName, files: &[FilePath]) -> St
     if folder != Path::new(".") {
         let _ = writeln!(text, "  cd {}", shell_word(&folder.display().to_string()));
     }
-    text.push_str(
-        "  pnpm --dir aikuora install\n  \
-         aikuora login --operator <address>\n  \
-         aikuora projects create <name> --oidc <issuer> --client-id <id>\n  \
-         aikuora deploy\n",
-    );
+    text.push_str("  aikuora dev\n");
     text
 }
 

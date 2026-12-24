@@ -6,6 +6,7 @@ use std::time::Duration;
 use link::Link;
 
 use crate::deploy::{self, PlatformApi, Pnpm, Sleep};
+use crate::dev;
 use crate::projects::{self, HpkeSealer, LocalFiles, NewProject, OperationApi, TerminalSecrets};
 use crate::session::{self, ConfigFolder, Session, SystemKeychain, TerminalPrompt};
 use crate::templates::{
@@ -34,19 +35,13 @@ impl Done {
     }
 }
 
-/// The template `aikuora init` was asked for, its name not yet checked.
-pub enum Requested<'a> {
-    Default,
-    Ask,
-    Named(&'a str),
-}
-
-/// Copies the template's folders into `folder`, or lists the templates.
-pub async fn init(folder: &Path, template: Requested<'_>) -> anyhow::Result<Done> {
-    let pick = match template {
-        Requested::Default => Pick::Default,
-        Requested::Ask => Pick::Ask,
-        Requested::Named(name) => Pick::Named(TemplateName::parse(name)?),
+/// Copies a template into `folder`'s new `aikuora/`, or lists them all: the default one unless
+/// `chosen`, and then the one `named`, or the one picked from the list.
+pub async fn init(folder: &Path, chosen: bool, named: Option<&str>) -> anyhow::Result<Done> {
+    let pick = match named {
+        Some(name) => Pick::Named(TemplateName::parse(name)?),
+        None if chosen => Pick::Ask,
+        None => Pick::Default,
     };
     let ports = templates::Ports {
         templates: GitHubArchive::new(Link::new(templates::BASE)?),
@@ -137,6 +132,46 @@ pub async fn deploy(
         text: deploy::answer(&version),
         success: deploy::runs(&version),
     })
+}
+
+/// Runs the project in the current folder on this machine until it is stopped, or removes its engine.
+pub async fn dev(reset: bool, connect: &[String]) -> anyhow::Result<Done> {
+    if reset {
+        dev::reset(Path::new(PROJECT_FOLDER)).await?;
+        return Ok(Done::success(
+            "Removed this project's local engine, with its data and its keys. Your code is as it was.\n".to_owned(),
+        ));
+    }
+    let given = connect.iter().map(|text| dev::Origin::given(text));
+    let given = given.collect::<Result<_, _>>()?;
+    dev::dev(Path::new(PROJECT_FOLDER), given).await?;
+    Ok(Done::success(String::new()))
+}
+
+/// Lets the developer's own app at `address` talk to the project that runs here.
+pub async fn add_app(address: &str) -> anyhow::Result<Done> {
+    let file = dev::add_app(Path::new(PROJECT_FOLDER), address).await?;
+    Ok(Done::success(format!(
+        "The app at {address} may sign you in and talk to your agents. Its settings are in\n  {}\n\
+         They hold its secrets: start it with them, as with node --env-file, and keep them out of its \
+         code. A sign-in comes back to {}/callback.\n",
+        file.display(),
+        address.trim_end_matches('/')
+    )))
+}
+
+/// Sets the real key of a connector, or of a kind of model provider, in the engine that runs here.
+pub async fn set_key(name: &str) -> anyhow::Result<Done> {
+    let read = |name: &str| {
+        projects::typed(&format!("Key of {name}"))?
+            .ok_or_else(|| anyhow::anyhow!("no key was given on standard input"))
+    };
+    dev::set_key(Path::new(PROJECT_FOLDER), name, read).await?;
+    Ok(Done::success(format!(
+        "Set. From now on calls to {name} go to its real address with this key, and may cost money.\n\
+         The key is only in this project's local engine. Any program on this machine can sign in to that \
+         engine as you and use it; aikuora dev --reset deletes it.\n"
+    )))
 }
 
 /// What reading traces takes: the operation API through `link`, and the project's files.

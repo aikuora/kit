@@ -14,6 +14,13 @@ tasks:
     options:
       cache: false
 
+  # Builds the engine's images from that clone, for the test of `aikuora dev`.
+  images:
+    command: 'sh engine.sh images'
+    deps: ['~:fetch']
+    options:
+      cache: false
+
   # Builds and starts the engine, and prints how to sign in.
   up:
     command: 'sh engine.sh up'

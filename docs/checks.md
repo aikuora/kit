@@ -42,7 +42,7 @@ on what its row says.
 | `test` | a failing unit or contract test of `cli`, `link`, `protocol`, `schema` and `keys`, built with every feature so `link`'s TLS tests run, or a fixture test of the checks: each check judges a passing fixture and one fixture per violation it rejects, with this repository's own configuration. A contract test reads a copy in `contracts/engine/`: `cli`'s wire types against the examples of the APIs it calls, and `protocol`'s `Sealed` against the sealed format's schema. The end-to-end test runs apart, in `e2e` ([below](#the-end-to-end-test)) |
 | `engine-test` | a failing test of `engine.sh contracts` |
 | `packages-test` | a failing test of the Node checks in `tools/packages`, or of the evaluation with a coding agent in `tools/evaluation`, with Vitest |
-| `contracts` | a copy in `contracts/engine/` that differs by one byte from the file of the same name in the engine's `contracts/external/` at the commit `tools/engine/engine.sh` pins, or a copy of a file that commit lacks; `engine:fetch` first clones that commit into `target/engine`, from the network the first time |
+| `contracts` | a copy in `contracts/engine/` that differs by one byte from the file of the same name in the engine's `contracts/external/` at the commit `tools/engine/engine.sh` pins, or a copy of a file that commit lacks; `compose.yaml` is compared with its `deploy/dev/compose.yaml`, and `images.json`, which the engine's release publishes and `engine.sh released` copies, with nothing; `engine:fetch` first clones that commit into `target/engine`, from the network the first time |
 
 Every check judges the files git tracks or would track, so it skips what `.gitignore` leaves out:
 `target/`, where the engine's checkout lives, `node_modules/`, moon's cache, and what the SDKs and
@@ -88,7 +88,9 @@ Chromium, are left to `check` and the pull request, like the notes web app's tes
 
 ## The end-to-end test
 
-`moon run repo:e2e` runs `cli/tests/e2e_deploy.rs` against the engine at the commit
+`moon run repo:e2e` runs two tests, one after the other. `cli/tests/e2e_dev.rs` plays a developer with
+`aikuora dev`: the starter and the notes template, with the published `@aikuora/sdk`, on the engine's images that `engine:images`
+builds from the pinned commit. `cli/tests/e2e_deploy.rs` runs against the engine at the commit
 `tools/engine/engine.sh` pins, which `engine:fetch` checks out first, in Docker under a Compose
 project of its own, `kit-e2e-<pid>`, removed when the test ends: `aikuora` signs in as the engine's
 operator, creates a project that trusts the engine's Dex, deploys the end-to-end project three times

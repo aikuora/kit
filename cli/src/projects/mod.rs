@@ -9,9 +9,9 @@ mod domain;
 mod ports;
 
 pub use adapters::files::LocalFiles;
-pub use adapters::hpke::HpkeSealer;
+pub use adapters::hpke::{HpkeSealer, seal};
 pub use adapters::operation::OperationApi;
-pub use adapters::prompt::TerminalSecrets;
+pub use adapters::prompt::{TerminalSecrets, typed};
 pub use application::{Ports, ProjectsError, create, project_id};
 pub use domain::{NewProject, pair};
-pub use ports::{Files, PortError};
+pub use ports::{Files, PortError, Sealing};

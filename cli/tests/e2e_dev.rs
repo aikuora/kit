@@ -61,6 +61,13 @@ impl Project {
                 copy(&example.join(part), &project.folder.join(part))?;
             }
         }
+        // Where Node and pnpm come from proto, they run only in a folder that says which ones.
+        let pinned = std::fs::read_to_string(repository().join(".prototools"))?;
+        let tools = pinned
+            .lines()
+            .filter(|line| line.starts_with("node =") || line.starts_with("pnpm ="))
+            .fold(String::new(), |tools, line| tools + line + "\n");
+        std::fs::write(project.folder.join(".prototools"), tools)?;
         Ok(project)
     }
 

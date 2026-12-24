@@ -138,6 +138,19 @@ describe("the examples", () => {
     });
   });
 
+  test("run even when the project does not use them, as the model with its two settings", async () => {
+    const entry = `import { agent, project } from "@aikuora/sdk";
+import { careful } from "./models/careful.ts";
+const words = { description: "Keeps the calendar", instructions: "Keep the calendar." };
+export default project({ tools: [], agents: [agent({ name: "one", ...words, model: careful, tools: [] })] });`;
+    const files = whole().filter(({ path }) => path !== "index.ts");
+    const folder = projectOf([...files, { path: "index.ts", text: entry }]);
+    const { manifest } = await served(folder, () => ({ status: 500, body: "" }));
+    expect(JSON.parse(manifest())).toMatchObject({
+      models: [{ name: "careful", reasoning: "high", output: 16_000 }],
+    });
+  });
+
   test("run: each tool sends the call its page describes, and fails with a reason", async () => {
     const sent: string[] = [];
     let status = 201;

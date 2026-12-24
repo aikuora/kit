@@ -1,5 +1,6 @@
 {
   "sdks/typescript/sdk": "0.1.0",
   "sdks/typescript/client": "0.1.0",
-  "packages/ui": "0.3.1"
+  "packages/ui": "0.3.1",
+  "cli": "0.0.0"
 }

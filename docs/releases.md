@@ -17,9 +17,7 @@ that ties it to the run that built it.
 
 The repository variable `RELEASES` is `on` since 0.1.0 of both SDKs; with any other value nothing is
 released, and a change merged meanwhile ships in the next release. [Turning releases
-on](#turning-releases-on) says how they started. The command line has no entry in release-please's
-configuration before the engine's first release, whose images it starts: the change that writes their
-digests to [`images.json`](../contracts/engine/images.json) adds it.
+on](#turning-releases-on) says how they started.
 
 ## From a merged change to a published version
 
@@ -122,7 +120,7 @@ changelog would list nothing gets no release.
 manifest version that has no tag here as a release made before, and proposes the version after it
 from every commit here that touches the package's folder. A package never released therefore
 starts at `0.0.0` with `initial-version` set to `0.1.0`, which release-please gives the first
-release of a package at 0.0.0, as both SDKs did.
+release of a package at 0.0.0: the command line does, as both SDKs did.
 
 The examples name the SDKs' first versions: both name `@aikuora/sdk` `^0.1.0`, and the notes
 example's web app `@aikuora/client` `^0.1.0`. A fresh copy of either installs once they are

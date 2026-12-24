@@ -73,7 +73,7 @@ mod tests {
     fn release(programs: &[&str]) -> String {
         let images = programs.iter().map(|program| {
             let image = json!({
-                "image": format!("ghcr.io/aikuora/engine-{program}:0.1.0"),
+                "image": format!("registry.example/{program}"),
                 "digest": format!("sha256:{}", "0".repeat(64)),
                 "platforms": ["linux/amd64", "linux/arm64"],
             });
@@ -86,7 +86,7 @@ mod tests {
     fn every_image_is_named_by_its_digest_or_none_is() {
         let images = Images::listed(&release(&PROGRAMS)).unwrap();
         for (setting, image) in images.settings() {
-            assert!(image.contains(":0.1.0@sha256:"), "{setting} {image}");
+            assert!(image.contains("@sha256:"), "{setting} {image}");
         }
         assert_eq!(images.settings().count(), PROGRAMS.len());
         assert_eq!(Images::listed(&release(&PROGRAMS[1..])), None);

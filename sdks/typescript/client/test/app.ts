@@ -3,6 +3,7 @@
 // says how it ended. It keeps what it was sent, so a test sees which answer reached it.
 
 import { createHash } from "node:crypto";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { PROJECT, SESSION, SESSIONS, json, kept, platform, streaming } from "./platform.ts";
 import { addNote } from "./trees.ts";
@@ -16,6 +17,8 @@ export const SETTINGS = {
 };
 
 const HOUR = 3600;
+/** What the write sends: a text that ends with a character no one sees, which turns what follows it. */
+const TEXT = "Demo\u202E";
 
 function encoded(value: unknown): string {
   return Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -26,12 +29,15 @@ function pairOf(authorization: string | undefined): string {
   return Buffer.from((authorization ?? "").replace("Basic ", ""), "base64").toString();
 }
 
-/** A provider that signs in whoever the browser sends; its ID tokens last `lifetime` seconds. */
+/**
+ * A provider that signs in whoever the browser sends; its ID tokens last `lifetime` seconds, and it
+ * renews none once `over`.
+ */
 export async function standInProvider(
   lifetime = HOUR,
-): Promise<{ issuer: string; renewed: number }> {
+): Promise<{ issuer: string; renewed: number; over: boolean }> {
   const asked = new Map<string, { nonce: string; challenge: string }>();
-  const provider = { issuer: "", renewed: 0 };
+  const provider = { issuer: "", renewed: 0, over: false };
   const tokens = (nonce?: string) => {
     const now = Math.floor(Date.now() / 1000);
     const claims = {
@@ -44,6 +50,23 @@ export async function standInProvider(
     const signed = `${encoded({ alg: "RS256" })}.${body}.${encoded("signature")}`;
     const access = { access_token: "of-the-provider", token_type: "Bearer" };
     return { ...access, id_token: signed, refresh_token: "renews" };
+  };
+  const trade = (request: IncomingMessage, response: ServerResponse, form: URLSearchParams) => {
+    const { AIKUORA_CLIENT_ID: id, AIKUORA_CLIENT_SECRET: secret } = SETTINGS;
+    if (decodeURIComponent(pairOf(request.headers.authorization)) !== `${id}:${secret}`) {
+      return json(response, 401, { error: "invalid_client" });
+    }
+    if (form.get("grant_type") === "refresh_token") {
+      if (provider.over) return json(response, 400, { error: "invalid_grant" });
+      provider.renewed += 1;
+      return json(response, 200, tokens());
+    }
+    const verifier = createHash("sha256").update(form.get("code_verifier") ?? "");
+    const from = asked.get(form.get("code") ?? "");
+    if (from === undefined || verifier.digest("base64url") !== from.challenge) {
+      return json(response, 400, { error: "invalid_grant" });
+    }
+    return json(response, 200, tokens(from.nonce));
   };
   provider.issuer = await platform((request, response, text) => {
     const { pathname, searchParams } = new URL(request.url ?? "", provider.issuer);
@@ -62,76 +85,87 @@ export async function standInProvider(
       const back = `${read("redirect_uri")}?code=code&state=${read("state")}`;
       return void response.writeHead(302, { location: back }).end();
     }
-    const form = new URLSearchParams(text);
-    const { AIKUORA_CLIENT_ID: id, AIKUORA_CLIENT_SECRET: secret } = SETTINGS;
-    if (decodeURIComponent(pairOf(request.headers.authorization)) !== `${id}:${secret}`) {
-      return json(response, 401, { error: "invalid_client" });
-    }
-    if (form.get("grant_type") === "refresh_token") {
-      provider.renewed += 1;
-      return json(response, 200, tokens());
-    }
-    const verifier = createHash("sha256").update(form.get("code_verifier") ?? "");
-    const from = asked.get(form.get("code") ?? "");
-    if (from === undefined || verifier.digest("base64url") !== from.challenge) {
-      return json(response, 400, { error: "invalid_grant" });
-    }
-    return json(response, 200, tokens(from.nonce));
+    return trade(request, response, new URLSearchParams(text));
   });
   return provider;
 }
 
-/** The platform of a project whose agent asks for one write, and the answers it was given. */
-export async function standInPlatform(): Promise<{ address: string; answers: unknown[] }> {
-  const answers: unknown[] = [];
-  const tree = addNote("Demo");
-  const routes = `/v1/projects/${PROJECT}`;
+/** What the platform kept of the session: a write that waits and, once it `ended`, what followed. */
+function eventsOf(ended: string | undefined): Record<string, unknown>[] {
+  const call = { tool_call_id: "t1/a1/c1" };
   const before = [
     { type: "message", id: SESSION, text: "Add the demo" },
-    { type: "tool_waiting", tool_call_id: "t1/a1/c1", approval_id: APPROVAL, tree },
+    { type: "tool_waiting", ...call, approval_id: APPROVAL, tree: addNote(TEXT) },
   ];
-  const after = (approved: boolean) => [
-    approved
-      ? { type: "tool_result", tool_call_id: "t1/a1/c1", state: "succeeded", output: {} }
-      : {
-          type: "tool_result",
-          tool_call_id: "t1/a1/c1",
-          state: "failed",
-          error: { code: "rejected", parameters: {} },
-        },
-    { type: "answer", text: approved ? "Added <b>it</b>." : "I did not add it.", finish: "stop" },
+  if (ended === undefined) return before;
+  const approved = ended === "approved";
+  const result = approved
+    ? { state: "succeeded", output: {} }
+    : { state: "failed", error: { code: ended, parameters: {} } };
+  const text = approved ? "Added <b>it</b>." : "I did not add it.";
+  return [
+    ...before,
+    { type: "tool_result", ...call, ...result },
+    { type: "answer", text, finish: "stop" },
     { type: "turn_ended", reason: "answered" },
   ];
-  let approved: boolean | undefined;
-  const address = await platform((request, response, text) => {
-    const { method, url, headers } = request;
-    if (url === `${routes}/token`) {
-      const { AIKUORA_CLIENT_ID: id, AIKUORA_APP_SECRET: secret } = SETTINGS;
-      const known = pairOf(headers.authorization) === `${id}:${secret}`;
-      return json(response, known ? 200 : 401, {
-        error: "invalid_client",
-        access_token: "of-the-platform",
-        issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
-        token_type: "Bearer",
-        expires_in: HOUR,
-      });
+}
+
+/**
+ * The platform of a project whose agent asks for one write, and the answers it was given; its tokens
+ * last `lifetime` seconds. Once `expired`, it refuses any answer.
+ */
+export async function standInPlatform(
+  lifetime = HOUR,
+): Promise<{ address: string; answers: unknown[]; expired: boolean }> {
+  const stood = { address: "", answers: [] as unknown[], expired: false };
+  const project = `/v1/projects/${PROJECT}`;
+  const approval = `${project}/approvals/${APPROVAL}`;
+  const tree = addNote(TEXT);
+  let ended: string | undefined;
+  type Route = (response: ServerResponse, text: string, request: IncomingMessage) => void;
+  const token: Route = (response, _, { headers }) => {
+    const { AIKUORA_CLIENT_ID: id, AIKUORA_APP_SECRET: secret } = SETTINGS;
+    if (pairOf(headers.authorization) !== `${id}:${secret}`) {
+      return json(response, 401, { error: "invalid_client" });
     }
-    if (headers.authorization !== "Bearer of-the-platform") return json(response, 401, {});
-    if (url === SESSIONS) {
-      const known = (JSON.parse(text) as { agent: string }).agent === "planner";
-      return json(response, known ? 201 : 404, { id: SESSION });
+    return json(response, 200, {
+      access_token: "of-the-platform",
+      issued_token_type: "urn:ietf:params:oauth:token-type:access_token",
+      token_type: "Bearer",
+      expires_in: lifetime,
+    });
+  };
+  const answer: Route = (response, text) => {
+    if (stood.expired) {
+      ended = "expired";
+      return json(response, 409, { error: "the approval expired" });
     }
-    if (url === `${SESSIONS}/${SESSION}/messages`) return json(response, 202, { seq: 1 });
-    if (url === `${routes}/approvals/${APPROVAL}/answer` && method === "POST") {
-      const answer = JSON.parse(text) as { node: string };
-      answers.push(answer);
-      approved = answer.node === "approve";
-      return json(response, 200, { id: APPROVAL, state: "approved", tree });
-    }
+    const given = JSON.parse(text) as { node: string };
+    stood.answers.push(given);
+    ended = given.node === "approve" ? "approved" : "rejected";
+    return json(response, 200, { id: APPROVAL, state: ended, tree });
+  };
+  const routes: Record<string, Route> = {
+    [SESSIONS]: (response, text) => {
+      const { agent } = JSON.parse(text) as { agent: string };
+      json(response, agent === "planner" ? 201 : 404, { id: SESSION });
+    },
+    [`${SESSIONS}/${SESSION}/messages`]: (response) => json(response, 202, { seq: 1 }),
+    [approval]: (response) =>
+      json(response, 200, { id: APPROVAL, state: ended ?? "pending", tree }),
+    [`${approval}/answer`]: answer,
+  };
+  const stream: Route = (response, _, { headers }) => {
     streaming(response);
-    const events = approved === undefined ? before : [...before, ...after(approved)];
     const seen = Number(headers["last-event-id"]);
-    events.forEach((event, at) => at >= seen && response.write(kept(at + 1, event)));
+    eventsOf(ended).forEach((event, at) => at >= seen && response.write(kept(at + 1, event)));
+  };
+  stood.address = await platform((request, response, text) => {
+    const { url = "", headers } = request;
+    if (url === `${project}/token`) return token(response, text, request);
+    if (headers.authorization !== "Bearer of-the-platform") return json(response, 401, {});
+    return (routes[url] ?? stream)(response, text, request);
   });
-  return { address, answers };
+  return stood;
 }

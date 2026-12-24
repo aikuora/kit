@@ -125,7 +125,8 @@ turn. `…` stands for a name of yours.
 | `provider_failed` with `model_not_found` | The `id` is wrong, or the model was retired. Use a current one |
 | `provider_failed` with `rate_limited` | The provider asks you to slow down. Wait, and try again |
 | `output_limit` | The answer was cut. Raise `output` |
-| `too_many_tool_calls` | The model keeps calling tools. Say in `instructions` when to stop |
+| `too_many_answers` | The model went on calling tools, 16 answers in a row. Say in `instructions` when to stop |
+| `too_many_tool_calls` | One answer asked for more than 16 calls, so none ran. Ask in `instructions` for fewer at a time |
 | `not_offered` | The model asked for a tool this agent does not have. Add it to the agent's `tools` |
 
 ## Every other name for agents

@@ -29,6 +29,7 @@ const FENCE = /^```(\S*)(?: (\S+))?\n([\s\S]*?)^```$/gm;
 const PATH = /^\/\/ (\S+\.[a-z]+)\n/;
 const INLINE = /`([^`\n]+)`/g;
 const WORD = /^[A-Za-z_$][\w$]*$/;
+const DOTTED = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+$/;
 /** Where a quoted message holds a name or a number of the reader's own. */
 const BLANK = "…";
 
@@ -52,6 +53,11 @@ function inlineOf(page: string): string[] {
 /** Each single word `page` writes as code, such as a name the package exports. */
 export function wordsOf(page: string): string[] {
   return [...new Set(inlineOf(page).filter((text) => WORD.test(text)))];
+}
+
+/** Each name with dots `page` writes as code: a method, a host or a file. */
+export function dottedOf(page: string): string[] {
+  return [...new Set(inlineOf(page).filter((text) => DOTTED.test(text)))];
 }
 
 /** Each message in the first column of `page`'s table of errors, by the parts that never change. */

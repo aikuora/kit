@@ -175,6 +175,7 @@ there.
 | `the input of … is not valid: …` | The model gave a wrong input. Say in `description` what you expect |
 | `the tool stopped with an error` | The code failed, or threw an `Error`. Throw a text that says why |
 | `the tool ran past its time limit` | Make fewer calls, or do less in one run |
+| `the tool ran past its memory limit` | Ask the system for less at once, and return only what the model needs |
 | `no_grant` | Nobody approved what this version may do. Ask a person to approve it |
 | `rejected` | A person said no. Nothing was sent. Do not try again on your own |
 | `expired` | Nobody answered in time. Nothing was sent |

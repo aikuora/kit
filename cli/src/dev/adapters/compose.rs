@@ -137,10 +137,17 @@ impl Compose<'_> {
         Ok(())
     }
 
-    /// Stops the engine and keeps its data. Parts of it that do not end when asked are given two
+    /// Stops the engine and keeps its containers, with what they printed, and its data. Parts of it that do not end when asked are given two
     /// seconds instead of ten: they keep nothing that PostgreSQL has not already written.
     pub async fn stop(&self) -> Result<(), ComposeError> {
         self.run(&["stop", "--timeout", "2"]).await?;
+        Ok(())
+    }
+
+    /// Stops the engine, keeps its data, which is in its volumes, and gives back its networks: Docker
+    /// has room for few, and a project that is not running needs none.
+    pub async fn rest(&self) -> Result<(), ComposeError> {
+        self.run(&["down", "--timeout", "2"]).await?;
         Ok(())
     }
 

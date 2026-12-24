@@ -90,6 +90,9 @@ impl Run<'_> {
     /// answered in the app.
     fn show(&mut self, session: &str, kept: &Kept) {
         let text = shown(&kept.event);
+        if matches!(kept.event, Event::ToolResult { .. }) && self.waiting.settled(session) {
+            self.ask_calls_again();
+        }
         if self.session() != Some(session) {
             self.show_app(session, &text);
             if let Event::ToolWaiting { approval_id, .. } = &kept.event {
@@ -102,16 +105,9 @@ impl Run<'_> {
         if !(self.terminal.person() && matches!(kept.event, Event::Message { .. })) {
             self.terminal.write(&text);
         }
-        match &kept.event {
-            waiting @ Event::ToolWaiting { .. } => {
-                self.waiting.push(waiting.clone());
-                self.ask_call(waiting);
-            }
-            Event::ToolResult { .. } => {
-                self.waiting.clear();
-                self.desk.settle_calls();
-            }
-            _ => {}
+        if matches!(kept.event, Event::ToolWaiting { .. }) {
+            self.waiting.wait(session, &kept.event);
+            self.ask_call(&kept.event);
         }
     }
 

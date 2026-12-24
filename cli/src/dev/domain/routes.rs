@@ -87,11 +87,12 @@ impl Routes {
         self.places.get(connector)?.said(connector, host)
     }
 
-    /// The developer's own server that `connector`'s calls go to.
-    pub fn given(&self, connector: &str) -> Option<&Origin> {
-        match self.places.get(connector)? {
-            Place::Given(origin) => Some(origin),
-            _ => None,
+    /// Where the calls of `name`, a connector or a kind of model provider whose key is set, go with
+    /// that key, in words.
+    pub fn key_goes(&self, name: &str) -> String {
+        match self.places.get(name) {
+            Some(Place::Given(origin)) => format!("your own server at {origin}"),
+            _ => "its real address".to_owned(),
         }
     }
 }
@@ -210,6 +211,10 @@ mod tests {
         let said = routes.said("mail", "mail.example").unwrap();
         assert!(said.contains("mail.example itself"), "{said}");
         assert_eq!(routes.said("mail", "old.example"), None, "another host");
+        assert_eq!(routes.key_goes("mail"), "its real address");
+        assert_eq!(routes.key_goes("openai"), "its real address");
+        let own = "your own server at http://localhost:3000";
+        assert_eq!(routes.key_goes("crm"), own);
         assert_eq!(routes.said("gone", "gone.example"), None);
         let kept = serde_json::to_string(&routes).unwrap();
         assert_eq!(serde_json::from_str::<Routes>(&kept).unwrap(), routes);

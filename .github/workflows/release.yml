@@ -100,8 +100,11 @@ jobs:
         run: |
           version=$(sh tools/release/build.sh version)
           test "cli-v$version" = "$TAG"
-          # Without its images' digests the command would have no engine to start.
-          jq --exit-status '.images | length > 0' contracts/engine/images.json
+          # Without its images' digests the command would have no engine to start, and with another
+          # release's than the pinned commit's, the suite would test an engine it does not start.
+          engine=$(jq --exit-status --raw-output .version contracts/engine/images.json)
+          sh tools/engine/engine.sh released "engine-v$engine"
+          git diff --exit-code contracts/engine/images.json
       - if: steps.tag.outputs.folder != ''
         env:
           TAG: ${{ steps.tag.outputs.tag }}

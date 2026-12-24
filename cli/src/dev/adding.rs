@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::domain::Origin;
-use super::starting::{Local, Reached};
+use super::starting::Local;
 use crate::govern::Credential;
 
 /// How often the run is asked whether it sends calls to the real system.
@@ -43,11 +43,16 @@ pub async fn set_key(
     let key = key.trim();
     anyhow::ensure!(!key.is_empty(), "no key was given");
     prepare(&local, name).await?;
-    enter(&reached, &named, (name, key)).await?;
-    Ok(match local.kept_routes()?.given(name) {
-        Some(origin) => format!("your own server at {origin}"),
-        None => "its real address".to_owned(),
-    })
+    let goes = local.kept_routes()?.key_goes(name);
+    for credential in named {
+        // From the first try on, the platform may hold the key even when it answers a failure, so
+        // the calls never go back to what answered them before.
+        let entered = reached.governance().enter(credential, key).await;
+        entered.map_err(|error| {
+            anyhow::anyhow!("{error}; the key of {name} may not be set, and calls to it already go to {goes}: run aikuora keys set {name} again")
+        })?;
+    }
+    Ok(goes)
 }
 
 /// What `name` names among `declared`, all of it one connector or model providers of one kind.
@@ -80,22 +85,6 @@ async fn prepare(local: &Local, name: &str) -> anyhow::Result<()> {
         local.keyed(name, false)?;
     }
     switched
-}
-
-/// Enters `key` for each of `named`. From the first try on, the platform may hold it even when it
-/// answers a failure, so the calls of `name` never go back to what answered them before.
-async fn enter(
-    reached: &Reached,
-    named: &[&Credential],
-    (name, key): (&str, &str),
-) -> anyhow::Result<()> {
-    for credential in named {
-        let entered = reached.governance().enter(credential, key).await;
-        entered.map_err(|error| {
-            anyhow::anyhow!("{error}; the key of {name} may not be set, and calls to it already go to its real address: run aikuora keys set {name} again")
-        })?;
-    }
-    Ok(())
 }
 
 /// Waits until the run sends the calls of `name` to where its real key belongs.

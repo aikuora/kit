@@ -1,3 +1,77 @@
 {
-  "images": {}
+  "version": "0.1.0",
+  "images": {
+    "conductor": {
+      "image": "ghcr.io/aikuora/engine-conductor",
+      "digest": "sha256:245124793667bd1ddc7dfbb0a18468090d156ee35a0fc191460db43f31cac02a",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "localUseOnly": false
+    },
+    "vault": {
+      "image": "ghcr.io/aikuora/engine-vault",
+      "digest": "sha256:ddd3405881f59a570613fefe73ade68b8c4d87dc91111207bbd265ced58f4f69",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "localUseOnly": false
+    },
+    "egress": {
+      "image": "ghcr.io/aikuora/engine-egress",
+      "digest": "sha256:ea32e6855ef164135a04d0905d3d8bc79bb284b02a48e74d869518abed7c5094",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "localUseOnly": false
+    },
+    "sandbox": {
+      "image": "ghcr.io/aikuora/engine-sandbox",
+      "digest": "sha256:0e6357631055c01ac3d6f6aeeeafbd4c1d69f4ff371368af7d78289d895d1871",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "localUseOnly": false
+    },
+    "model": {
+      "image": "ghcr.io/aikuora/engine-dev-model",
+      "digest": "sha256:f77cad7b3fa9e9a5bcc87e02b82ac4b594b0b074fe78230c534888f3b2e43c5a",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "localUseOnly": true
+    },
+    "issuer": {
+      "image": "ghcr.io/aikuora/engine-dev-issuer",
+      "digest": "sha256:c6491ac9a6706891156bf059b52164866227123bc095b1d3a1ca8ecc149bceab",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "localUseOnly": true
+    },
+    "keys": {
+      "image": "ghcr.io/aikuora/engine-dev-keys",
+      "digest": "sha256:1ad95a4b5600d67642c2e8f1a44de83f68ef173c1321220d635d8e624cb0c3d5",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "localUseOnly": true
+    },
+    "standin": {
+      "image": "ghcr.io/aikuora/engine-dev-standin",
+      "digest": "sha256:26ac9a13b06fd3e71611e278dc19066899acbe8b2b6ed4ce6793b1c1fcbe5ffe",
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "localUseOnly": true
+    }
+  }
 }

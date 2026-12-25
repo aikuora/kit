@@ -1,6 +1,6 @@
 {
   "name": "@aikuora/client",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Talk to the agents of an Aikuora Engine project from an app, as the end user it signed in, and draw with the app's own components what the platform shows a person to answer.",
   "license": "Apache-2.0",
   "repository": {

@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.1.0 (2026-12-25)
+
+
+### Features
+
+* add the command line, the SDKs and the examples ([#2](https://github.com/aikuora/kit/issues/2)) ([7f411df](https://github.com/aikuora/kit/commit/7f411df4449b8258e4520454feea28aefeb17785))
+* release the aikuora command with a shell installer ([#18](https://github.com/aikuora/kit/issues/18)) ([5702a4b](https://github.com/aikuora/kit/commit/5702a4b0f11e8ba84391f754670ab9ffc6289758))
+* run a project on this machine with aikuora dev ([#17](https://github.com/aikuora/kit/issues/17)) ([e4f16b0](https://github.com/aikuora/kit/commit/e4f16b044c17f45a5ce390214ba5ff8f791f9701))
+* start templates with a write, an app and a test system ([#9](https://github.com/aikuora/kit/issues/9)) ([2e93324](https://github.com/aikuora/kit/commit/2e9332402f61c033672d3cdef503bb064271916a))
+
+
+### Bug Fixes
+
+* give back a stopped project's Docker networks ([#20](https://github.com/aikuora/kit/issues/20)) ([7413938](https://github.com/aikuora/kit/commit/7413938c6035882e51868b3e446c03a28dab327d))
+* say where each call really goes in aikuora dev ([#19](https://github.com/aikuora/kit/issues/19)) ([a00120d](https://github.com/aikuora/kit/commit/a00120d5e31b05b268b484ed7639ed2b6fb54abc))
+* start afresh when a real model replaces the test model ([#24](https://github.com/aikuora/kit/issues/24)) ([3c4b34a](https://github.com/aikuora/kit/commit/3c4b34a5087cce72439d85e3ccb6e1e1d640925d))
+* start with Debian's Compose, and refuse one too old ([#26](https://github.com/aikuora/kit/issues/26)) ([4a68285](https://github.com/aikuora/kit/commit/4a682850d391d1696f2493b7c3c596b8f2ca9402))

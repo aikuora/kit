@@ -22,21 +22,30 @@ const CONTROL_PORT: &str = "8081";
 const AUTHORITY: &str = "keys/ca.pem";
 /// What `conductor-install` prints the operator's credential after.
 const CREDENTIAL: &str = "operator credential: ";
+/// The first Compose that reads the engine's file as it is meant: an earlier one ends a setting's
+/// default at its first brace, and `egress` does not start.
+const OLDEST: [u32; 3] = [2, 24, 7];
 
 #[derive(Debug, thiserror::Error)]
 pub enum ComposeError {
     #[error(
-        "Docker is not running, or not installed: aikuora dev runs the engine in Docker, with Compose 2.23.1 or later (https://docs.docker.com/get-started/get-docker/)"
+        "Docker is not running, or not installed: aikuora dev runs the engine in Docker, with Compose 2.24.7 or later (https://docs.docker.com/get-started/get-docker/)"
     )]
     NoDocker,
+    #[error(
+        "Docker Compose here is {0}, and aikuora dev needs 2.24.7 or later: update Docker (https://docs.docker.com/compose/install/)"
+    )]
+    Old(String),
     #[error("docker compose {command} failed:\n{output}")]
     Failed { command: String, output: String },
     #[error(
         "Docker cannot write in this project's folder: use a folder it shares, such as one in your home folder"
     )]
     NotShared,
-    #[error("the engine did not say {0}")]
-    Missing(&'static str),
+    #[error(
+        "the engine's first start did not say its operator credential, which is shown only once: run aikuora dev --reset, then aikuora dev"
+    )]
+    NoCredential,
 }
 
 /// One project's engine: its Compose project, its file and the settings the file reads.
@@ -46,7 +55,8 @@ pub struct Compose<'a> {
     pub settings: Vec<(String, String)>,
 }
 
-/// Whether Docker answers, asked before anything else so its absence is said plainly.
+/// Whether Docker answers and its Compose is one that can run the engine, asked before anything else
+/// so what is missing is said plainly.
 pub async fn available() -> Result<(), ComposeError> {
     let answered = Command::new("docker")
         .args(["info", "--format", "{{.ServerVersion}}"])
@@ -56,7 +66,34 @@ pub async fn available() -> Result<(), ComposeError> {
         .status()
         .await
         .is_ok_and(|status| status.success());
-    answered.then_some(()).ok_or(ComposeError::NoDocker)
+    let version = Command::new("docker")
+        .args(["compose", "version", "--short"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .await;
+    match version {
+        Ok(version) if answered && version.status.success() => {
+            let version = String::from_utf8_lossy(&version.stdout).trim().to_owned();
+            if old(&version) {
+                return Err(ComposeError::Old(version));
+            }
+            Ok(())
+        }
+        _ => Err(ComposeError::NoDocker),
+    }
+}
+
+/// Whether `version`, as Compose says it, is before the oldest that can run the engine. One that is
+/// not written as numbers, a build of its own, is not.
+fn old(version: &str) -> bool {
+    let numbers: Vec<u32> = version
+        .trim_start_matches('v')
+        .split(|character: char| !character.is_ascii_digit())
+        .take(OLDEST.len())
+        .map_while(|number| number.parse().ok())
+        .collect();
+    numbers.len() == OLDEST.len() && numbers.as_slice() < OLDEST.as_slice()
 }
 
 /// The address of this machine a container reaches it at and nothing else on its network does: the
@@ -162,11 +199,7 @@ impl Compose<'_> {
     pub async fn operator(&self) -> Result<String, ComposeError> {
         let logs = ["logs", "--no-log-prefix", "--no-color", "conductor-install"];
         let printed = self.run(&logs).await?;
-        printed
-            .lines()
-            .find_map(|line| line.strip_prefix(CREDENTIAL))
-            .map(|credential| credential.trim().to_owned())
-            .ok_or(ComposeError::Missing("its operator credential"))
+        credential(&printed).ok_or(ComposeError::NoCredential)
     }
 
     /// The address of `service`'s control port on this machine.
@@ -201,5 +234,38 @@ impl Compose<'_> {
             command: arguments.first().copied().unwrap_or_default().to_owned(),
             output: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         })
+    }
+}
+
+/// The operator's credential in what `conductor-install` printed. Compose 2.26, which Debian 13 has,
+/// starts each line with the code that clears it, even when told to use no color.
+fn credential(printed: &str) -> Option<String> {
+    printed
+        .lines()
+        .find_map(|line| line.split_once(CREDENTIAL))
+        .map(|(_, credential)| credential.trim().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_compose_that_reads_the_engines_file_is_used() {
+        for version in ["2.23.1", "v2.24.6", "2.24.6-desktop.1", "1.29.2"] {
+            assert!(old(version), "{version}");
+        }
+        for version in ["2.24.7", "2.26.1-4", "v2.40.0", "5.0.1", "dev", ""] {
+            assert!(!old(version), "{version}");
+        }
+    }
+
+    #[test]
+    fn the_credential_is_found_whatever_compose_puts_before_it() {
+        for before in ["", "\u{1b}[2K"] {
+            let printed = format!("{before}{CREDENTIAL}a-credential\n{before}It is shown once.\n");
+            assert_eq!(credential(&printed).as_deref(), Some("a-credential"));
+        }
+        assert_eq!(credential("nothing of it\n"), None);
     }
 }

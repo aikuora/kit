@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.1](https://github.com/aikuora/kit/compare/client-v0.1.0...client-v0.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* correct the guide on late answers and lost messages ([#16](https://github.com/aikuora/kit/issues/16)) ([e10aa7e](https://github.com/aikuora/kit/commit/e10aa7e1ef754528256be51fdc59a739ccf6cadf))
+* correct the guide's advice on a late answer and a lost message ([e10aa7e](https://github.com/aikuora/kit/commit/e10aa7e1ef754528256be51fdc59a739ccf6cadf))
+* ship the guide to an app that talks to an agent ([#12](https://github.com/aikuora/kit/issues/12)) ([f1f9736](https://github.com/aikuora/kit/commit/f1f97368642fa6523cd34ad5a272e8a3c0d78899))
+
 ## 0.1.0 (2026-12-23)
 
 

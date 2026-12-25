@@ -1,6 +1,6 @@
 {
   "name": "@aikuora/sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Write an Aikuora Engine project in TypeScript: its connectors, its tools, its agents with their models and providers, and the build that bundles them.",
   "license": "Apache-2.0",
   "repository": {

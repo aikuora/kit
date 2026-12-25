@@ -159,7 +159,7 @@ operation API answers no content, so none can be printed. A refusal is the platf
 for every command. Interface: `sessions`, `trace`, `listed`, `traced`, `Ports`, `Target`,
 `SessionId`, `MOST_SESSIONS` and the adapter `OperationApi`.
 
-**dev** runs the project in `aikuora/` on an engine of its own. It needs Docker, with Compose 2.23.1
+**dev** runs the project in `aikuora/` on an engine of its own. It needs Docker, with Compose 2.24.7
 or later, and the developer's Node and pnpm. Everything it keeps is in `aikuora/.aikuora/dev/`, which
 only its user reads and git ignores: the engine's Compose file, a copy of the engine's own; the
 installation's keys, which the engine's key maker writes; `state.json`, with the ports, the

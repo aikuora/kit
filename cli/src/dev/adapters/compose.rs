@@ -162,11 +162,7 @@ impl Compose<'_> {
     pub async fn operator(&self) -> Result<String, ComposeError> {
         let logs = ["logs", "--no-log-prefix", "--no-color", "conductor-install"];
         let printed = self.run(&logs).await?;
-        printed
-            .lines()
-            .find_map(|line| line.strip_prefix(CREDENTIAL))
-            .map(|credential| credential.trim().to_owned())
-            .ok_or(ComposeError::Missing("its operator credential"))
+        credential(&printed).ok_or(ComposeError::Missing("its operator credential"))
     }
 
     /// The address of `service`'s control port on this machine.
@@ -201,5 +197,28 @@ impl Compose<'_> {
             command: arguments.first().copied().unwrap_or_default().to_owned(),
             output: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         })
+    }
+}
+
+/// The operator's credential in what `conductor-install` printed. Compose 2.26, which Debian 13 has,
+/// starts each line with the code that clears it, even when told to use no color.
+fn credential(printed: &str) -> Option<String> {
+    printed
+        .lines()
+        .find_map(|line| line.split_once(CREDENTIAL))
+        .map(|(_, credential)| credential.trim().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_credential_is_found_whatever_compose_puts_before_it() {
+        for before in ["", "\u{1b}[2K"] {
+            let printed = format!("{before}{CREDENTIAL}a-credential\n{before}It is shown once.\n");
+            assert_eq!(credential(&printed).as_deref(), Some("a-credential"));
+        }
+        assert_eq!(credential("nothing of it\n"), None);
     }
 }

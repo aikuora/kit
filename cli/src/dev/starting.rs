@@ -2,6 +2,7 @@
 //! project, the developer as its project admin, and the terminal as an app of it.
 
 use std::collections::BTreeSet;
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
@@ -24,6 +25,9 @@ use crate::talk::{App, Talking};
 /// Names the engine's images in place of the published ones, `{name}` standing for each program's,
 /// so the command can be tested with an engine that is not published.
 const IMAGES: &str = "AIKUORA_DEV_ENGINE_IMAGES";
+
+/// The name of the file that keeps what a run shows, beside those of the project's programs.
+const TRANSCRIPT: &str = "dev";
 
 fn images() -> anyhow::Result<Images> {
     if let Ok(pattern) = std::env::var(IMAGES) {
@@ -137,6 +141,15 @@ impl Local {
     /// The file what the program `name` prints goes to.
     pub fn output(&self, name: &str) -> PathBuf {
         self.folder.output(name)
+    }
+
+    /// The file that keeps what this run shows, empty again at each run.
+    pub fn transcript(&self) -> anyhow::Result<File> {
+        Ok(self.folder.start_output(TRANSCRIPT)?)
+    }
+
+    pub fn transcript_path(&self) -> PathBuf {
+        self.output(TRANSCRIPT)
     }
 
     /// Where the run last kept that `egress` sends each call.

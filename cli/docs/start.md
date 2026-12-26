@@ -39,6 +39,8 @@ You get a folder named `aikuora/`. It holds a small project that works:
 | `agents/assistant.ts` | The agent: its model, and what it is told |
 | `index.ts` | The list of what the project has |
 
+It also leaves `AGENTS.md`, which tells a coding agent to read this guide.
+
 The system is `records.example`. It does not exist, so nothing you do here can reach a real one.
 
 ## 2. Run it

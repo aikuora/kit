@@ -29,6 +29,14 @@ const KEPT: &str = "AIKUORA_E2E_PROJECTS";
 /// The first start prepares the engine's database and keys, and installs the project's packages.
 const STARTED_WITHIN: Duration = Duration::from_secs(300);
 const ANSWERED_WITHIN: Duration = Duration::from_secs(60);
+/// Some of the variables that coding agents set for what they run (`cli/src/dev/domain/agents.rs`).
+const AGENT_MARKS: [&str; 5] = [
+    "AI_AGENT",
+    "CLAUDECODE",
+    "CODEX_THREAD_ID",
+    "CURSOR_AGENT",
+    "OPENCODE",
+];
 const CTRL_C: &str = "\u{3}";
 
 /// A copy of a template in a folder of its own, its engine removed with it when dropped.
@@ -77,6 +85,10 @@ impl Project {
         command
             .current_dir(&self.folder)
             .env("AIKUORA_DEV_ENGINE_IMAGES", IMAGES);
+        // The test plays a person, even when a coding agent runs it.
+        for mark in AGENT_MARKS {
+            command.env_remove(mark);
+        }
         command
     }
 
@@ -158,6 +170,17 @@ struct Dev {
 impl Dev {
     /// Runs it in a pseudo-terminal, which the system's own `script` makes.
     fn in_terminal(project: &Project) -> Result<Self> {
+        Self::started(Self::terminal(project))
+    }
+
+    /// Runs it in a pseudo-terminal that a coding agent opened.
+    fn in_an_agents_terminal(project: &Project) -> Result<Self> {
+        let mut command = Self::terminal(project);
+        command.env(AGENT_MARKS[0], "1");
+        Self::started(command)
+    }
+
+    fn terminal(project: &Project) -> Command {
         let binary = env!("CARGO_BIN_EXE_aikuora");
         let mut command = project.aikuora("script");
         if cfg!(target_os = "macos") {
@@ -165,7 +188,7 @@ impl Dev {
         } else {
             command.args(["-qec", &format!("{binary} dev"), "/dev/null"]);
         }
-        Self::started(command)
+        command
     }
 
     /// Runs it with a pipe as its standard input.
@@ -244,6 +267,7 @@ async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
     let connector = project.folder.join("aikuora/connectors/records.ts");
     let declared = std::fs::read_to_string(&connector)?;
     pipes_approve_nothing(&project)?;
+    an_agents_terminal_approves_nothing(&project)?;
     let mut dev = Dev::in_terminal(&project)?;
     let changes = dev.until("Approve these changes? [y/N] ", STARTED_WITHIN)?;
     for said in [
@@ -453,6 +477,32 @@ fn reset_removes_its_engine_alone(project: &Project, engine: &str) -> Result<()>
     ensure!(volumes.stdout.is_empty(), "its data remains");
     ensure!(!project.folder.join("aikuora/.aikuora/dev").exists());
     ensure!(project.folder.join("aikuora/tools/save.ts").is_file());
+    Ok(())
+}
+
+/// A coding agent that opens a terminal is no person either, and reads what happened in the file the
+/// run keeps, which nobody else may read.
+fn an_agents_terminal_approves_nothing(project: &Project) -> Result<()> {
+    let mut dev = Dev::in_an_agents_terminal(project)?;
+    let shown = dev.until("This waits for a person", STARTED_WITHIN)?;
+    ensure!(
+        shown.contains("A coding agent started this run: AI_AGENT"),
+        "{shown}"
+    );
+    dev.line("y")?;
+    dev.line("/approve")?;
+    let shown = dev.until("This waits for a person", ANSWERED_WITHIN)?;
+    ensure!(!shown.contains("Approved"), "{shown}");
+    let kept = project.folder.join("aikuora/.aikuora/dev/output/dev.log");
+    ensure!(kept.metadata()?.permissions().mode() & 0o077 == 0);
+    let kept = std::fs::read_to_string(kept)?;
+    for said in [
+        "The tool save wants to write",
+        "This waits for a person",
+        "> /approve\n",
+    ] {
+        ensure!(kept.contains(said), "{said:?} is not in: {kept}");
+    }
     Ok(())
 }
 

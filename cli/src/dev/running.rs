@@ -47,6 +47,7 @@ pub async fn dev(project: &Path, given: BTreeMap<String, Origin>) -> anyhow::Res
     compose::available().await?;
     let mut terminal = Terminal::open();
     let mut local = Local::open(project)?;
+    terminal.keep(local.transcript()?);
     local.beside.given = given;
     let mut programs = Programs::default();
     let started = tokio::select! {
@@ -217,6 +218,11 @@ impl<'a> Run<'a> {
         if self.terminal.person() {
             self.desk.ask(question);
         } else {
+            if let Some(mark) = self.terminal.agent() {
+                self.terminal.write(&format!(
+                    "A coding agent started this run: {mark} is set in its environment.\n"
+                ));
+            }
             self.terminal.write(ONLY_A_PERSON);
         }
     }

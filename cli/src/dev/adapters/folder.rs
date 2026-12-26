@@ -139,6 +139,21 @@ impl Folder {
         self.root.join(OUTPUT).join(format!("{name}.log"))
     }
 
+    /// The file of `name`'s output, empty and only this user's, to add to.
+    pub fn start_output(&self, name: &str) -> Result<File, FolderError> {
+        let path = self.output(name);
+        let start = || {
+            let mut options = OpenOptions::new();
+            File::create(&path)?;
+            private(&path, PRIVATE_FILE)?;
+            options.append(true).open(&path)
+        };
+        start().map_err(|error| FolderError::Unusable {
+            path: path.clone(),
+            error,
+        })
+    }
+
     fn read<T: DeserializeOwned>(&self, name: &str) -> Result<Option<T>, FolderError> {
         let path = self.root.join(name);
         match fs::read_to_string(&path) {

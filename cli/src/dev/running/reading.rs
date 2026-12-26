@@ -102,7 +102,7 @@ impl Run<'_> {
             return;
         }
         // What was typed is on the screen already.
-        if !(self.terminal.person() && matches!(kept.event, Event::Message { .. })) {
+        if !(self.terminal.echoes() && matches!(kept.event, Event::Message { .. })) {
             self.terminal.write(&text);
         }
         if matches!(kept.event, Event::ToolWaiting { .. }) {

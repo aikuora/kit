@@ -9,6 +9,10 @@ use std::path::{Path, PathBuf};
 pub const DEFAULT: &str = "starter";
 /// The folder a template's project becomes, below the folder `aikuora init` is given.
 pub const PROJECT_FOLDER: &str = "aikuora";
+/// The file coding agents read first in a project, which `aikuora init` writes to send them to the
+/// guide, the same for every template.
+pub const AGENTS_FILE: &str = "AGENTS.md";
+pub const AGENTS_TEXT: &str = include_str!("../agents.md");
 /// Every folder a template may fill below the one `aikuora init` is given: its project, the apps
 /// that talk to it, and the systems its connectors call while it is tried.
 const FOLDERS: [&str; 3] = [PROJECT_FOLDER, "apps", "systems"];
@@ -150,8 +154,13 @@ pub fn folders<'a>(files: impl IntoIterator<Item = &'a FilePath>) -> Vec<&'stati
 }
 
 /// What `aikuora init` prints once it created the template's folders in `folder`: each file, then
-/// the next commands.
-pub fn created(folder: &Path, template: &TemplateName, files: &[FilePath]) -> String {
+/// the next commands. `pointed` says whether it also wrote the file that points to the guide.
+pub fn created(
+    folder: &Path,
+    template: &TemplateName,
+    files: &[FilePath],
+    pointed: bool,
+) -> String {
     let below = if folder == Path::new(".") {
         PathBuf::new()
     } else {
@@ -169,6 +178,15 @@ pub fn created(folder: &Path, template: &TemplateName, files: &[FilePath]) -> St
     sorted.sort();
     for file in sorted {
         let _ = writeln!(text, "  {}", below.join(file.to_string()).display());
+    }
+    let agents = below.join(AGENTS_FILE).display().to_string();
+    if pointed {
+        let _ = writeln!(text, "  {agents}");
+    } else {
+        let _ = writeln!(
+            text,
+            "{agents} was there and stays as it is. For a coding agent, add to it: read aikuora docs first."
+        );
     }
     text.push_str("Next:\n");
     if folder != Path::new(".") {

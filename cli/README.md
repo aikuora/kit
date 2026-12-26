@@ -86,6 +86,9 @@ standard input and standard error are a terminal, with dialoguer's list. Interfa
 `Pick`, `Outcome`, `TemplateName`, `created`, `list`, and the adapters `GitHubArchive`,
 `TerminalChoose` and `LocalFolder`.
 
+Beside them it writes `AGENTS.md`, `src/templates/agents.md`, which sends a coding agent to `aikuora
+docs`; one that is there stays as it is, and the answer says so.
+
 **session** keeps only secrets in the system's keychain: one entry per platform, of the service
 `aikuora:<host[:port]>` and the account `operator`, holding its operator credential, so each
 platform shows under its own name. The current platform's address, no secret, is the file `platform`
@@ -177,6 +180,10 @@ and never while a run may be calling something. `keys set` marks the key's name 
 `egress` has the real address, and only then enters the key, sealed as every credential is, so no
 stand-in ever receives it. A `keys set` that fails after that leaves the calls there.
 
+What is shown, what is typed and what a failed build prints also go to `output/dev.log`, new at each
+run, so a coding agent that works beside the run reads it there. No key is ever in it, since none is
+typed there.
+
 The project's test systems and apps, each folder of `systems/` and `apps/` whose package has a `dev`
 script, run beside the engine in process groups of their own, listening on this machine only and with
 what they print kept in `output/`. A test system gets `HOST`, `PORT` and the test key, as
@@ -185,7 +192,9 @@ what they print kept in `output/`. A test system gets `HOST`, `PORT` and the tes
 `AIKUORA_APP_SECRET` and `PORT`. The issuer keeps its apps in memory, so every start tells it them again.
 
 Only a person answers what is asked, a version's changes or a call: a line counts only when standard
-input and output are a terminal and it was typed once the question was on screen. With a pipe or a
+input and output are a terminal, it was typed once the question was on screen, and the environment
+holds no mark of a coding agent, listed in `src/dev/domain/agents.rs`. The marks are a second sign and
+no wall, since an agent can take them away. With a pipe or a
 file there, the question is not asked, what waits goes on waiting, and the output says a person must
 answer it by running `aikuora dev` in a terminal, which asks again. No option answers for them.
 

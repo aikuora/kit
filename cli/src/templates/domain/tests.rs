@@ -93,17 +93,22 @@ fn the_answer_names_each_file_and_the_next_commands() {
     ];
     let name = TemplateName::parse("notes").unwrap();
     assert_eq!(
-        created(Path::new("."), &name, &files),
-        "Created aikuora from the notes template:\n  aikuora/index.ts\n  aikuora/package.json\nNext:\n  \
+        created(Path::new("."), &name, &files, true),
+        "Created aikuora from the notes template:\n  aikuora/index.ts\n  aikuora/package.json\n  AGENTS.md\nNext:\n  \
          aikuora dev\n"
     );
-    let elsewhere = created(Path::new("acme"), &name, &files);
+    let elsewhere = created(Path::new("acme"), &name, &files, true);
     assert!(
         elsewhere.starts_with(
             "Created acme/aikuora from the notes template:\n  acme/aikuora/index.ts\n"
         )
     );
-    assert!(elsewhere.contains("Next:\n  cd acme\n  aikuora dev\n"));
+    assert!(elsewhere.contains("  acme/AGENTS.md\nNext:\n  cd acme\n  aikuora dev\n"));
+    let kept = created(Path::new("acme"), &name, &files, false);
+    assert!(
+        kept.contains("\nacme/AGENTS.md was there and stays as it is."),
+        "{kept}"
+    );
 }
 
 #[test]
@@ -117,12 +122,12 @@ fn the_answer_names_every_folder_the_template_fills_once() {
     .map(|path| FilePath::parse(path).unwrap());
     assert_eq!(folders(&files), ["aikuora", "apps", "systems"]);
     let name = TemplateName::parse("notes").unwrap();
-    let here = created(Path::new("."), &name, &files);
+    let here = created(Path::new("."), &name, &files, true);
     assert!(
         here.starts_with("Created aikuora, apps, systems from the notes template:\n"),
         "{here}"
     );
-    let elsewhere = created(Path::new("acme"), &name, &files);
+    let elsewhere = created(Path::new("acme"), &name, &files, true);
     assert!(
         elsewhere.starts_with(
             "Created acme/aikuora, acme/apps, acme/systems from the notes template:\n"
@@ -138,10 +143,10 @@ fn the_answer_names_every_folder_the_template_fills_once() {
 #[test]
 fn the_next_cd_quotes_a_folder_a_shell_would_split() {
     let name = TemplateName::parse("notes").unwrap();
-    let spaced = created(Path::new("my app"), &name, &[]);
+    let spaced = created(Path::new("my app"), &name, &[], true);
     assert!(spaced.contains("  cd 'my app'\n"), "{spaced}");
-    let quoted = created(Path::new("it's"), &name, &[]);
+    let quoted = created(Path::new("it's"), &name, &[], true);
     assert!(quoted.contains(r"  cd 'it'\''s'"), "{quoted}");
-    let nested = created(Path::new("../apps/acme-1"), &name, &[]);
+    let nested = created(Path::new("../apps/acme-1"), &name, &[], true);
     assert!(nested.contains("  cd ../apps/acme-1\n"), "{nested}");
 }

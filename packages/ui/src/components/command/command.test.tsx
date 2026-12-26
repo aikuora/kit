@@ -79,6 +79,8 @@ async function openFrom(host: HTMLElement): Promise<HTMLElement> {
   const trigger = find(host, "button");
   await userEvent.click(trigger);
   await expect.poll(dialog).not.toBeNull();
+  // The field takes the focus a frame after the dialog shows, and a key pressed before is not for it.
+  await expect.poll(() => document.activeElement?.getAttribute("role")).toBe("combobox");
   return trigger;
 }
 

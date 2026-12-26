@@ -75,6 +75,15 @@ helpdesk of its own in the place of the request's, and reads there what arrived.
 exits 0 when the project passes, 1 when it does not and 2 when it could not try it. It needs Docker, the
 network and Chromium.
 
+## Before a release
+
+The workflow [agent.yml](../../.github/workflows/agent.yml) makes 5 runs of `agents/claude-code`, judges
+each, and `verdict.ts` counts them: 4 must pass. [docs/releases.md](../../docs/releases.md#the-agents-test)
+says when.
+
+By hand it only measures, on any branch: `gh workflow run agent.yml --ref <branch> -f runs=5 -f
+skill=false`.
+
 ## The guide, followed
 
 `node tools/evaluation/follow.ts --aikuora <program>` needs no agent. It does what the pages say, as
@@ -86,5 +95,5 @@ chromium`).
 ## Tests
 
 `moon run repo:packages-test` runs them: what the person approves and how they answer in a terminal,
-the registry, how a cost is read and how the model's calls get their key. They need no Docker. A whole
-run, with the made-up agent, is started by hand.
+the registry, how a cost is read, how the model's calls get their key and how runs are counted. They
+need no Docker. A whole run, with the made-up agent, is started by hand.

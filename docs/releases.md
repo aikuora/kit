@@ -46,6 +46,32 @@ the package's folder as its `directory`.
 If the suite fails, nothing is published and the Release stays a draft; the fix ships as the next
 version.
 
+## The agent's test
+
+A release of `@aikuora/sdk`, `@aikuora/client` or the command line waits for a coding agent to build an
+app with it. 5 agents each get an empty folder, the skill, the guide and a request; each project is tried
+on a new engine; 4 must work. [tools/evaluation](../tools/evaluation/README.md) says how.
+
+1. The check `an agent builds an app` is red on the release pull request, and nothing was spent.
+2. Turn on its automatic merge. The 5 runs start, and take about 40 minutes.
+3. With 4 passed, the check is green and the pull request merges. With fewer, nothing is released. The
+   run's page shows which failed and why, and keeps what each agent wrote.
+
+A red `run` job was broken by the provider or the machine, and does not count: re-run the failed jobs. A
+run that failed is fixed in the guide, the skill or the product, with a pull request of its own. The bar
+is never lowered to pass.
+
+One run costs about US$1.50 and US$4 at most, so a release costs about US$7.50 and US$20 at most. The 5
+runs start again when the release pull request changes with its automatic merge on: merge nothing else
+into `main` meanwhile.
+
+| What it needs, once | Where |
+|---|---|
+| A key of Claude's API made only for this, with a monthly limit | The repository's Actions secret `EVALUATION_ANTHROPIC_API_KEY` |
+| The check `an agent builds an app` among those `main` requires | The repository's rules |
+
+Until the second is done, the check stops no release.
+
 ## The command line
 
 A `cli-v<version>` tag runs the same `suite`, and beside it `cli-binaries.yml`, which builds what

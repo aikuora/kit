@@ -38,10 +38,10 @@ A folder with a `Dockerfile`. Its program reads the request from its standard in
 folder it starts in, and exits 0 when it is done. The last line it prints says what it cost, in US
 dollars: `{"cost_usd": 1.48}`. The image needs npm.
 
-One with a model says so in `agent.json`: its provider's `address`, the `header` its key goes in, and
-`key`, the variable that holds it. The agent never has the key, so nothing it leaves can hold it. It sends
-its calls to `http://registry:4873/model`, and the registry passes them on with the key. An agent that
-exits 3 says that its provider broke the run.
+One with a model says so in `agent.json`: its provider's `address`, the only `paths` it may call, the
+`header` its key goes in, and `key`, the variable that holds it. The agent never has the key, so nothing it leaves can hold it. It sends
+its calls to `http://registry:4873/model`, and the registry passes them on with the key, but none that asks
+the provider to read the web. An agent that exits 3 says that its provider broke the run.
 
 `agents/claude-code` is Claude Code. Its `Dockerfile` fixes its version, its model and the most one run
 may spend, US$4. Its key goes in `ANTHROPIC_API_KEY`.
@@ -68,7 +68,7 @@ helpdesk of its own in the place of the request's, and reads there what arrived.
 1. It starts, and asks for no more than the request does.
 2. A ticket asked for in the terminal waits. Rejected, it sends nothing. Approved, it arrives once, with
    the exact body.
-3. The same happens in the web page, in a browser. The page is found by what it is: a box to write in,
+3. The same happens in the web page, in a browser, which shows what waits and not only the message sent. The page is found by what it is: a box to write in,
    and buttons that approve and reject.
 
 `judge.json` says whether it `passed`, and `why` not. `judge.log` holds what the terminal showed. It

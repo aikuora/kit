@@ -28,12 +28,15 @@ type State = "passed" | "failed" | "to be made again";
 
 function stateOf({ report, judged }: Attempt): State {
   if (report === undefined || judged === undefined) return "to be made again";
+  // What it left half done may have been judged all the same.
+  if (report.result === "broken") return "to be made again";
   return report.result === "ended" && judged.passed ? "passed" : "failed";
 }
 
 /** Why a run did not pass, in one line of a table. */
 function whyOf({ report, judged }: Attempt): string {
   if (report === undefined || judged === undefined) return "it was not judged";
+  if (report.result === "broken") return "its model's provider broke it";
   if (report.result !== "ended") return `the agent ${report.result}`;
   const why = judged.why.split("\n").find((line) => line !== "") ?? "";
   return why.replaceAll("|", "\\|").slice(0, LONGEST_WHY);

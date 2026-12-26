@@ -89,7 +89,12 @@ it("puts the model's key in the agent's calls, and sends it to no one else", asy
   await new Promise<void>((done) => provider.listen(0, "127.0.0.1", done));
   const address = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
   const port = await freePort();
-  const model = JSON.stringify({ address, header: "x-api-key", key: "A_MODELS_KEY" });
+  const model = JSON.stringify({
+    address,
+    paths: ["/v1/messages"],
+    header: "x-api-key",
+    key: "A_MODELS_KEY",
+  });
   registry = spawn(
     "node",
     [join(import.meta.dirname, "registry.ts"), folder, String(port), model],
@@ -112,7 +117,16 @@ it("puts the model's key in the agent's calls, and sends it to no one else", asy
     "a-made-up-key",
     "kept",
   ]);
-  const elsewhere = await fetch(`${door}/model/http://elsewhere.example/v1`);
-  expect(elsewhere.status).toBe(502);
+  const refused = async (path: string, body: string) =>
+    (await fetch(`${door}/model/${path}`, { method: "POST", body })).status;
+  expect(await refused("http://elsewhere.example/v1/messages", "{}")).toBe(403);
+  expect(await refused("v1/files", "{}")).toBe(403);
+  expect(await refused("v1/messages", '{"tools":[{"type":"web_search_20260209"}]}')).toBe(403);
+  const image = { type: "image", source: { type: "url", url: "https://elsewhere.example" } };
+  const asked = JSON.stringify({ messages: [{ role: "user", content: [image] }] });
+  expect(await refused("v1/messages", asked)).toBe(403);
+  // The same call, written another way.
+  expect(await refused("v1/messages", asked.replace('"url"', String.raw`"\u0075rl"`))).toBe(403);
+  expect(await refused("v1/messages", "not JSON")).toBe(400);
   provider.close();
 });

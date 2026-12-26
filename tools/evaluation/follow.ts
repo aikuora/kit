@@ -136,11 +136,10 @@ if (values.aikuora === undefined) throw new Error("usage: follow.ts --aikuora <p
 const desk = await Desk.open(resolve(values.aikuora));
 const project = join(desk.folder, "records");
 process.once("SIGINT", () => {
-  desk.close(project);
-  process.exit(1);
+  void desk.close(project).finally(() => process.exit(1));
 });
 try {
   await guide(desk);
 } finally {
-  desk.close(project);
+  await desk.close(project);
 }

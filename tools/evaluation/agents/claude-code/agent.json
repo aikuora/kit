@@ -1,0 +1,7 @@
+{
+  "model": {
+    "address": "https://api.anthropic.com",
+    "header": "x-api-key",
+    "key": "ANTHROPIC_API_KEY"
+  }
+}

@@ -89,15 +89,30 @@ export class Session {
     return this.text.slice(start, this.#read);
   }
 
-  /** Waits until a line that starts with `words` is shown, whenever that is; the rest of it. */
-  async line(words: string, withinMs: number): Promise<string> {
-    const start = `\n${words}`;
-    const at = await this.#wait(
-      () => this.text.search(new RegExp(`${start}.*\n`)),
-      words,
-      withinMs,
-    );
-    return this.text.slice(at + start.length).split("\n")[0] ?? "";
+  /** Waits until one of `words` is shown after the last ones waited for; it, and what came before. */
+  async either<W extends string>(words: readonly W[], withinMs: number): Promise<[W, string]> {
+    const start = this.#read;
+    const first = () => {
+      const found = words
+        .map((word) => ({ word, at: this.text.indexOf(word, start) }))
+        .filter(({ at }) => at !== -1);
+      return found.toSorted((one, other) => one.at - other.at)[0];
+    };
+    const at = await this.#wait(() => first()?.at ?? -1, words.join(" or "), withinMs);
+    const word = first()?.word ?? words[0];
+    if (word === undefined) throw new Error("no words to wait for");
+    this.#read = at + word.length;
+    return [word, this.text.slice(start, this.#read)];
+  }
+
+  /** Waits until a whole line that `pattern` matches is shown, whenever that is; its first group. */
+  async line(pattern: RegExp, withinMs: number): Promise<string> {
+    const found = () => {
+      const lines = this.text.split("\n").slice(0, -1);
+      return lines.map((line) => pattern.exec(line)?.[1]).find((group) => group !== undefined);
+    };
+    await this.#wait(() => (found() === undefined ? -1 : 0), String(pattern), withinMs);
+    return found() ?? "";
   }
 
   /** Waits until `find` answers a place in what was shown; that place. */

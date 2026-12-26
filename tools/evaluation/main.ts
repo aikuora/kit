@@ -1,25 +1,32 @@
-// `node tools/evaluation/main.ts --agent <folder> --out <folder> [--person <command>] [--minutes <n>]`
-// gives a coding agent the skill, this commit's packages and a request, and reports how it went. Exit 0
-// when the agent ended by itself, 1 when it did not, 2 when the evaluation cannot run.
+// `node tools/evaluation/main.ts --agent <folder> --out <folder> [--aikuora <Linux program>]
+// [--without-skill] [--person <command>] [--minutes <n>]` gives a coding agent the skill, this commit's
+// packages and a request, and reports how it went. Exit 0 when the agent ended by itself, 1 when it did
+// not, 2 when the evaluation cannot run or the agent's provider broke it.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { evaluate } from "./container.ts";
+import type { Task } from "./container.ts";
+import { modelOf } from "./model.ts";
 import { play } from "./person.ts";
 
 const USAGE =
-  "usage: node tools/evaluation/main.ts --agent <folder> --out <folder> [--person <command>] [--minutes <n>]";
+  "usage: node tools/evaluation/main.ts --agent <folder> --out <folder> [--aikuora <Linux program>] [--without-skill] [--person <command>] [--minutes <n>]";
 /** Twice what a full app takes an agent in others' published tests. */
 const MINUTES = "40";
 
-async function main(): Promise<number> {
+/** What the command line asks for: the agent's task, and the command its person runs. */
+function asked(): { task: Task; person: string | undefined } {
+  const string = { type: "string" } as const;
   const { values } = parseArgs({
     options: {
-      agent: { type: "string" },
-      out: { type: "string" },
-      person: { type: "string" },
+      agent: string,
+      out: string,
+      aikuora: string,
+      "without-skill": { type: "boolean", default: false },
+      person: string,
       minutes: { type: "string", default: MINUTES },
     },
   });
@@ -27,20 +34,44 @@ async function main(): Promise<number> {
   if (values.agent === undefined || values.out === undefined || !(minutes > 0)) {
     throw new Error(USAGE);
   }
-  const out = resolve(values.out);
-  const project = join(out, "project");
-  const root = resolve(import.meta.dirname, "../..");
+  const agent = resolve(values.agent);
+  const task: Task = {
+    root: resolve(import.meta.dirname, "../.."),
+    agent,
+    model: modelOf(agent),
+    aikuora: values.aikuora && resolve(values.aikuora),
+    skill: !values["without-skill"],
+    request: readFileSync(join(import.meta.dirname, "request.md"), "utf8"),
+    minutes,
+    out: resolve(values.out),
+  };
+  return { task, person: values.person };
+}
+
+/** Fails before anything is spent when the run could not be made, or would write over another. */
+function prepare({ root, skill, out }: Task): void {
   const skills = join(root, "skills");
-  if (!existsSync(skills)) throw new Error(`there is no skill to evaluate: ${skills} is missing`);
+  if (skill && !existsSync(skills)) {
+    throw new Error(`there is no skill to evaluate: ${skills} is missing`);
+  }
+  const project = join(out, "project");
   if (existsSync(project)) throw new Error(`${project} holds another run`);
   mkdirSync(out, { recursive: true });
-  const request = readFileSync(join(import.meta.dirname, "request.md"), "utf8");
-  const run = await evaluate({ root, agent: resolve(values.agent), request, minutes, out });
-  const questions = values.person === undefined ? [] : await play(values.person, project, request);
-  const report = { ...run, questions };
+}
+
+/** The exit that each end of a run gives. */
+const EXITS = { ended: 0, failed: 1, stopped: 1, broken: 2 } as const;
+
+async function main(): Promise<number> {
+  const { task, person } = asked();
+  prepare(task);
+  const { out, request, skill } = task;
+  const run = await evaluate(task);
+  const questions = person === undefined ? [] : await play(person, join(out, "project"), request);
+  const report = { ...run, skill, questions };
   writeFileSync(join(out, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${run.result} after ${run.seconds} s: ${join(out, "report.json")}\n`);
-  return run.result === "ended" ? 0 : 1;
+  return EXITS[run.result];
 }
 
 try {

@@ -1,0 +1,146 @@
+// `node tools/evaluation/follow.ts --aikuora <program>` does what the guide's pages say, as written, on
+// a real engine: `start` from an empty folder to a first approved write, then the files of `project` and
+// `agents` up to theirs, then `app`'s, whose page asks for one more. It fails at the first line that
+// does not happen.
+
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { isDeepStrictEqual, parseArgs } from "node:util";
+
+import { examplesOf } from "../../sdks/typescript/sdk/test/guide.ts";
+import { Desk, own } from "./host.ts";
+import type { Received } from "./host.ts";
+import { withPage } from "./page.ts";
+import type { Session } from "./terminal.ts";
+
+/** The first start downloads the engine and installs the project's packages. */
+const STARTED_MS = 10 * 60_000;
+/** An app installs its packages. */
+const INSTALLED_MS = 2 * 60_000;
+const ANSWERED_MS = 60_000;
+const BLOCK = /^```(sh|text)\n([\s\S]*?)^```$/gm;
+/** What a page types after a question, and after the prompt for a message. */
+const ANSWER = /^(.*\[y\/N\] )(\w)$/;
+const MESSAGE = /^> (.+)$/;
+const RUN = "aikuora dev";
+const root = resolve(import.meta.dirname, "../..");
+
+/** Types what a transcript types, and waits for each line it shows. */
+async function follow(session: Session, transcript: string): Promise<void> {
+  for (const line of transcript.split("\n").filter((each) => each.trim() !== "")) {
+    const [, question, answer] = ANSWER.exec(line) ?? [];
+    const message = MESSAGE.exec(line)?.[1];
+    if (question !== undefined && answer !== undefined) {
+      await session.until(question, STARTED_MS);
+      session.type(answer);
+    } else if (message !== undefined) {
+      session.type(message);
+    } else {
+      await session.until(line, STARTED_MS);
+    }
+  }
+}
+
+/** Does each line of `start` but the one that installs the command, which is the one under test. */
+async function start(desk: Desk): Promise<{ cwd: string; session: Session }> {
+  let cwd = desk.folder;
+  let session: Session | undefined;
+  for (const [, language, block = ""] of own("cli/docs/start.md").matchAll(BLOCK)) {
+    if (language === "text") {
+      if (session === undefined) throw new Error("start shows a run before it starts one");
+      await follow(session, block);
+      continue;
+    }
+    for (const line of block
+      .trim()
+      .split("\n")
+      .filter((each) => !each.startsWith("curl "))) {
+      if (line === RUN) {
+        session = desk.terminal(line, cwd);
+      } else {
+        ({ cwd } = desk.shell(line, cwd));
+        // `init` copies the template from `main`; what this commit makes of it is what is tested.
+        if (line === "aikuora init") {
+          cpSync(join(root, "examples/starter/aikuora"), join(cwd, "aikuora"), { recursive: true });
+        }
+      }
+    }
+  }
+  if (session === undefined) throw new Error("start never runs the project");
+  return { cwd, session };
+}
+
+/** Writes the files a page shows below `folder`. */
+function write(page: string, folder: string): void {
+  for (const { path, text } of examplesOf(own(page))) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  }
+}
+
+/** Fails unless the writes the stand-in received are exactly `wanted`, once each. */
+function expectWrites(received: Received[], wanted: unknown[]): void {
+  const bodies = received.filter(({ method }) => method === "POST").map(({ body }) => body);
+  if (!isDeepStrictEqual(bodies, wanted)) {
+    throw new Error(
+      `the stand-in received ${JSON.stringify(bodies)}, not ${JSON.stringify(wanted)}`,
+    );
+  }
+}
+
+/** Follows every page, in one project. */
+async function guide(desk: Desk): Promise<void> {
+  const { cwd, session } = await start(desk);
+  expectWrites(await desk.received(cwd), [{ text: "my first record" }]);
+  process.stdout.write("start: followed\n");
+
+  // The stand-in forgets what it received when it stops. A run stops before its project changes whole, so no save is deployed with half of the files.
+  await session.stop();
+  for (const page of ["project", "agents"]) {
+    write(`sdks/typescript/sdk/docs/${page}.md`, join(cwd, "aikuora"));
+  }
+  write("sdks/typescript/client/docs/app.md", join(cwd, "apps/web"));
+  const again = desk.terminal(RUN, cwd);
+  try {
+    await again.until("The tool add_event (new) wants to write to calendar.example", STARTED_MS);
+    await again.until("[y/N] ", ANSWERED_MS);
+    again.type("y");
+    await again.until("Approved: version", ANSWERED_MS);
+    const typed = /`(\/add_event (\{.*?\}))`/.exec(own("sdks/typescript/sdk/docs/agents.md"));
+    const [, message = "", event = "{}"] = typed ?? [];
+    again.type(message);
+    await again.until("Approve this call? [y/N] ", ANSWERED_MS);
+    again.type("y");
+    await again.until("turn ended: answered", ANSWERED_MS);
+    const second: unknown = JSON.parse(event);
+    expectWrites(await desk.received(cwd), [second]);
+    process.stdout.write("project and agents: followed\n");
+
+    const third = { title: "Review", day: "Monday" };
+    const address = await again.line("apps/web runs: open ", INSTALLED_MS);
+    await withPage(address, async (page) => {
+      await page.ask(`/add_event ${JSON.stringify(third)}`, Object.values(third));
+      expectWrites(await desk.received(cwd), [second]);
+      await page.answer(true);
+      await page.settled(async () => (await desk.received(cwd)).length > 1);
+    });
+    expectWrites(await desk.received(cwd), [second, third]);
+    process.stdout.write("app: followed\n");
+  } finally {
+    await again.stop();
+  }
+}
+
+const { values } = parseArgs({ options: { aikuora: { type: "string" } } });
+if (values.aikuora === undefined) throw new Error("usage: follow.ts --aikuora <program>");
+const desk = await Desk.open(resolve(values.aikuora));
+const project = join(desk.folder, "records");
+process.once("SIGINT", () => {
+  desk.close(project);
+  process.exit(1);
+});
+try {
+  await guide(desk);
+} finally {
+  desk.close(project);
+}

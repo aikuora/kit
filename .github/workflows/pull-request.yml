@@ -25,7 +25,11 @@ jobs:
   checks:
     name: checks of what changed
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 30
+    # What both moon commands below compare, as the `packages` job says.
+    env:
+      MOON_BASE: ${{ github.base_ref }}
+      MOON_HEAD: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,6 +48,23 @@ jobs:
           moon ci --downstream none repo:format-check repo:clippy repo:deny repo:filesize repo:reasons
           repo:lint-config repo:complexity repo:duplication repo:layers repo:published repo:osv
           repo:secrets repo:test repo:contracts
+      # The guide's pages followed on a real engine, only when the change affects what they say: a
+      # page, an SDK or the command. It is here and not in a job of its own because this one already
+      # compiles the command, and because a pull request waits for it.
+      - id: guide
+        run: |
+          set -o pipefail
+          tasks=$(moon query tasks --affected --upstream deep 'project=repo && task=guide' \
+            < /dev/null | jq -r '.tasks | to_entries[] | .value | keys[]')
+          echo "Followed pages the change affects: ${tasks:-none}"
+          if [ -n "$tasks" ]; then
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.guide.outputs.needed == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          moon ci --downstream none repo:guide
 
   # Rendering diagrams starts Chrome, which needs libraries ubuntu-slim lacks (libatk among them)
   # and, on Ubuntu 24.04, an unprivileged user namespace for its sandbox, which AppArmor blocks

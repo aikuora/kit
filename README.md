@@ -29,6 +29,7 @@ repository's root and works as written in a clean clone.
 | Run the tests of the notes example's test system | `moon run repo:notes-system-test` |
 | Run the tests of the engine's script | `moon run repo:engine-test` |
 | Run the tests of the Node checks in `tools/packages` and of `tools/evaluation` | `moon run repo:packages-test` |
+| Follow the guide's pages on the engine, in Docker, as written | `moon run repo:guide` |
 | Build `@aikuora/ui` into `packages/ui/dist`, what npm receives | `moon run ui:build` |
 | Run the tests of `@aikuora/ui`, of `@aikuora/sites` and of the documentation, in Chromium | `moon run ui:test sites:test ui-docs:test` |
 | Serve the documentation of `@aikuora/ui` while you edit it | `moon run ui-docs:dev` |

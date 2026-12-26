@@ -205,6 +205,9 @@ importers:
       dependency-cruiser:
         specifier: 18.9.1
         version: 18.9.1
+      playwright:
+        specifier: 1.66.0
+        version: 1.66.0
       typescript:
         specifier: 7.0.2
         version: 7.0.2

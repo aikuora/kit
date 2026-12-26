@@ -41,4 +41,7 @@ pub trait Folder {
         made: &[PathBuf],
         files: &[TemplateFile],
     ) -> Result<(), PortError>;
+
+    /// Writes `text` in a new file at `path`; `false` when one is there, which stays as it is.
+    fn add(&self, path: &Path, text: &str) -> Result<bool, PortError>;
 }

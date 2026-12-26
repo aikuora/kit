@@ -1,6 +1,7 @@
 //! The builder's folder on disk, which a template's folders go in.
 
-use std::io::ErrorKind;
+use std::fs::OpenOptions;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use super::super::domain::TemplateFile;
@@ -49,6 +50,15 @@ impl Folder for LocalFolder {
             }
         }
         Self::write(folder, files).map_err(|error| undone(made, failed(folder, &error)))
+    }
+
+    fn add(&self, path: &Path, text: &str) -> Result<bool, PortError> {
+        let new = OpenOptions::new().write(true).create_new(true).open(path);
+        match new.and_then(|mut file| file.write_all(text.as_bytes())) {
+            Ok(()) => Ok(true),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(false),
+            Err(error) => Err(failed(path, &error)),
+        }
     }
 }
 
@@ -107,6 +117,17 @@ mod tests {
         assert_eq!(read("aikuora/tools/add-note.ts"), "export {};");
         assert_eq!(read("apps/web/index.html"), "<p>");
         std::fs::remove_dir_all(scratch).unwrap();
+    }
+
+    #[test]
+    fn a_file_is_added_once_and_never_over_another() {
+        let folder = scratch("folder-added");
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("AGENTS.md");
+        assert_eq!(LocalFolder.add(&path, "first"), Ok(true));
+        assert_eq!(LocalFolder.add(&path, "second"), Ok(false));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "first");
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[test]

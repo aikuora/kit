@@ -50,7 +50,11 @@ pub async fn init(folder: &Path, chosen: bool, named: Option<&str>) -> anyhow::R
         folder: LocalFolder,
     };
     let text = match templates::init(&ports, folder, &pick).await? {
-        Outcome::Created { template, files } => templates::created(folder, &template, &files),
+        Outcome::Created {
+            template,
+            files,
+            pointed,
+        } => templates::created(folder, &template, &files, pointed),
         Outcome::Listed(found) => templates::list(&found),
     };
     Ok(Done::success(text))

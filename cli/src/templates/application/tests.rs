@@ -109,6 +109,7 @@ impl Choose for Picker {
 #[derive(Default)]
 struct Disk {
     existing: Vec<PathBuf>,
+    added: RefCell<Vec<PathBuf>>,
     created: RefCell<Vec<(Vec<PathBuf>, Vec<TemplateFile>)>>,
 }
 
@@ -127,6 +128,15 @@ impl Folder for Disk {
             .borrow_mut()
             .push((made.to_vec(), files.to_vec()));
         Ok(())
+    }
+
+    fn add(&self, path: &Path, text: &str) -> Result<bool, PortError> {
+        assert!(text.contains("aikuora docs"));
+        let new = !self.exists(path)?;
+        if new {
+            self.added.borrow_mut().push(path.to_owned());
+        }
+        Ok(new)
     }
 }
 
@@ -170,6 +180,7 @@ async fn the_default_template_becomes_aikuora_without_asking() {
         Outcome::Created {
             template: name("starter"),
             files: vec![FilePath::parse("aikuora/package.json").unwrap()],
+            pointed: true,
         }
     );
     assert_eq!(
@@ -250,6 +261,27 @@ async fn a_folder_the_template_does_not_fill_may_exist() {
         matches!(outcome, Ok(Outcome::Created { .. })),
         "{outcome:?}"
     );
+}
+
+#[tokio::test]
+async fn a_project_points_coding_agents_to_the_guide_unless_it_says_its_own() {
+    let agents = PathBuf::from("acme/AGENTS.md");
+    for existing in [Vec::new(), vec![agents.clone()]] {
+        let new = existing.is_empty();
+        let disk = Disk {
+            existing,
+            ..Disk::default()
+        };
+        let ports = ports(Held::with(&["starter"]), Picker::absent(), disk);
+        let outcome = init(&ports, Path::new("acme"), &Pick::Default).await;
+        assert!(matches!(outcome, Ok(Outcome::Created { pointed, .. }) if pointed == new));
+        let added = if new {
+            vec![agents.clone()]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(*ports.folder.added.borrow(), added);
+    }
 }
 
 #[tokio::test]

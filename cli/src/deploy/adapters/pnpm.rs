@@ -1,6 +1,7 @@
 //! pnpm in the project's folder, its output shown to the builder as it runs. `pnpm install` gets
 //! `--config.engine-strict=true`, so pnpm refuses a Node outside the project's `engines.node`.
 
+use std::fs::OpenOptions;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -12,22 +13,23 @@ use super::super::ports::{BuildFailure, Builder};
 pub struct Pnpm {
     /// The program to run, `pnpm` on the builder's `PATH`.
     program: PathBuf,
-    /// Whether its output is shown only once it fails.
-    quiet: bool,
+    /// The file its output is also added to when it is shown only once it fails, as a run that
+    /// deploys every save needs it.
+    quiet: Option<PathBuf>,
 }
 
 impl Pnpm {
     pub fn new(program: impl Into<PathBuf>) -> Self {
         Self {
             program: program.into(),
-            quiet: false,
+            quiet: None,
         }
     }
 
-    /// The same pnpm, its output shown only once it fails, as a deploy on every save needs it.
-    pub fn quiet(self) -> Self {
+    /// The same pnpm, its output shown only once it fails, and then also added to the file `kept`.
+    pub fn quiet(self, kept: PathBuf) -> Self {
         Self {
-            quiet: true,
+            quiet: Some(kept),
             ..self
         }
     }
@@ -40,12 +42,13 @@ impl Pnpm {
             .stdin(Stdio::null())
             .kill_on_drop(true);
         let failed = |error: std::io::Error| BuildFailure(error.to_string());
-        let status = if self.quiet {
+        let status = if let Some(kept) = &self.quiet {
             let output = command.output().await.map_err(failed)?;
             if !output.status.success() {
-                let mut shown = std::io::stderr().lock();
-                let _ = shown.write_all(&output.stdout);
-                let _ = shown.write_all(&output.stderr);
+                let said = [output.stdout, output.stderr].concat();
+                let _ = std::io::stderr().lock().write_all(&said);
+                let kept = OpenOptions::new().append(true).open(kept);
+                let _ = kept.and_then(|mut kept| kept.write_all(&said));
             }
             output.status
         } else {
@@ -97,6 +100,31 @@ mod tests {
             .status()
             .unwrap();
         path
+    }
+
+    #[tokio::test]
+    async fn what_a_quiet_pnpm_says_when_it_fails_is_kept() {
+        let folder = std::env::temp_dir().join(format!("aikuora-cli-kept-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let kept = folder.join("dev.log");
+        std::fs::write(&kept, "Deploying...\n").unwrap();
+        let program = folder.join("pnpm.sh");
+        std::fs::write(
+            &program,
+            "#!/bin/sh\necho said \"$1\"\n[ \"$1\" != exec ]\n",
+        )
+        .unwrap();
+        std::process::Command::new("chmod")
+            .arg("+x")
+            .arg(&program)
+            .status()
+            .unwrap();
+        let pnpm = Pnpm::new(program).quiet(kept.clone());
+        pnpm.install(&folder).await.unwrap();
+        pnpm.build(&folder).await.unwrap_err();
+        let text = std::fs::read_to_string(&kept).unwrap();
+        assert_eq!(text, "Deploying...\nsaid exec\n");
+        std::fs::remove_dir_all(folder).unwrap();
     }
 
     #[tokio::test]

@@ -4,7 +4,10 @@
 
 use std::path::{Path, PathBuf};
 
-use super::domain::{FilePath, PROJECT_FOLDER, Template, TemplateFile, TemplateName, folders};
+use super::domain::{
+    AGENTS_FILE, AGENTS_TEXT, FilePath, PROJECT_FOLDER, Template, TemplateFile, TemplateName,
+    folders,
+};
 use super::ports::{Choose, Folder, PortError, Templates};
 
 /// The ports `aikuora init` needs, apart so the use case takes them as one.
@@ -30,6 +33,9 @@ pub enum Outcome {
     Created {
         template: TemplateName,
         files: Vec<FilePath>,
+        /// Whether the file that points a coding agent to the guide is new; one that was there
+        /// stays as it is.
+        pointed: bool,
     },
     /// Nobody was there to pick, so only the list is shown and nothing is written.
     Listed(Vec<Template>),
@@ -111,9 +117,11 @@ pub async fn init<T: Templates, C: Choose, F: Folder>(
         .await?
         .ok_or_else(|| InitError::NoSuchTemplate(name.clone()))?;
     copy(&ports.folder, folder, &files)?;
+    let pointed = ports.folder.add(&folder.join(AGENTS_FILE), AGENTS_TEXT)?;
     Ok(Outcome::Created {
         template: name,
         files: files.into_iter().map(|file| file.path).collect(),
+        pointed,
     })
 }
 

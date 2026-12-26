@@ -23,7 +23,7 @@ impl Run<'_> {
         // Taken before the build reads them, so what is saved from now on is deployed after it.
         self.watch.deployed(files(&self.local.project));
         let ports = deploy::Ports {
-            builder: Pnpm::new("pnpm").quiet(),
+            builder: Pnpm::new("pnpm").quiet(self.local.transcript_path()),
             platform: PlatformApi::new(self.reached.platform.clone()),
             files: LocalFiles,
             pause: Sleep(BUILD_POLL),

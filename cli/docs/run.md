@@ -67,8 +67,25 @@ only what the tool says of itself.
 
 `y` approves. `n`, or only Enter, rejects. A rejected call is never sent.
 
-**Only a person answers.** An answer counts only when it is typed in a terminal. When a script or a
-coding agent runs `aikuora dev` with no terminal, the question waits, and nothing is sent.
+**Only a person answers.** An answer counts only when a person types it in a terminal. When a script or a
+coding agent starts `aikuora dev`, the question waits, and nothing is sent.
+
+## Work with a coding agent
+
+You keep `aikuora dev` open in a terminal of yours. The agent edits the files. Each save deploys, and
+you answer what is asked.
+
+The agent cannot see your terminal. It reads the same text in this file:
+
+```text
+aikuora/.aikuora/dev/output/dev.log
+```
+
+The file is new each time `aikuora dev` starts, and only you can read it. It holds what was typed and
+what was sent, and never a key.
+
+`aikuora init` also leaves a file named `AGENTS.md`. Coding agents read it first, and it sends them to
+this guide.
 
 ## Where a call goes
 
@@ -183,4 +200,5 @@ The last four use the engine you signed in to. Two options change that:
 | `… did not start` | Read the rest of the line. Often its `package.json` is wrong |
 | `This call is not offered for approval` | Its connector cannot be reached now. Read the error above, fix it and save |
 | `docker compose … failed` | Read what Docker says below. If it is not clear, run `aikuora dev --reset` |
+| `A coding agent started this run` | Start `aikuora dev` in a terminal of your own, not in one the agent opened |
 | `tool failed` | The words after it are what your tool threw, or why the call was refused |

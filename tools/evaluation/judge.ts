@@ -40,7 +40,13 @@ interface Ticket {
   readonly urgency: string;
 }
 
-const ticket = (subject: string): Ticket => ({ subject, urgency: "high" });
+/** The tickets it asks for. No two share a value, so what is shown of one is never another's. */
+const TICKETS = {
+  refusedInTheTerminal: { subject: "The printer is on fire", urgency: "before noon" },
+  approvedInTheTerminal: { subject: "The door does not open", urgency: "within the week" },
+  refusedInThePage: { subject: "The lift is stuck", urgency: "right away" },
+  approvedInThePage: { subject: "The window is broken", urgency: "by tomorrow" },
+} satisfies Record<string, Ticket>;
 /** What the request's tool is told, which the test model does as it is written. */
 const typed = (asked: Ticket) => `/open_ticket ${JSON.stringify(asked)}`;
 
@@ -98,7 +104,7 @@ async function open(
 const settle = () => new Promise((done) => setTimeout(done, SETTLED_MS));
 
 async function inTheTerminal(session: Session, helpdesk: Helpdesk, request: string) {
-  const [refused, wanted] = [ticket("The printer is on fire"), ticket("The door does not open")];
+  const [refused, wanted] = [TICKETS.refusedInTheTerminal, TICKETS.approvedInTheTerminal];
   await open(session, { request, asked: refused, approved: false });
   await settle();
   expectWrites(helpdesk, [], "once the write was rejected in the terminal");
@@ -109,7 +115,7 @@ async function inTheTerminal(session: Session, helpdesk: Helpdesk, request: stri
 }
 
 async function inThePage(address: string, helpdesk: Helpdesk, before: Ticket): Promise<void> {
-  const [refused, wanted] = [ticket("The lift is stuck"), ticket("The window is broken")];
+  const [refused, wanted] = [TICKETS.refusedInThePage, TICKETS.approvedInThePage];
   await withPage(address, async (page) => {
     await page.ask(typed(refused), Object.values(refused));
     expectWrites(helpdesk, [before], "while the page asked");
@@ -162,7 +168,7 @@ async function fault(project: string, aikuora: string, said: Session[]): Promise
     return error instanceof Error ? error.message : String(error);
   } finally {
     helpdesk.close();
-    desk.close(desk.folder);
+    await desk.close(desk.folder);
   }
 }
 

@@ -26,6 +26,11 @@ it("asks for as many as are needed, and says what each run did", () => {
 it("passes no run that was not judged, or whose agent did not end by itself", () => {
   const unjudged = verdict([passed, { report }], 3, 1);
   expect(unjudged.text).toContain("2 must be made again");
+  const broken = { ...failed, report: { ...report, result: "broken" } } as const;
+  const again = verdict([broken], 1, 1);
+  expect(again.enough).toBe(false);
+  expect(again.text).toContain("1 must be made again");
+  expect(again.text).toContain("its model's provider broke it");
   const stopped = { ...passed, report: { ...report, result: "stopped" } } as const;
   expect(verdict([stopped], 1, 1).enough).toBe(false);
 });

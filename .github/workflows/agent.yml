@@ -142,15 +142,16 @@ jobs:
           set -- --agent tools/evaluation/agents/claude-code --aikuora target/agent/aikuora
           if [ "$WITHOUT_SKILL" = true ]; then set -- "$@" --without-skill; fi
           node tools/evaluation/main.ts "$@" --out target/evaluation || [ $? -eq 1 ]
+      # As an archive, since an artifact loses which files are programs.
+      - if: always() && hashFiles('target/evaluation/report.json') != ''
+        run: |
+          tar -C target/evaluation --exclude node_modules -czf target/evaluation/project.tar.gz project
+          rm -rf target/evaluation/project
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: agent-${{ matrix.run }}
-          path: |
-            target/evaluation
-            !target/evaluation/**/node_modules/**
-          # A project may need its own, such as `.npmrc`.
-          include-hidden-files: true
+          path: target/evaluation
           overwrite: true
           if-no-files-found: error
 
@@ -189,6 +190,7 @@ jobs:
       # project.
       - run: node tools/evaluation/follow.ts --aikuora target/agent/aikuora
       - run: |
+          tar -C target/evaluation -xzf target/evaluation/project.tar.gz
           node tools/evaluation/judge.ts --project target/evaluation/project \
             --out target/evaluation --aikuora target/agent/aikuora || [ $? -eq 1 ]
       - if: always()

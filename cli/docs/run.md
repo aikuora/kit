@@ -67,8 +67,11 @@ only what the tool says of itself.
 
 `y` approves. `n`, or only Enter, rejects. A rejected call is never sent.
 
-**Only a person answers.** An answer counts only when a person types it in a terminal. When a script or a
-coding agent starts `aikuora dev`, the question waits, and nothing is sent.
+**Only a person should answer.** With no terminal, or when a coding agent says it started the run, the
+question waits and nothing is sent.
+
+This prevents accidents. It is not a wall: a program on your machine can open a terminal of its own, hide
+what it is, or sign in as you. Do not set a real key while an agent works alone.
 
 ## Work with a coding agent
 

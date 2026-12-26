@@ -15,7 +15,7 @@ Everything runs on your computer. You need no account, no key and no money.
 <!-- x-release-please-start-version -->
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v0.1.0/aikuora-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v0.2.0/aikuora-installer.sh | sh
 ```
 
 <!-- x-release-please-end -->

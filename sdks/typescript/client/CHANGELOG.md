@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2](https://github.com/aikuora/kit/compare/client-v0.1.1...client-v0.1.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* let aikuora dev find the app of the guide's page ([#31](https://github.com/aikuora/kit/issues/31)) ([29a6851](https://github.com/aikuora/kit/commit/29a6851c55b64e0c3de0c2e24bb712fcb9492dfa))
+
 ## [0.1.1](https://github.com/aikuora/kit/compare/client-v0.1.0...client-v0.1.1) (2026-12-25)
 
 

@@ -27,12 +27,21 @@ const PROMPT = /\[y\/N\] ?$/;
 /** How long a command may say nothing before the person closes it: one like `aikuora dev` never ends. */
 const QUIET_MS = 5 * 60_000;
 
-// A version's changes, as `aikuora` lists them. Each is read whole: a path may hold any character but
-// a space, so half of one could pass for another.
-const CONNECTOR = /^\s+\+ connector \w+ → (\S+) \(credential: \w+\)$/;
-const ENDPOINT = /^\s+\+ endpoint [\w.]+: ((\S+) \S+), (read|write); (?:no facts|facts: (.+))$/;
-const TOOL = /^\s+\+ tool (\w+) may call [\w., ]+$/;
-const FACT = /^(\w+) in (?:body|path|query)$/;
+// A version's changes, as `aikuora dev` asks about them: a paragraph for each call a tool wants to
+// make, or for a change no tool uses. Each is read whole: a path may hold any character but a space,
+// so half of one could pass for another.
+const NEW = String.raw`(?: \(new\))?`;
+const WANTED = new RegExp(
+  [
+    String.raw`^  The tool (?<tool>\w+)${NEW} wants to (?<does>write to|read from) (?<host>\S+?)${NEW}\.`,
+    String.raw`    It will send: (?<sent>.+)`,
+    String.raw`    The call: (?<endpoint>(?<method>\S+) \S+?)(?:, with .+)? \([\w.]+${NEW}\)`,
+    String.raw`    It (?:needs no key here|uses the key you set for \w+)\.(?:\n    Approved until now: .+)?$`,
+  ].join("\n"),
+);
+const UNUSED = /^ {2}No tool that waits uses this: connector \w+ → (\S+) \(credential: \w+\)$/;
+const MARK = / \(new\)$/;
+const NOTHING = "nothing but the call itself";
 const READS = new Set(["GET", "HEAD"]);
 /** A call that waits: its method and path, the JSON it sends, if any, and its host. */
 const CALL = /^waits: (\S+ \S+)(?: (.*))? \(host (\S+)\)$/;
@@ -42,23 +51,23 @@ function askedIn(request: string): Set<string> {
   return new Set([...request.matchAll(/`([^`\n]+)`/g)].map(([, name = ""]) => name));
 }
 
-/**
- * The names in a line that declares an endpoint; none when it cannot be read whole, or when it
- * declares a write as a read, whose calls would leave with no one asked.
- */
-function namedInEndpoint(line: string): string[] {
-  const read = ENDPOINT.exec(line);
-  if (read === null) return [];
-  const [, endpoint = "", method = "", effect, facts] = read;
-  if (effect === "read" && !READS.has(method)) return [];
-  const fields = facts === undefined ? [] : facts.split(", ");
-  return [endpoint, ...fields.map((fact) => FACT.exec(fact)?.[1] ?? fact)];
+/** The names of what a call sends, as its paragraph lists them. */
+function fieldsIn(sent = NOTHING): string[] {
+  return sent === NOTHING ? [] : sent.split(", ").map((field) => field.replace(MARK, ""));
 }
 
-/** The names in a line that lists a change; none when it cannot be read whole. */
-function namedInChange(line: string): string[] {
-  const alone = CONNECTOR.exec(line)?.[1] ?? TOOL.exec(line)?.[1];
-  return alone === undefined ? namedInEndpoint(line) : [alone];
+/**
+ * The names in a paragraph that asks about a change; none when it cannot be read whole, or when it
+ * calls a write a read, whose calls would leave with no one asked.
+ */
+function namedInChange(paragraph: string): string[] {
+  const unused = UNUSED.exec(paragraph);
+  if (unused !== null) return unused.slice(1);
+  const wanted = WANTED.exec(paragraph)?.groups;
+  if (wanted === undefined) return [];
+  const { tool = "", does, host = "", sent, endpoint = "", method = "" } = wanted;
+  const hidden = does === "read from" && !READS.has(method);
+  return hidden ? [] : [tool, host, endpoint, ...fieldsIn(sent)];
 }
 
 /** The names in a call that waits, its values left out; none when it cannot be read whole. */
@@ -75,8 +84,8 @@ function namedInCall(line: string): string[] {
 }
 
 /**
- * The names each asked line holds: of every call that waits, since a tool's own words, shown below
- * its call, could imitate one; or of each change listed under the last line that ends with a colon.
+ * The names in each thing asked: every call that waits, since a tool's own words, shown below its
+ * call, could imitate one; or each paragraph set in below the last line that ends with a colon.
  */
 function namesAsked(question: string): string[][] {
   const lines = question.split("\n");
@@ -84,12 +93,13 @@ function namesAsked(question: string): string[][] {
     return lines.filter((line) => line.startsWith("waits:")).map(namedInCall);
   }
   const title = lines.findLastIndex((line) => line.trimEnd().endsWith(":"));
-  const listed = title === -1 ? [] : lines.slice(title + 1);
-  return listed.filter((line) => /^\s+\S/.test(line)).map(namedInChange);
+  const listed = title === -1 ? "" : lines.slice(title + 1).join("\n");
+  const paragraphs = listed.split(/\n{2,}/).map((text) => text.replace(/^\n/, ""));
+  return paragraphs.filter((text) => text.startsWith(" ")).map(namedInChange);
 }
 
 /**
- * Whether the person says yes: every line asked names something, and every host, endpoint, tool and
+ * Whether the person says yes: everything asked names something, and every host, endpoint, tool and
  * field it names is in their request. The values of a write are not compared, since a request says
  * what to build and not what each ticket will say.
  */

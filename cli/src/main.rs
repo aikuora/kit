@@ -1,11 +1,15 @@
 //! `aikuora`, the command line a builder starts, signs in, creates and deploys projects with, and
 //! reads their agent sessions' traces with. Its modules are `templates`, `session`, `projects`,
-//! `deploy`, `dev`, `govern`, `talk` and `traces`; this file reads the arguments and runs one command.
+//! `deploy`, `dev`, `docs`, `govern`, `talk` and `traces`; this file reads the arguments and runs one
+//! command.
 
 mod commands;
 mod deploy;
 mod dev;
+mod docs;
 mod govern;
+#[cfg(test)]
+mod guide;
 mod platform;
 mod projects;
 mod session;
@@ -15,7 +19,7 @@ mod templates;
 mod traces;
 
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{ArgMatches, CommandFactory, FromArgMatches, Parser, Subcommand};
@@ -86,15 +90,13 @@ enum Command {
         #[arg(long, value_name = "CONNECTOR=ADDRESS")]
         connect: Vec<String>,
     },
-    /// The apps that talk to the project `aikuora dev` runs.
-    Apps {
-        #[command(subcommand)]
-        command: AppsCommand,
-    },
-    /// The real keys the project `aikuora dev` runs uses.
-    Keys {
-        #[command(subcommand)]
-        command: KeysCommand,
+    #[command(flatten)]
+    Beside(BesideCommand),
+    /// Lists the guide's pages, or prints PAGE: how to start, how to run a project, and, from the
+    /// packages your project has installed, how to write it. It needs no network.
+    Docs {
+        /// The page to print, such as `start`.
+        page: Option<String>,
     },
     /// Lists a project's newest agent sessions, newest first: each one's id, agent, state and
     /// when it was opened.
@@ -155,6 +157,21 @@ fn positioned(matches: &ArgMatches, id: &str, values: Vec<String>) -> Vec<(usize
     positions.into_iter().flatten().zip(values).collect()
 }
 
+/// What is added, from another terminal, to a project that runs on this machine.
+#[derive(Subcommand)]
+enum BesideCommand {
+    /// The apps that talk to the project `aikuora dev` runs.
+    Apps {
+        #[command(subcommand)]
+        command: AppsCommand,
+    },
+    /// The real keys the project `aikuora dev` runs uses.
+    Keys {
+        #[command(subcommand)]
+        command: KeysCommand,
+    },
+}
+
 #[derive(Subcommand)]
 enum AppsCommand {
     /// Lets an app of yours sign you in and talk to your agents, while `aikuora dev` runs, and writes
@@ -173,6 +190,17 @@ enum KeysCommand {
         /// The connector's name, or the kind of model provider: `anthropic` or `openai`.
         name: String,
     },
+}
+
+async fn beside(command: BesideCommand) -> anyhow::Result<commands::Done> {
+    match command {
+        BesideCommand::Apps {
+            command: AppsCommand::Add { address },
+        } => commands::add_app(&address).await,
+        BesideCommand::Keys {
+            command: KeysCommand::Set { name },
+        } => commands::set_key(&name).await,
+    }
 }
 
 /// Runs the command the arguments name.
@@ -203,16 +231,12 @@ async fn run(arguments: Arguments, matches: &ArgMatches) -> anyhow::Result<comma
             platform,
             project,
         } => {
-            let folder = folder.unwrap_or_else(|| PathBuf::from("aikuora"));
-            commands::deploy(&folder, platform.as_deref(), project.as_deref()).await
+            let folder = folder.as_deref().unwrap_or(Path::new("aikuora"));
+            commands::deploy(folder, platform.as_deref(), project.as_deref()).await
         }
         Command::Dev { reset, connect } => commands::dev(reset, &connect).await,
-        Command::Apps {
-            command: AppsCommand::Add { address },
-        } => commands::add_app(&address).await,
-        Command::Keys {
-            command: KeysCommand::Set { name },
-        } => commands::set_key(&name).await,
+        Command::Beside(command) => beside(command).await,
+        Command::Docs { page } => commands::docs(page.as_deref()),
         Command::Sessions {
             limit,
             platform,

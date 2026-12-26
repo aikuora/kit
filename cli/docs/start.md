@@ -1,0 +1,154 @@
+# How do I start?
+
+You go from an empty folder to an agent that asks you before it writes. It takes about ten minutes,
+most of them a download.
+
+Everything runs on your computer. You need no account, no key and no money.
+
+## What you need
+
+- **macOS or Linux.**
+- **Docker, running,** with Compose 2.24.7 or later. `docker compose version` says which you have.
+- **Node** 22.18 or later, and **pnpm**.
+- **`aikuora`,** the command. This line installs it:
+
+<!-- x-release-please-start-version -->
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v0.1.0/aikuora-installer.sh | sh
+```
+
+<!-- x-release-please-end -->
+
+Open a new terminal after that. The same line, with a newer version, updates it.
+
+## 1. Make a project
+
+```sh
+mkdir records
+cd records
+aikuora init
+```
+
+You get a folder named `aikuora/`. It holds a small project that works:
+
+| File | What it says |
+|---|---|
+| `connectors/records.ts` | Which system may be called, and with which calls |
+| `tools/save.ts` | What the agent can do: save a text as a record |
+| `agents/assistant.ts` | The agent: its model, and what it is told |
+| `index.ts` | The list of what the project has |
+
+The system is `records.example`. It does not exist, so nothing you do here can reach a real one.
+
+## 2. Run it
+
+Stay in the same folder.
+
+```sh
+aikuora dev
+```
+
+The first time, it downloads the engine that runs your project. Then it shows what the project wants
+to do, and asks you:
+
+```text
+Version 1 runs. Until you approve this, it may not:
+
+  The tool save wants to write to records.example.
+    It will send: text
+    The call: POST /records, with text in the body (records.create)
+    It needs no key here.
+
+On this machine, calls to records go to a stand-in system, never to records.example.
+Approve these changes? [y/N] y
+Approved: version 1 may do this.
+```
+
+Type `y`. You have not sent anything yet. You only said that this tool may **ask** to send a record.
+
+**A stand-in system** is a small server that comes with `aikuora dev`. It answers yes to every call, so
+you can try a write with no harm.
+
+## 3. Approve your first write
+
+Now talk to the agent. Type after the `>`:
+
+```text
+> save my first record
+tool: save {"text":"my first record"}
+waits: POST /records {"text":"my first record"} (host records.example)
+       Saves a record with the given text
+If you approve it, it goes to a stand-in system, never to records.example.
+Approve this call? [y/N] y
+Approved: it is sent.
+tool succeeded: {"saved":"my first record"}
+agent: {"saved":"my first record"}
+turn ended: answered
+```
+
+A **test model** answers here, so you need no key. It only repeats what the tool gave.
+
+Read the line that starts with `waits`. It is the exact call, with every value it sends. Nothing left
+your computer before your `y`.
+
+Try it again, and answer `n`:
+
+```text
+> save another record
+tool: save {"text":"another record"}
+waits: POST /records {"text":"another record"} (host records.example)
+       Saves a record with the given text
+If you approve it, it goes to a stand-in system, never to records.example.
+Approve this call? [y/N] n
+Rejected: nothing is sent.
+tool failed: rejected {"tool":"save"}
+turn ended: answered
+```
+
+That is what Aikuora is for: an agent does the work, and a person decides each write.
+
+## 4. Change something
+
+Leave `aikuora dev` running. Open `aikuora/tools/save.ts` in your editor, change its `description`,
+and save the file. `aikuora dev` deploys it at once. If the change lets a tool do more than before, it
+asks you again.
+
+To stop, press Ctrl-C. Your data stays for the next time.
+
+## Where to go next
+
+`aikuora docs` lists every page. `aikuora docs run` prints this one's neighbor.
+
+| Page | It answers |
+|---|---|
+| `run` | What can I do while `aikuora dev` runs? |
+| `project` | How do I call my own system, and write my own tool? |
+| `agents` | How do I write an agent, and use a real model? |
+| `app` | How does my own app talk to the agent? |
+
+`project` and `agents` come with your project's packages, once `aikuora dev` or `pnpm install` has
+installed them. `app` comes with the package an app uses.
+
+## What Aikuora cannot do yet
+
+- **No hosted service.** A project runs on your computer, or on an engine you run yourself.
+- **No work without a person.** An agent answers a message. It cannot start on a schedule, or when
+  another system calls it.
+- **No rules that approve for you.** A person answers each write.
+- **No Windows.**
+
+## When something fails
+
+`…` stands for something of yours.
+
+| What you read | What to do |
+|---|---|
+| `Docker is not running, or not installed` | Start Docker, and run `aikuora dev` again |
+| `Docker Compose here is …, and aikuora dev needs 2.24.7 or later` | Update Docker |
+| `no project here` | Go to the folder that holds `aikuora/`. If you have none, run `aikuora init` |
+| `… already exists: aikuora init never writes over what a folder holds` | This folder has a project. Use another folder |
+| `pnpm is not installed` | Install pnpm |
+| `pnpm refuses a Node outside the range` | Update Node |
+| `Docker cannot write in this project's folder` | Move the project to a folder inside your home folder |
+| `This waits for a person, who answers it from a terminal` | Run `aikuora dev` in a terminal of your own, and answer there |

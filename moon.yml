@@ -231,7 +231,7 @@ tasks:
   # pins, and the contract tests read the copies, so those are inputs too.
   test:
     command: "sh tools/cargo.sh nextest run --workspace --all-features --locked --no-tests=pass -E 'not binary(~e2e)'"
-    inputs: ['@group(rust)', 'contracts/**/*', 'tools/checks/tests/**/*', 'deny.toml', '.jscpd.json', 'release-please-config.json', '.prototools']
+    inputs: ['@group(rust)', 'contracts/**/*', 'tools/checks/tests/**/*', 'deny.toml', '.jscpd.json', 'release-please-config.json', '.prototools', 'cli/docs/*.md', 'sdks/typescript/*/docs/*.md']
 
   # The tests of the engine's script, with Vitest through Vite+.
   engine-test:

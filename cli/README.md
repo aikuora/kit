@@ -5,26 +5,12 @@ deploys them and reads their agent sessions' traces with. It serves flow 2, depl
 the builder's debugging of an agent, through the engine's operation and deploy APIs, and GitHub's
 archive of `main` of `aikuora/kit` for the templates.
 
-## Install and start
+## Its guide
 
-On macOS or Linux:
-
-<!-- x-release-please-start-version -->
-
-```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v0.1.0/aikuora-installer.sh | sh
-```
-
-<!-- x-release-please-end -->
-
-Open a new shell and run `aikuora --version`. If the installer warned that `aikuora` is shadowed,
-`type -a aikuora` lists every one, the one that runs first. Then, in an empty folder, with Docker
-running and Node and pnpm installed:
-
-```sh
-aikuora init
-aikuora dev
-```
+What a builder reads is in [`docs/`](docs): [`start`](docs/start.md) installs `aikuora` and goes from
+an empty folder to a first approved write, and [`run`](docs/run.md) says what `aikuora dev` shows and
+asks, with every other command. `aikuora docs` prints both, from inside the program, and the pages of
+the packages the project has installed.
 
 ## Commands
 
@@ -37,11 +23,8 @@ aikuora dev
 | `aikuora logout --operator <address>` | Removes that platform's operator credential from the system's keychain |
 | `aikuora projects create <name> --oidc <issuer> --client-id <id>...` | Creates the project trusting each `--oidc` issuer with the `--client-id` that follows it (1 to 8 pairs), reads each provider's client secret, seals it so only the platform's `vault` opens it and stores it once, prints the project's id and its first project admin's invitation, and writes the id for that platform to `aikuora/.aikuora/project.json` |
 | `aikuora deploy [<folder>]` | Builds `aikuora/`, or the folder, with pnpm and `@aikuora/sdk/vite`, uploads the bundle as a new version and prints what waits for a project admin and which model providers need a key |
-| `aikuora dev` | Runs the project in `aikuora/` on this machine: starts the engine in Docker, deploys, asks for approval of what the version may newly do, sends what is typed to its agent and shows every run in full, and deploys every save; Ctrl-C stops the engine and keeps its data |
-| `aikuora dev --connect <connector>=<address>` | The same, with that connector's calls sent to the developer's own server, such as `http://localhost:4000`; repeat it for each |
-| `aikuora dev --reset` | Removes the engine `aikuora dev` made for this project, with its data and its keys, and nothing of the project's code |
-| `aikuora apps add <address>` | While `aikuora dev` runs, lets the developer's own app at that address sign them in and talk to their agents, and writes its settings to a file only they can read; the sign-in comes back to `<address>/callback` |
-| `aikuora keys set <name>` | While `aikuora dev` runs, sets the real key of a connector, or of a kind of model provider (`anthropic`, `openai`), from standard input or a hidden prompt; its calls then go to its real address, or to the server `--connect` gave for that connector |
+| `aikuora dev`, `aikuora apps add`, `aikuora keys set` | Run the project on this machine, let an app of the developer's talk to it, and set a real key: [`run`](docs/run.md) describes them, and **dev** below how they work |
+| `aikuora docs [<page>]` | Lists the guide's pages, each with the version it belongs to, or prints one, with no network and no account |
 | `aikuora sessions [--limit <count>]` | Lists the project's newest agent sessions, newest first, 20 or `--limit` (1 to 100): each one's id, agent, state and when it was opened |
 | `aikuora trace <session>` | Shows the session's trace: each turn's model steps and tool calls with their session step, kind, state, start, duration, provider name and kind, model, tokens by kind, finish reason, tool, run state and error code, never a prompt, an answer or a tool's input or output |
 
@@ -60,13 +43,14 @@ flowchart LR
   deploy["deploy: deploy, answer"]
   traces["traces: sessions, trace, listed, traced"]
   dev["dev: a project on this machine"]
+  docs["docs: the guide's pages"]
   govern["govern: what waits, and each act"]
   talk["talk: an agent's sessions"]
   sign_in["sign_in: a sign-in with no browser"]
   platform["platform: one exchange with a platform"]
   link["link: HTTP to one base URL"]
   protocol["protocol: the sealed format"]
-  main -- "a command" --> templates & session & projects & deploy & traces & dev
+  main -- "a command" --> templates & session & projects & deploy & traces & dev & docs
   dev -- "a version" --> deploy
   dev -- "an approval, a key, an app" --> govern
   dev -- "a message, an answer" --> talk
@@ -81,7 +65,8 @@ flowchart LR
 
 Each module keeps its rules in `domain` and what reaches the outside in `adapters`; `templates`,
 `session`, `projects`, `deploy` and `traces` put their use cases in `application`, behind `ports`,
-while `dev`, `govern` and `talk` have neither, since what they do is drive real programs and APIs.
+while `dev`, `docs`, `govern` and `talk` have neither, since what they do is drive real programs and
+APIs, or read files.
 The others use only a module's `mod.rs`. `moon run repo:layers` checks both. `platform` sends one exchange through `link` and
 gives the status the call expects, or the platform's own words. `link` and `protocol` are crates of
 their own that only `cli` uses: [link](../crates/link/README.md) reaches one base URL and nothing
@@ -222,6 +207,14 @@ agent too, since the test model takes `/<tool> {json}` as a call to make. Messag
 pipe, and the end of the input stops the engine as Ctrl-C does. Each start is a whole one: an engine
 a killed run left up is stopped first, since preparing its credential store again takes a running
 one's access. Interface: `dev`, `reset`, `add_app`, `set_key` and `Origin`.
+
+**docs** gathers the guide. The command's own pages are compiled into it. Those of `@aikuora/sdk` and
+`@aikuora/client` are the Markdown files of `docs/` in each installed package, so a project reads the
+pages of the version it has. It looks in `node_modules` from the current folder up to the one that
+holds `aikuora/`, then in `aikuora/` and in each app, and the nearest copy's pages are the ones shown;
+another version elsewhere in the project is named. What is not installed says what brings it.
+`src/guide.rs` tests the pages: every command and option is on one, each one they name exists, and
+each message `start` and `run` quote is in the code. Interface: `guide`.
 
 **govern** is a governance client the engine's Compose file registers: it signs the developer in for
 each batch of reads and again for each act, as the governance API asks, and seals a key for the act's

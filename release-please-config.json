@@ -48,7 +48,7 @@
           "path": "/Cargo.lock",
           "jsonpath": "$.package[?(@.name.value=='cli')].version"
         },
-        { "type": "generic", "path": "README.md" }
+        { "type": "generic", "path": "docs/start.md" }
       ]
     }
   }

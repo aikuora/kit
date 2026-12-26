@@ -57,7 +57,7 @@ worktrees never share one.
 
 | Unit | Folder | What it does |
 |---|---|---|
-| [cli](cli/README.md) | `cli` | `aikuora`, the command line a builder starts a project from a template, signs in, creates projects, deploys them and reads their agent sessions' traces with |
+| [cli](cli/README.md) | `cli` | `aikuora`, the command line a builder starts a project from a template, signs in, creates projects, deploys them and reads their agent sessions' traces with, and which prints the guide, `aikuora docs`: its own pages, [start](cli/docs/start.md) and [run](cli/docs/run.md), and those the SDKs bring |
 | [sdk](sdks/typescript/sdk/README.md) | `sdks/typescript/sdk` | `@aikuora/sdk`: a project's connectors, tools, model providers, models and agents in TypeScript, and the build that bundles them |
 | [client](sdks/typescript/client/README.md) | `sdks/typescript/client` | `@aikuora/client`, which trades an app's end user's ID token for a platform token and talks to a project's agents as that person; `@aikuora/client/react` draws, with the app's own components, what the platform shows a person to answer |
 | [ui](packages/ui/README.md) | `packages/ui` | `@aikuora/ui`: React components that take their whole look from a theme; its documentation is the private project `@aikuora/ui-docs`, in `packages/ui/docs` |

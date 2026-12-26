@@ -1,5 +1,5 @@
 // `node tools/evaluation/verdict.ts --runs <folder> --made <n> [--needed <n>]` reads what each run left, a
-// folder each with its `report.json` and `judge.json`, prints a table of them and says whether enough
+// folder each with its `attempt`, `report.json` and `judge.json`, prints a table of them and says whether enough
 // passed. Exit 0 when they did, 1 when they did not. A run with no verdict was broken by something other
 // than the agent, so it is neither passed nor failed: it is made again. Without `--needed` it only counts.
 
@@ -10,6 +10,8 @@ import { parseArgs } from "node:util";
 import type { Run } from "./container.ts";
 
 export interface Attempt {
+  /** Which time this run was made: more than one when its jobs were run again. */
+  readonly attempt?: string;
   readonly report?: Run;
   readonly judged?: { readonly passed: boolean; readonly why: string };
 }
@@ -19,6 +21,7 @@ export interface Verdict {
   readonly text: string;
 }
 
+const ATTEMPT = "attempt";
 const LONGEST_WHY = 160;
 
 type State = "passed" | "failed" | "to be made again";
@@ -48,7 +51,7 @@ export function verdict(
   const cost = all.reduce((sum, { report }) => sum + (report?.cost_usd ?? 0), 0);
   const rows = all.map((each, at) => {
     const { seconds, cost_usd } = each.report ?? {};
-    const spent = [seconds === undefined ? "" : `${seconds} s`, cost_usd ?? ""];
+    const spent = [each.attempt ?? "", seconds === undefined ? "" : `${seconds} s`, cost_usd ?? ""];
     return `| ${[at + 1, stateOf(each), ...spent, whyOf(each)].join(" | ")} |`;
   });
   const lines = [
@@ -56,19 +59,31 @@ export function verdict(
     ...(needed === null ? [] : [`${needed} must pass.`]),
     ...(again === 0 ? [] : [`${again} must be made again: re-run the failed jobs.`]),
     "",
-    "| Run | Verdict | Time | US$ | Why |",
-    "|---|---|---|---|---|",
+    "| Run | Verdict | Attempt | Time | US$ | Why |",
+    "|---|---|---|---|---|---|",
     ...rows,
   ];
   return { enough: needed === null || passed >= needed, text: `${lines.join("\n")}\n` };
 }
 
-function read(folder: string): Attempt {
+/** The runs in `folder`: one below it each, or itself when a single one was brought. */
+export function read(folder: string): Attempt[] {
+  if (!existsSync(folder)) return [];
+  if (existsSync(join(folder, ATTEMPT))) return [readOne(folder)];
+  return readdirSync(folder)
+    .toSorted()
+    .map((name) => readOne(join(folder, name)));
+}
+
+function readOne(folder: string): Attempt {
   const parsed = (name: string) => {
     const file = join(folder, name);
     return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : undefined;
   };
-  return { report: parsed("report.json"), judged: parsed("judge.json") };
+  const attempt = existsSync(join(folder, ATTEMPT))
+    ? readFileSync(join(folder, ATTEMPT), "utf8").trim()
+    : "";
+  return { attempt, report: parsed("report.json"), judged: parsed("judge.json") };
 }
 
 function main(): number {
@@ -79,9 +94,7 @@ function main(): number {
   if (runs === undefined || !(made > 0)) {
     throw new Error("usage: verdict.ts --runs <folder> --made <n> [--needed <n>]");
   }
-  const folders = existsSync(runs) ? readdirSync(runs).toSorted() : [];
-  const attempts = folders.map((name) => read(join(runs, name)));
-  const { enough, text } = verdict(attempts, made, needed === undefined ? null : Number(needed));
+  const { enough, text } = verdict(read(runs), made, needed === undefined ? null : Number(needed));
   process.stdout.write(text);
   return enough ? 0 : 1;
 }

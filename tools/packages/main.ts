@@ -8,6 +8,7 @@ import * as colors from "./colors.ts";
 import * as drawing from "./drawing.ts";
 import * as licenses from "./licenses.ts";
 import * as pack from "./pack.ts";
+import * as skill from "./skill.ts";
 import { CheckError, formatViolation, type Violation } from "./violation.ts";
 
 const CHECKS: Record<string, (root: string) => Violation[]> = {
@@ -16,6 +17,7 @@ const CHECKS: Record<string, (root: string) => Violation[]> = {
   [drawing.RULE]: drawing.run,
   [licenses.RULE]: licenses.run,
   [pack.RULE]: pack.run,
+  [skill.RULE]: skill.run,
 };
 
 const USAGE = `usage: node tools/packages/main.ts <${Object.keys(CHECKS).join("|")}> <root>`;

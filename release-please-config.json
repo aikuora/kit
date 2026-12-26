@@ -48,7 +48,8 @@
           "path": "/Cargo.lock",
           "jsonpath": "$.package[?(@.name.value=='cli')].version"
         },
-        { "type": "generic", "path": "docs/start.md" }
+        { "type": "generic", "path": "docs/start.md" },
+        { "type": "generic", "path": "/skills/aikuora/SKILL.md" }
       ]
     }
   }

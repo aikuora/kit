@@ -89,8 +89,8 @@ used.
 
 The version is the crate's, in `cli/Cargo.toml`, which `aikuora --version` prints. The release pull
 request writes it there, in `Cargo.lock`, without which nothing would build, and in the lines of
-`cli/docs/start.md` between `x-release-please-start-version` and `x-release-please-end`, and the suite
-fails when it is not the tag's.
+`cli/docs/start.md` and `skills/aikuora/SKILL.md` between `x-release-please-start-version` and
+`x-release-please-end`, and the suite fails when it is not the tag's.
 
 The command starts the images of an engine's release, so it is released only while the pinned
 `ENGINE_COMMIT` is that release's commit: the suite of a `cli-v*` tag fails otherwise. An update of
@@ -103,7 +103,7 @@ installer is the way to install it.
 ### Installing a version
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v0.1.0/aikuora-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v<version>/aikuora-installer.sh | sh
 ```
 
 An `aikuora` installed another way may come earlier on the PATH and run instead. The installer then

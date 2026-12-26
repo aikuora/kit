@@ -1,6 +1,7 @@
 // The agent's run: a container of its own with an empty folder, the skill, this commit's packages in a
-// registry beside it, and nothing else of this repository. Files go in and out by copying them, so it
-// works wherever Docker runs.
+// registry beside it, and nothing else of this repository. Its network has no way out but the registry,
+// which lets it reach npm and its model's provider. Files go in and out by copying them, so it works
+// wherever Docker runs.
 
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -17,18 +18,25 @@ import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 
 import { command } from "./command.ts";
+import type { Model } from "./model.ts";
 import { pack } from "./packages.ts";
 
 const REGISTRY_IMAGE = "node:26.15.0-slim";
 const PORT = 4873;
+/** The registry as the agent's container reaches it, which a lockfile it writes names. */
+export const REGISTRY = `http://registry:${PORT}/`;
 const READY_MS = 30_000;
 /** Where the agent works, and where the standard says agents look for a project's skills. */
 const WORK = "work";
 const SKILLS = ".agents/skills";
 const NPMRC = "evaluation/npmrc";
+const COMMAND = "usr/local/bin/aikuora";
+/** How an agent's program exits to say that its model's provider failed it. */
+const BROKEN = 3;
 
-/** How an agent's run ended: by itself, stopped at its time limit, or with an error of its own. */
-export type Result = "ended" | "stopped" | "failed";
+/** How an agent's run ended: by itself, stopped at its time limit, with an error of its own, or broken
+ * by its model's provider, which says nothing of the agent. */
+export type Result = "ended" | "stopped" | "failed" | "broken";
 
 export interface Run {
   readonly result: Result;
@@ -42,6 +50,11 @@ export interface Task {
   readonly root: string;
   /** The agent: a folder with a `Dockerfile`. */
   readonly agent: string;
+  readonly model: Model | undefined;
+  /** The `aikuora` it gets, built for Linux; without it, it has none. */
+  readonly aikuora: string | undefined;
+  /** Whether it gets the skill. */
+  readonly skill: boolean;
   readonly request: string;
   readonly minutes: number;
   /** Where its folder, `project`, and all it printed, `agent.log`, are left. */
@@ -63,19 +76,16 @@ export function costOf(printed: string): number | null {
 }
 
 /** Starts the registry's container on `network`, and waits until it answers. */
-function startRegistry(network: string, folder: string, name: string): void {
+function startRegistry(
+  network: string,
+  { folder, name, model }: { folder: string; name: string; model: Model | undefined },
+): void {
   const program = ["node", "/registry/registry.ts", "/registry/packages", String(PORT)];
-  docker(
-    "create",
-    "--name",
-    name,
-    "--network",
-    network,
-    "--network-alias",
-    "registry",
-    REGISTRY_IMAGE,
-    ...program,
-  );
+  // Without a value Docker takes this process's own, so the key is in no command line.
+  const key = model === undefined ? [] : ["--env", model.key];
+  const said = model === undefined ? [] : [JSON.stringify(model)];
+  docker("create", "--name", name, ...key, REGISTRY_IMAGE, ...program, ...said);
+  docker("network", "connect", "--alias", "registry", network, name);
   docker("cp", folder, `${name}:/registry`);
   docker("start", name);
   const asking = `for (;;) try { await fetch("http://127.0.0.1:${PORT}"); break; } catch {}`;
@@ -85,13 +95,13 @@ function startRegistry(network: string, folder: string, name: string): void {
 }
 
 /** What the agent's container has besides its image, as a folder to copy over `/`. */
-function stage(folder: string, root: string): string {
+function stage(folder: string, { root, skill, aikuora }: Task): string {
   const staged = join(folder, "container");
-  const skills = join(staged, WORK, SKILLS);
-  mkdirSync(skills, { recursive: true });
+  mkdirSync(join(staged, WORK), { recursive: true });
   mkdirSync(join(staged, "evaluation"));
-  cpSync(join(root, "skills"), skills, { recursive: true });
-  writeFileSync(join(staged, NPMRC), `@aikuora:registry=http://registry:${PORT}/\n`);
+  if (skill) cpSync(join(root, "skills"), join(staged, WORK, SKILLS), { recursive: true });
+  if (aikuora !== undefined) cpSync(aikuora, join(staged, COMMAND));
+  writeFileSync(join(staged, NPMRC), `@aikuora:registry=${REGISTRY}\n`);
   // Copied as root's, and an agent's image may run as someone else.
   chmodSync(join(staged, WORK), 0o777);
   return staged;
@@ -126,9 +136,23 @@ async function follow(name: string, { request, minutes, out }: Task): Promise<Ru
   timer.abort();
   log.end();
   const seconds = Math.round((performance.now() - started) / 100) / 10;
-  const result = first === "late" ? "stopped" : first === 0 ? "ended" : "failed";
-  return { result, seconds, cost_usd: costOf(printed) };
+  return { result: resultOf(first), seconds, cost_usd: costOf(printed) };
 }
+
+/** What the way an agent's program ended says. */
+function resultOf(exit: number | null | "late"): Result {
+  if (exit === "late") return "stopped";
+  if (exit === BROKEN) return "broken";
+  return exit === 0 ? "ended" : "failed";
+}
+
+/** The settings of the agent's container: its folder, its packages and its only way out. */
+const SETTINGS = [
+  `--workdir=/${WORK}`,
+  `--env=npm_config_userconfig=/${NPMRC}`,
+  `--env=HTTPS_PROXY=${REGISTRY}`,
+  "--env=NO_PROXY=registry",
+];
 
 /** Runs the agent on the request, and leaves nothing of it in Docker. */
 export async function evaluate(task: Task): Promise<Run> {
@@ -147,18 +171,19 @@ export async function evaluate(task: Task): Promise<Run> {
   try {
     const served = join(folder, "registry");
     mkdirSync(join(served, "packages"), { recursive: true });
-    cpSync(join(import.meta.dirname, "registry.ts"), join(served, "registry.ts"));
+    for (const file of ["registry.ts", "model.ts"]) {
+      cpSync(join(import.meta.dirname, file), join(served, file));
+    }
     pack(task.root, join(served, "packages"));
     docker("build", "--quiet", "--tag", name, task.agent);
     undo.push(() => docker("image", "rm", "--force", name));
-    docker("network", "create", name);
+    docker("network", "create", "--internal", name);
     undo.push(() => docker("network", "rm", name));
     undo.push(() => docker("rm", "--force", registry));
-    startRegistry(name, served, registry);
+    startRegistry(name, { folder: served, name: registry, model: task.model });
     undo.push(() => docker("rm", "--force", name));
-    const settings = ["--workdir", `/${WORK}`, "--env", `npm_config_userconfig=/${NPMRC}`];
-    docker("create", "--interactive", "--name", name, "--network", name, ...settings, name);
-    docker("cp", `${stage(folder, task.root)}/.`, `${name}:/`);
+    docker("create", "--interactive", "--name", name, "--network", name, ...SETTINGS, name);
+    docker("cp", `${stage(folder, task)}/.`, `${name}:/`);
     const run = await follow(name, task);
     docker("cp", `${name}:/${WORK}`, join(task.out, "project"));
     return run;

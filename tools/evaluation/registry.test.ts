@@ -1,17 +1,22 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createProvider, request as ask } from "node:http";
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, expect, it } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 
 import type { Packed } from "./packages.ts";
 
-const folder = mkdtempSync(join(tmpdir(), "aikuora-registry-"));
+let folder = "";
 let registry: ChildProcess | undefined;
+
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), "aikuora-registry-"));
+});
 
 afterEach(() => {
   registry?.kill();
@@ -61,4 +66,53 @@ it("serves a package's document and its file, as npm asks for them, and nothing 
   expect(await (await fetch(tarball)).text()).toBe("the package");
   expect((await fetch(`${address}/zod`)).status).toBe(404);
   expect((await fetch(`${address}/-/sdk.json`)).status).toBe(404);
+});
+
+it("is a door to no host but npm", async () => {
+  const port = await freePort();
+  registry = spawn("node", [join(import.meta.dirname, "registry.ts"), folder, String(port)]);
+  await first(`http://127.0.0.1:${port}`);
+  const through = (path: string) =>
+    new Promise((done) => {
+      const asked = ask({ port, host: "127.0.0.1", method: "CONNECT", path });
+      asked.on("connect", ({ statusCode }) => done(statusCode)).end();
+    });
+  expect(await through("elsewhere.example:443")).toBe(403);
+  expect(await through("registry.npmjs.org:80")).toBe(403);
+});
+
+it("puts the model's key in the agent's calls, and sends it to no one else", async () => {
+  const provider = createProvider((request, response) => {
+    const { "x-api-key": key, "x-other": other } = request.headers;
+    response.writeHead(201).end(JSON.stringify([request.method, request.url, key, other]));
+  });
+  await new Promise<void>((done) => provider.listen(0, "127.0.0.1", done));
+  const address = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
+  const port = await freePort();
+  const model = JSON.stringify({ address, header: "x-api-key", key: "A_MODELS_KEY" });
+  registry = spawn(
+    "node",
+    [join(import.meta.dirname, "registry.ts"), folder, String(port), model],
+    {
+      env: { ...process.env, A_MODELS_KEY: "a-made-up-key" },
+    },
+  );
+  const door = `http://127.0.0.1:${port}`;
+  await first(door);
+  const headers = { "x-api-key": "none", "x-other": "kept" };
+  const answered = await fetch(`${door}/model/v1/messages?beta=true`, {
+    method: "POST",
+    headers,
+    body: "{}",
+  });
+  expect(answered.status).toBe(201);
+  expect(await answered.json()).toEqual([
+    "POST",
+    "/v1/messages?beta=true",
+    "a-made-up-key",
+    "kept",
+  ]);
+  const elsewhere = await fetch(`${door}/model/http://elsewhere.example/v1`);
+  expect(elsewhere.status).toBe(502);
+  provider.close();
 });

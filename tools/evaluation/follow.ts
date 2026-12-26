@@ -117,7 +117,7 @@ async function guide(desk: Desk): Promise<void> {
     process.stdout.write("project and agents: followed\n");
 
     const third = { title: "Review", day: "Monday" };
-    const address = await again.line("apps/web runs: open ", INSTALLED_MS);
+    const address = await again.line(/^apps\/web runs: open (\S+)$/, INSTALLED_MS);
     await withPage(address, async (page) => {
       await page.ask(`/add_event ${JSON.stringify(third)}`, Object.values(third));
       expectWrites(await desk.received(cwd), [second]);

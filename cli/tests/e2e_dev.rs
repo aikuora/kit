@@ -251,6 +251,14 @@ impl Dev {
     fn line(&mut self, text: &str) -> Result<()> {
         self.type_in(&format!("{text}\n"))
     }
+
+    /// Ends it as a person does, and waits until it let go of the project, so another can start.
+    fn stop(mut self) -> Result<()> {
+        self.type_in(CTRL_C)?;
+        self.until("Its data is kept", ANSWERED_WITHIN)?;
+        self.child.wait()?;
+        Ok(())
+    }
 }
 
 impl Drop for Dev {
@@ -318,9 +326,7 @@ async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
     let engine = project.engine()?;
     dev.line("save a fourth one")?;
     dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
-    dev.type_in(CTRL_C)?;
-    dev.until("Its data is kept", ANSWERED_WITHIN)?;
-    drop(dev);
+    dev.stop()?;
     a_start_that_cannot_deploy_says_where_a_call_goes(&project)?;
     ensure!(
         project.engine().is_err(),
@@ -503,7 +509,7 @@ fn an_agents_terminal_approves_nothing(project: &Project) -> Result<()> {
     ] {
         ensure!(kept.contains(said), "{said:?} is not in: {kept}");
     }
-    Ok(())
+    dev.stop()
 }
 
 /// With a pipe where the terminal would be, a yes is no approval: the changes go on waiting.

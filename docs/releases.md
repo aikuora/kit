@@ -57,9 +57,10 @@ on a new engine; 4 must work. [tools/evaluation](../tools/evaluation/README.md) 
 3. With 4 passed, the check is green and the pull request merges. With fewer, nothing is released. The
    run's page shows which failed and why, and keeps what each agent wrote.
 
-A red `run` job was broken by the provider or the machine, and does not count: re-run the failed jobs. A
-run that failed is fixed in the guide, the skill or the product, with a pull request of its own. The bar
-is never lowered to pass.
+A red `run` or `judge` job was broken by the provider or the machine, and does not count: re-run the
+failed jobs. A run that failed is fixed in the guide, the skill or the product, with a pull request of its
+own. The bar is never lowered to pass, and a run that failed is never made again alone until it passes: the
+table says at which attempt each was made.
 
 One run costs about US$1.50 and US$4 at most, so a release costs about US$7.50 and US$20 at most. The 5
 runs start again when the release pull request changes with its automatic merge on: merge nothing else

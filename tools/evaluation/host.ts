@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -65,6 +66,7 @@ export class Desk {
   readonly #home: string;
   readonly #more: Record<string, string>;
   readonly #stop: () => void;
+  readonly #sessions: Session[] = [];
 
   private constructor(home: string, registry: { address: string; stop: () => void }) {
     this.#home = home;
@@ -100,7 +102,9 @@ export class Desk {
 
   /** Runs `line` in a terminal of its own, to type to it. */
   terminal(line: string, cwd: string): Session {
-    return new Session(line, cwd, this.#more);
+    const session = new Session(line, cwd, this.#more);
+    this.#sessions.push(session);
+    return session;
   }
 
   /** Every call the stand-in system of the project in `cwd` received. */
@@ -116,10 +120,13 @@ export class Desk {
     return (await answer.json()) as Received[];
   }
 
-  /** Leaves nothing of it: the engine of the project in `cwd`, its packages and its folder. */
-  close(cwd: string): void {
+  /** Leaves nothing of it: what still runs, the engine of the project in `cwd` when it was made, its
+   * packages and its folder. */
+  async close(cwd: string): Promise<void> {
     try {
-      this.shell("aikuora dev --reset", cwd);
+      // A run holds its project, so its engine goes only after it.
+      await Promise.all(this.#sessions.map((session) => session.stop()));
+      if (existsSync(join(cwd, "aikuora"))) this.shell("aikuora dev --reset", cwd);
     } finally {
       this.#stop();
       rmSync(this.#home, { recursive: true, force: true });

@@ -20,6 +20,14 @@ async function until(done: () => Promise<boolean>, what: string): Promise<void> 
   }
 }
 
+/** Whether `shown`, a page's text, holds each of `values` besides in `message`, which a chat repeats. */
+export function shows(shown: string, message: string, values: readonly string[]): boolean {
+  // Where a line breaks depends on the page's width.
+  const [page, repeated] = [shown, message].map((text) => text.replaceAll(/\s+/g, " "));
+  const rest = (page ?? "").replaceAll(repeated ?? "", "");
+  return values.every((value) => rest.includes(value));
+}
+
 /** A button or a link with a name. */
 const control = (tab: Tab, name: RegExp): Locator =>
   tab.getByRole("button", { name }).or(tab.getByRole("link", { name })).first();
@@ -50,7 +58,7 @@ export class Page {
     await until(async () => {
       if (!(await this.#button(true).isVisible())) return false;
       const text = await this.#tab.locator("body").innerText();
-      return values.every((value) => text.includes(value));
+      return shows(text, message, values);
     }, "showed the write that waits, with its values and a button that approves it");
   }
 

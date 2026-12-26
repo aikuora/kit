@@ -7,7 +7,7 @@
 # request the check passes at once. By hand it measures, with the skill or without it, on any branch.
 #
 # The model's key is the secret EVALUATION_ANTHROPIC_API_KEY. GitHub gives a pull request from a fork
-# no secret. Here only the step that runs the agent gets it, and the agent itself never does.
+# no secret. Here only the job that runs the agent gets it, and the agent itself never does.
 name: agent
 
 on:
@@ -30,7 +30,9 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Only runs that cost money are worth stopping. A check that is stopped shows as failed, and turning on
+  # the automatic merge of any pull request starts a second one.
+  cancel-in-progress: ${{ github.head_ref == 'release-please--branches--main' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -58,17 +60,19 @@ jobs:
           SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
           AUTO_MERGE: ${{ github.event.pull_request.auto_merge != null }}
         run: |
+          set -o pipefail
           manifest=.release-please-manifest.json
-          released() {
-            git show "HEAD^1:$manifest" | jq --slurpfile next "$manifest" '. as $now
-              | ["cli", "sdks/typescript/sdk", "sdks/typescript/client"]
-              | any(. as $package | $now[$package] != $next[0][$package])'
-          }
+          # Whatever stops this from being told fails the job, and so the check.
+          released=$(git show "HEAD^1:$manifest" | jq --slurpfile next "$manifest" '. as $now
+            | ["cli", "sdks/typescript/sdk", "sdks/typescript/client"]
+            | if all(. as $package | $now | has($package)) and all(. as $package | $next[0] | has($package))
+              then any(. as $package | $now[$package] != $next[0][$package])
+              else error("a package is not in the manifest") end')
           asked="none"
           if [ "$EVENT" = workflow_dispatch ]; then
             asked="runs"
           elif [ "$SAME_REPOSITORY" = true ] && [ "$BRANCH" = release-please--branches--main ] \
-            && [ "$(released)" = true ]; then
+            && [ "$released" = true ]; then
             [ "$AUTO_MERGE" = true ] && asked="runs" || asked="wait"
           fi
           echo "asked=$asked" >> "$GITHUB_OUTPUT"
@@ -79,7 +83,7 @@ jobs:
     needs: ask
     if: needs.ask.outputs.asked == 'runs'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -94,19 +98,70 @@ jobs:
           shared-key: rust
           save-if: false
       - run: sh tools/cargo.sh build -p cli --locked
+      # The guide's own projects first: nothing is spent on a commit whose guide does not work.
+      - run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          node tools/evaluation/follow.ts --aikuora target/debug/aikuora
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: aikuora
           path: target/debug/aikuora
           retention-days: 1
 
-  # A run that fails is a result, and its job is green. A red job is a run something else broke, the
+  # A run that fails is a result, and its jobs are green. A red job is a run something else broke, the
   # provider or the machine: re-running the failed jobs makes only those again.
   run:
     name: run ${{ matrix.run }}
     needs: [ask, command]
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 75
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.ask.outputs.runs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Always there to be kept, so what an earlier attempt left is never read as this one's.
+      - run: mkdir -p target/evaluation && echo "$GITHUB_RUN_ATTEMPT" > target/evaluation/attempt
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          auto-install: true
+          cache-base: main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aikuora
+          path: target/agent
+      - run: chmod +x target/agent/aikuora && pnpm install --frozen-lockfile
+      - env:
+          ANTHROPIC_API_KEY: ${{ secrets.EVALUATION_ANTHROPIC_API_KEY }}
+          WITHOUT_SKILL: ${{ github.event_name == 'workflow_dispatch' && !inputs.skill }}
+        run: |
+          set -- --agent tools/evaluation/agents/claude-code --aikuora target/agent/aikuora
+          if [ "$WITHOUT_SKILL" = true ]; then set -- "$@" --without-skill; fi
+          node tools/evaluation/main.ts "$@" --out target/evaluation || [ $? -eq 1 ]
+      # As an archive, since an artifact loses which files are programs.
+      - if: always() && hashFiles('target/evaluation/report.json') != ''
+        run: |
+          tar -C target/evaluation --exclude node_modules -czf target/evaluation/project.tar.gz project
+          rm -rf target/evaluation/project
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: agent-${{ matrix.run }}
+          path: target/evaluation
+          overwrite: true
+          if-no-files-found: error
+
+  # Runs what the agent wrote, so it is another machine: this one never holds the key.
+  judge:
+    name: judge of run ${{ matrix.run }}
+    needs: [ask, run]
+    if: ${{ !cancelled() && needs.ask.outputs.asked == 'runs' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -123,21 +178,19 @@ jobs:
         with:
           name: aikuora
           path: target/agent
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: agent-${{ matrix.run }}
+          path: target/evaluation
       - run: |
           chmod +x target/agent/aikuora
           pnpm install --frozen-lockfile
           pnpm exec playwright install --with-deps chromium
-      # The guide's own projects first: a machine that cannot run them would fail the agent's too, and
-      # nothing was spent yet.
+      # The guide's projects first: a machine that cannot run them breaks this job, and not the agent's
+      # project.
       - run: node tools/evaluation/follow.ts --aikuora target/agent/aikuora
-      - env:
-          ANTHROPIC_API_KEY: ${{ secrets.EVALUATION_ANTHROPIC_API_KEY }}
-          WITHOUT_SKILL: ${{ github.event_name == 'workflow_dispatch' && !inputs.skill }}
-        run: |
-          set -- --agent tools/evaluation/agents/claude-code --aikuora target/agent/aikuora
-          if [ "$WITHOUT_SKILL" = true ]; then set -- "$@" --without-skill; fi
-          node tools/evaluation/main.ts "$@" --out target/evaluation || [ $? -eq 1 ]
       - run: |
+          tar -C target/evaluation -xzf target/evaluation/project.tar.gz
           node tools/evaluation/judge.ts --project target/evaluation/project \
             --out target/evaluation --aikuora target/agent/aikuora || [ $? -eq 1 ]
       - if: always()
@@ -145,15 +198,16 @@ jobs:
         with:
           name: run-${{ matrix.run }}
           path: |
-            target/evaluation
-            !target/evaluation/**/node_modules/**
+            target/evaluation/attempt
+            target/evaluation/*.json
+            target/evaluation/judge.log
           overwrite: true
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   # The check a release waits for; its name is the one main's rules hold.
   verdict:
     name: an agent builds an app
-    needs: [ask, command, run]
+    needs: [ask, command, run, judge]
     if: always()
     runs-on: ubuntu-slim
     timeout-minutes: 10

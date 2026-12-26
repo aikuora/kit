@@ -371,7 +371,7 @@ tasks:
       - '!sdks/typescript/*/src/generated/**/*'
       - 'examples/starter/**/*'
       - 'contracts/engine/**/*'
-      - 'tools/evaluation/{command,follow,host,packages,page,registry,terminal}.ts'
+      - 'tools/evaluation/{command,follow,host,model,packages,page,registry,terminal}.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - '.prototools'

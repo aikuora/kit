@@ -35,7 +35,8 @@ function document(packed: Packed, host: string): unknown {
 
 /** Answers what npm asks of the packages in the folder. */
 function serve(request: IncomingMessage, response: ServerResponse): void {
-  const path = decodeURIComponent((request.url ?? "").split("?")[0] ?? "").slice(1);
+  // npm writes a scope's slash as `%2f`, and nothing else encoded.
+  const path = (request.url ?? "").split("?")[0]?.replaceAll(/%2f/gi, "/").slice(1) ?? "";
   const packed = packages.find(({ name }) => name === path);
   if (packed !== undefined) {
     response.setHeader("content-type", "application/json");
@@ -52,7 +53,7 @@ function serve(request: IncomingMessage, response: ServerResponse): void {
 
 const server = createServer((request, response) => {
   if (model !== undefined && request.url?.startsWith(MODEL_PATH)) {
-    passOn(model, request, response);
+    void passOn(model, request, response);
   } else {
     serve(request, response);
   }

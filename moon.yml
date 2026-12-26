@@ -281,6 +281,11 @@ tasks:
     command: 'node tools/packages/main.ts brand .'
     inputs: ['packages/*/src/**/*', '@group(node-checks)']
 
+  # The skill follows its format and only points to the guide.
+  skill:
+    command: 'node tools/packages/main.ts skill .'
+    inputs: ['skills/**/*', '@group(node-checks)']
+
   # The copies of the engine's contracts in contracts/engine equal, byte for byte, the files of the
   # commit tools/engine/engine.sh pins, which `engine:fetch` checks out first.
   contracts:
@@ -401,6 +406,7 @@ tasks:
       - '~:licenses'
       - '~:colors'
       - '~:brand'
+      - '~:skill'
       - '~:drawing'
       - '~:published'
       - '~:osv'

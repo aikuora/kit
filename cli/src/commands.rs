@@ -7,6 +7,7 @@ use link::Link;
 
 use crate::deploy::{self, PlatformApi, Pnpm, Sleep};
 use crate::dev;
+use crate::docs;
 use crate::projects::{self, HpkeSealer, LocalFiles, NewProject, OperationApi, TerminalSecrets};
 use crate::session::{self, ConfigFolder, Session, SystemKeychain, TerminalPrompt};
 use crate::templates::{
@@ -172,6 +173,15 @@ pub async fn set_key(name: &str) -> anyhow::Result<Done> {
          The key is only in this project's local engine. Any program on this machine can sign in to that \
          engine as you and use it; aikuora dev --reset deletes it.\n"
     )))
+}
+
+/// Prints the guide's page `page`, or lists them all.
+pub fn docs(page: Option<&str>) -> anyhow::Result<Done> {
+    let guide = docs::guide(&std::env::current_dir()?);
+    Ok(Done::success(match page {
+        Some(page) => guide.page(page)?,
+        None => guide.list(),
+    }))
 }
 
 /// What reading traces takes: the operation API through `link`, and the project's files.

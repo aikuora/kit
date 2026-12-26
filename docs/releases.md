@@ -62,7 +62,7 @@ used.
 
 The version is the crate's, in `cli/Cargo.toml`, which `aikuora --version` prints. The release pull
 request writes it there, in `Cargo.lock`, without which nothing would build, and in the lines of
-`cli/README.md` between `x-release-please-start-version` and `x-release-please-end`, and the suite
+`cli/docs/start.md` between `x-release-please-start-version` and `x-release-please-end`, and the suite
 fails when it is not the tag's.
 
 The command starts the images of an engine's release, so it is released only while the pinned

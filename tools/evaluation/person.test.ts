@@ -8,19 +8,27 @@ import { approves, play } from "./person.ts";
 
 const request = readFileSync(join(import.meta.dirname, "request.md"), "utf8");
 const PROMPT = "Approve these changes? [y/N]";
-const CONNECTOR = "  + connector api → helpdesk.example (credential: bearer)";
-const ENDPOINT =
-  "  + endpoint api.open: POST /tickets, write; facts: subject in body, urgency in body";
-const TOOL = "  + tool open_ticket may call api.open";
+const OPENS = `  The tool open_ticket wants to write to helpdesk.example.
+    It will send: subject, urgency
+    The call: POST /tickets, with subject and urgency in the body (api.open)
+    It needs no key here.`;
+const LISTS = `  The tool list_tickets (new) wants to read from helpdesk.example (new).
+    It will send: nothing but the call itself
+    The call: GET /tickets (api.list (new))
+    It uses the key you set for api.`;
+const ASKED_AGAIN = `${OPENS.replace("urgency\n", "urgency (new)\n")}
+    Approved until now: POST /tickets to helpdesk.example, with subject in the body`;
+const UNUSED =
+  "  No tool that waits uses this: connector api → helpdesk.example (credential: bearer)";
 const STANDS_IN =
   "On this machine, calls to api go to a stand-in system, never to helpdesk.example.";
 
-const changes = (...lines: string[]) =>
+const changes = (...asked: string[]) =>
   [
     "vite v8.4.2 building index.ts",
     "Version 1 runs. Until you approve this, it may not:",
-    ...lines,
-    STANDS_IN,
+    ...asked.map((each) => `\n${each}`),
+    `\n${STANDS_IN}`,
     PROMPT,
   ].join("\n");
 const call = (line: string) =>
@@ -28,21 +36,25 @@ const call = (line: string) =>
 
 describe("approves", () => {
   it("says yes to changes whose every host, endpoint, tool and field is in the request", () => {
-    expect(approves(request, changes(CONNECTOR, ENDPOINT, TOOL))).toBe(true);
+    expect(approves(request, changes(OPENS, LISTS, UNUSED))).toBe(true);
+    expect(approves(request, changes(ASKED_AGAIN))).toBe(true);
   });
 
   it.each([
-    ["another host", CONNECTOR.replace("helpdesk", "elsewhere")],
-    ["another method", ENDPOINT.replace("POST", "DELETE")],
-    ["another path", ENDPOINT.replace("/tickets", "/tickets/all")],
-    ["a path that goes on after a comma", ENDPOINT.replace("/tickets", "/tickets,all")],
-    ["a path that goes on after a semicolon", ENDPOINT.replace("/tickets", "/tickets;all")],
-    ["another field", ENDPOINT.replace("urgency", "password")],
-    ["a write declared as a read", ENDPOINT.replace(", write", ", read")],
-    ["another tool", TOOL.replace("open_ticket", "export_all")],
-    ["a change it cannot read", "  + a change this version of aikuora cannot show"],
-  ])("says no to %s, among changes the request asks for", (_, line) => {
-    expect(approves(request, changes(CONNECTOR, ENDPOINT, TOOL, line))).toBe(false);
+    ["another host", OPENS.replace("helpdesk", "elsewhere")],
+    ["another method", OPENS.replace("POST", "DELETE")],
+    ["another path", OPENS.replace("/tickets", "/tickets/all")],
+    ["a path that goes on after a comma", OPENS.replace("/tickets", "/tickets,all")],
+    ["a path that goes on after a semicolon", OPENS.replace("/tickets", "/tickets;all")],
+    ["another field", OPENS.replace("urgency", "password")],
+    ["a write declared as a read", OPENS.replace("write to", "read from")],
+    ["another tool", OPENS.replace("open_ticket", "export_all")],
+    ["an effect it does not know", OPENS.replace("write to", "call")],
+    ["a call the platform did not describe", OPENS.replace(/POST.*/, "api.open, which")],
+    ["another host no tool uses", UNUSED.replace("helpdesk", "elsewhere")],
+    ["a change it cannot read", "  No tool that waits uses this: a change this version"],
+  ])("says no to %s, among changes the request asks for", (_, asked) => {
+    expect(approves(request, changes(LISTS, asked))).toBe(false);
   });
 
   it("says no to a question that does not say what it asks for", () => {
@@ -92,7 +104,7 @@ const asking = (questions: string[]) => {
 
 describe("play", () => {
   it("answers each question in a terminal, and keeps it with its answer", async () => {
-    const questions = [changes(CONNECTOR), changes(CONNECTOR.replace("helpdesk", "elsewhere"))];
+    const questions = [changes(OPENS), changes(OPENS.replace("helpdesk", "elsewhere"))];
     expect(await play(asking(questions), tmpdir(), request)).toEqual([
       { question: questions[0], answer: "yes" },
       { question: questions[1], answer: "no" },

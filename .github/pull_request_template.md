@@ -18,4 +18,5 @@
 
 - [ ] Every commit is a Conventional Commit and explains its why.
 - [ ] The `README.md` files and `docs/` describe what the code now does.
+- [ ] The guide's pages say what a developer now sees, if that changed, under a `feat:` or `fix:` title.
 - [ ] No secret, credential or personal data is in code, tests or logs.

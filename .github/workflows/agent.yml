@@ -1,0 +1,193 @@
+# Whether a coding agent can still build an app on Aikuora from the skill and the guide alone. A
+# release of an SDK or of the command line waits for it: 5 agents each get an empty folder and a
+# request, their projects are tried on a new engine, and 4 must work (tools/evaluation/README.md).
+#
+# Each run costs money, so on release-please's pull request they start only when someone turns on its
+# automatic merge, and again if it changes after that. Until then its check is red. On any other pull
+# request the check passes at once. By hand it measures, with the skill or without it, on any branch.
+#
+# The model's key is the secret EVALUATION_ANTHROPIC_API_KEY. GitHub gives a pull request from a fork
+# no secret. Here only the step that runs the agent gets it, and the agent itself never does.
+name: agent
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, auto_merge_enabled]
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: How many runs, at about US$1.50 each and US$4 at most
+        type: choice
+        options: ["1", "5"]
+        default: "1"
+      skill:
+        description: Whether the agent gets the skill
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # What the change asks for: `none`, `wait` for the automatic merge, or `runs`.
+  ask:
+    name: what the agent is asked for
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    outputs:
+      asked: ${{ steps.ask.outputs.asked }}
+      runs: ${{ steps.ask.outputs.runs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is checked out merged; its first parent is main.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: ask
+        env:
+          EVENT: ${{ github.event_name }}
+          COUNT: ${{ inputs.runs }}
+          BRANCH: ${{ github.head_ref }}
+          SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          AUTO_MERGE: ${{ github.event.pull_request.auto_merge != null }}
+        run: |
+          manifest=.release-please-manifest.json
+          released() {
+            git show "HEAD^1:$manifest" | jq --slurpfile next "$manifest" '. as $now
+              | ["cli", "sdks/typescript/sdk", "sdks/typescript/client"]
+              | any(. as $package | $now[$package] != $next[0][$package])'
+          }
+          asked="none"
+          if [ "$EVENT" = workflow_dispatch ]; then
+            asked="runs"
+          elif [ "$SAME_REPOSITORY" = true ] && [ "$BRANCH" = release-please--branches--main ] \
+            && [ "$(released)" = true ]; then
+            [ "$AUTO_MERGE" = true ] && asked="runs" || asked="wait"
+          fi
+          echo "asked=$asked" >> "$GITHUB_OUTPUT"
+          echo "runs=$(seq "${COUNT:-5}" | jq --slurp --compact-output .)" >> "$GITHUB_OUTPUT"
+
+  command:
+    name: the command the agent gets
+    needs: ask
+    if: needs.ask.outputs.asked == 'runs'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          auto-install: true
+          cache-base: main
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: rust
+          save-if: false
+      - run: sh tools/cargo.sh build -p cli --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: aikuora
+          path: target/debug/aikuora
+          retention-days: 1
+
+  # A run that fails is a result, and its job is green. A red job is a run something else broke, the
+  # provider or the machine: re-running the failed jobs makes only those again.
+  run:
+    name: run ${{ matrix.run }}
+    needs: [ask, command]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(needs.ask.outputs.runs) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          auto-install: true
+          cache-base: main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: aikuora
+          path: target/agent
+      - run: |
+          chmod +x target/agent/aikuora
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      # The guide's own projects first: a machine that cannot run them would fail the agent's too, and
+      # nothing was spent yet.
+      - run: node tools/evaluation/follow.ts --aikuora target/agent/aikuora
+      - env:
+          ANTHROPIC_API_KEY: ${{ secrets.EVALUATION_ANTHROPIC_API_KEY }}
+          WITHOUT_SKILL: ${{ github.event_name == 'workflow_dispatch' && !inputs.skill }}
+        run: |
+          set -- --agent tools/evaluation/agents/claude-code --aikuora target/agent/aikuora
+          if [ "$WITHOUT_SKILL" = true ]; then set -- "$@" --without-skill; fi
+          node tools/evaluation/main.ts "$@" --out target/evaluation || [ $? -eq 1 ]
+      - run: |
+          node tools/evaluation/judge.ts --project target/evaluation/project \
+            --out target/evaluation --aikuora target/agent/aikuora || [ $? -eq 1 ]
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: run-${{ matrix.run }}
+          path: |
+            target/evaluation
+            !target/evaluation/**/node_modules/**
+          overwrite: true
+          if-no-files-found: ignore
+
+  # The check a release waits for; its name is the one main's rules hold.
+  verdict:
+    name: an agent builds an app
+    needs: [ask, command, run]
+    if: always()
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    steps:
+      - if: needs.ask.outputs.asked != 'runs'
+        env:
+          ASKED: ${{ needs.ask.outputs.asked }}
+        run: |
+          case $ASKED in
+            none) echo "It releases no SDK and no command line: no agent is asked." ;;
+            wait)
+              echo "::error::Turn on the automatic merge of this pull request to start 5 runs of the agent."
+              exit 1 ;;
+            *) exit 1 ;;
+          esac
+      - if: needs.ask.outputs.asked == 'runs'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: needs.ask.outputs.asked == 'runs'
+        uses: moonrepo/setup-toolchain@966619d7b96f9e64b8b672ae3e1f70dc3aeb6dfc # v0.6.5
+        with:
+          cache: false
+      - if: needs.ask.outputs.asked == 'runs'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: run-*
+          path: target/runs
+      - if: needs.ask.outputs.asked == 'runs'
+        env:
+          MADE: ${{ inputs.runs || '5' }}
+          NEEDED: ${{ github.event_name == 'pull_request' && '--needed=4' || '' }}
+        run: |
+          set -o pipefail
+          proto install node
+          node tools/evaluation/verdict.ts --runs target/runs --made "$MADE" ${NEEDED:+"$NEEDED"} \
+            | tee -a "$GITHUB_STEP_SUMMARY"

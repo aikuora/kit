@@ -39,6 +39,7 @@ const page = readFileSync(join(PACKAGE, "docs/app.md"), "utf8");
 /** What the command gives an app, which this package's code does not hold. */
 const OTHERS = new Set([
   "dev",
+  "HOST",
   "PORT",
   "AIKUORA_PLATFORM",
   "AIKUORA_ISSUER",
@@ -106,6 +107,7 @@ async function started(settings: Record<string, string>): Promise<string> {
     PATH: process.env["PATH"],
     ...SETTINGS,
     ...settings,
+    HOST: "127.0.0.1",
     PORT: String(await freePort()),
   };
   const child = spawn(program, rest, { cwd: folder, env, stdio: ["ignore", "pipe", "pipe"] });

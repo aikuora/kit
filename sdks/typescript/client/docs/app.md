@@ -41,6 +41,7 @@ Put the app in `apps/web/`, next to `aikuora/`. It needs a `package.json` with a
 | `AIKUORA_CLIENT_ID`, `AIKUORA_CLIENT_SECRET` | Who your app is, for the sign-in                         |
 | `AIKUORA_APP_SECRET`                         | What proves to Aikuora that the call comes from your app |
 | `PORT`                                       | The port to listen on                                    |
+| `HOST`                                       | The address to listen on. `aikuora dev` looks for it there |
 
 Read them from the environment, as below. Never write one in the code, and never send one to the
 browser.
@@ -293,6 +294,8 @@ import type { Waiting } from "./person.ts";
 import { ADDRESS, endSignIn, setting, startSignIn } from "./sign-in.ts";
 import type { Pending } from "./sign-in.ts";
 
+// `aikuora dev` looks for the app here. An app you start yourself has no HOST.
+const HOST = process.env["HOST"] ?? "localhost";
 const LONGEST_FORM = 64 * 1024;
 const signIns = new Map<string, Pending>();
 const people = new Map<string, Person>();
@@ -419,7 +422,7 @@ createServer((request, response) => {
     if (!response.headersSent) response.writeHead(500);
     response.end("Something failed. Look at the app's terminal.");
   });
-}).listen(Number(setting("PORT")), "localhost", () => console.log(`The app is at ${ADDRESS}`));
+}).listen(Number(setting("PORT")), HOST, () => console.log(`The app is at ${ADDRESS}`));
 ```
 
 Run `aikuora dev` and open the address it prints. Sign in, and ask for an event. The page shows the

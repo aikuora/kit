@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/aikuora/kit/compare/cli-v0.1.0...cli-v0.2.0) (2026-12-26)
+
+
+### Features
+
+* let a coding agent work beside aikuora dev ([#30](https://github.com/aikuora/kit/issues/30)) ([d1744c2](https://github.com/aikuora/kit/commit/d1744c2ca70f32403dfd138e307fc4bf12a02437))
+* print the guide with aikuora docs ([#28](https://github.com/aikuora/kit/issues/28)) ([8075055](https://github.com/aikuora/kit/commit/8075055d6fded55b13738de6da61a04cd4d3c18d))
+
+
+### Bug Fixes
+
+* say what aikuora dev cannot prevent in the guide ([#35](https://github.com/aikuora/kit/issues/35)) ([c100be3](https://github.com/aikuora/kit/commit/c100be3ccba67033e726eacaba8540af29d32a05))
+
 ## 0.1.0 (2026-12-25)
 
 

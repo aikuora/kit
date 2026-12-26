@@ -354,6 +354,28 @@ tasks:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
 
+  # The guide's pages followed as written, on the engine the command ships: `start` from an empty
+  # folder to a first approved write, then the files of `project`, `agents` and `app`, each up to a
+  # write of its own, the last in a browser (`tools/evaluation/follow.ts`). The command and the
+  # packages are this commit's. It needs Docker, the network and Playwright's Chromium.
+  guide:
+    script: |
+      sh tools/cargo.sh build --quiet -p cli --locked &&
+      node tools/evaluation/follow.ts --aikuora target/debug/aikuora
+    inputs:
+      - '@group(rust)'
+      - 'cli/docs/*.md'
+      - 'cli/src/**/*'
+      - 'crates/**/*'
+      - 'sdks/typescript/**/*'
+      - '!sdks/typescript/*/src/generated/**/*'
+      - 'examples/starter/**/*'
+      - 'contracts/engine/**/*'
+      - 'tools/evaluation/{command,follow,host,packages,page,registry,terminal}.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - '.prototools'
+
   # Every check, changed or not.
   check:
     command: 'echo every check passed'

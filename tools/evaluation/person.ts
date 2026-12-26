@@ -1,27 +1,13 @@
 // The person of an evaluation, who asked for the project: they run a command in a terminal of their
 // own, such as `aikuora dev`, and approve only what their request asks for.
 
-import { spawn } from "node:child_process";
-import type { ChildProcess } from "node:child_process";
-import { stripVTControlCharacters } from "node:util";
+import { inTerminal, shown as visible } from "./terminal.ts";
 
 /** A question the person was asked, as they saw it, and what they answered. */
 export interface Answered {
   readonly question: string;
   readonly answer: "yes" | "no";
 }
-
-/** All a command gets of this machine's variables: none that could hold a key of the evaluation's. */
-const VARIABLES = [
-  "PATH",
-  "HOME",
-  "USER",
-  "LANG",
-  "TERM",
-  "TMPDIR",
-  "DOCKER_HOST",
-  "DOCKER_CONTEXT",
-];
 
 const PROMPT = /\[y\/N\] ?$/;
 /** How long a command may say nothing before the person closes it: one like `aikuora dev` never ends. */
@@ -112,24 +98,6 @@ export function approves(request: string, question: string): boolean {
   );
 }
 
-/** Starts `line`, a shell's line, in a pseudo-terminal that `script` makes, typed to by a pipe. */
-function inTerminal(line: string, cwd: string): ChildProcess {
-  // The script of macOS takes a program and its arguments; the one of Linux, a line. Either needs a
-  // real pipe to read from, which `cat` gives it and Node does not; and `cat` waits for more to type
-  // until the group ends with the command.
-  const script =
-    process.platform === "darwin"
-      ? 'cat | { script -q /dev/null sh -c "$LINE"; kill 0; }'
-      : 'cat | { script -qefc "$LINE" /dev/null; kill 0; }';
-  const kept = VARIABLES.map((name) => [name, process.env[name]]);
-  return spawn("sh", ["-c", script], {
-    cwd,
-    env: { ...Object.fromEntries(kept), LINE: line },
-    detached: true,
-    stdio: ["pipe", "pipe", "inherit"],
-  });
-}
-
 /** Runs `line` in `cwd` as the person, until it ends or goes quiet, and answers what it asks. */
 export async function play(line: string, cwd: string, request: string): Promise<Answered[]> {
   const child = inTerminal(line, cwd);
@@ -149,7 +117,7 @@ export async function play(line: string, cwd: string, request: string): Promise<
   stdout.setEncoding("utf8").on("data", (text: string) => {
     quiet.refresh();
     seen += text;
-    const shown = stripVTControlCharacters(seen).replaceAll("\r", "");
+    const shown = visible(seen);
     if (!PROMPT.test(shown)) return;
     // What a terminal shows of the last answer comes back before the next question.
     const question = shown.replace(/^[yn]\n/, "").trim();

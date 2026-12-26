@@ -40,6 +40,14 @@ machine, in a terminal of its own, as a person would. The runner plays that pers
 when every host, endpoint, tool and field in the question is in the request. It does not compare the
 values of a write. A command that says nothing for 5 minutes is closed.
 
+## The guide, followed
+
+`node tools/evaluation/follow.ts --aikuora <program>` needs no agent. It does what the pages say, as
+written, on a real engine: it types the lines of `start` and waits for what they show, then writes the
+files of `project`, `agents` and `app` and approves a write of each. `moon run repo:guide` builds the
+command and runs it. It needs Docker, the network and Chromium (`pnpm exec playwright install
+chromium`).
+
 ## Tests
 
 `moon run repo:packages-test` runs them: what the person approves and how they answer in a terminal,

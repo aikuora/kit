@@ -73,6 +73,33 @@ the engine's next one.
 The programs carry no Apple signature: macOS may stop one downloaded with a browser, and the
 installer is the way to install it.
 
+### Installing the newest version
+
+Two scripts in [`tools/release`](../tools/release) find the newest release of the command and run its
+installer. They need only `curl`, and no account:
+
+| Script | What it leaves |
+|---|---|
+| `install.sh` | The command alone. It writes nothing in the folder |
+| `agents.sh`, run in a project's folder | The command, and the skill [`aikuora`](../skills/aikuora/SKILL.md) of `main` in that project, for its coding agents |
+
+```sh
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/aikuora/kit/main/tools/release/install.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/aikuora/kit/main/tools/release/agents.sh | sh
+```
+
+- **The newest release** is the published `cli-v<version>` with the highest version, never a draft or
+  a prerelease. This repository's own latest release may be another package's.
+- **The skill** is one file, `.agents/skills/aikuora/SKILL.md`, where Codex and Cursor read a
+  project's skills. `.claude/skills/aikuora`, where Claude Code does, is a link to its folder.
+- **Run again,** each updates what it installed. A skill that differs from the new one is replaced only
+  if this repository ever held that file, which the script asks GitHub by the file's git hash. One
+  that a person changed stays, and the script says so.
+- **In the home folder,** `agents.sh` installs the command and adds no skill, since every project
+  would get it. It also writes through no link that leads out of the project.
+- **Without an account GitHub answers 60 API requests an hour** to one network address. Past that,
+  both scripts say so, change nothing and end with an error.
+
 ### Installing a version
 
 ```sh
@@ -101,9 +128,9 @@ each file of the Release.
 
 `gh workflow run cli-binaries.yml --ref <branch>` builds the four programs and the installer at
 the version the branch holds, installs them on macOS and Linux, on both architectures, beside an
-older `aikuora`, and publishes nothing: no job of it can write to the repository. Its files stay on
-the run for a day, as `cli-release`. On one machine, `build.sh` and
-[`try.sh`](../tools/release/try.sh) do the same for that machine's program:
+older `aikuora` and through `install.sh` and `agents.sh`, and publishes nothing: no job of it can
+write to the repository. Its files stay on the run for a day, as `cli-release`. On one machine,
+`build.sh` and [`try.sh`](../tools/release/try.sh) do the same for that machine's program:
 
 ```sh
 sh tools/release/build.sh binary aarch64-apple-darwin

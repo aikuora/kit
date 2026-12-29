@@ -79,7 +79,7 @@ Besides its configuration, the repository holds:
 | `tools/schema` | What the contract tests share: checking a value against a schema of `contracts/engine` |
 | `tools/keys` | The engine's maker of an installation's authority and certificates, which `link`'s TLS tests make throwaway ones with ([README](tools/keys/README.md)) |
 | `tools/engine` | `engine.sh`, which clones the engine at its pinned commit, runs its local run and compares the contract copies with it |
-| `tools/release` | `build.sh`, which builds the released `aikuora` and its installer with cargo-dist, as `dist-workspace.toml` says; `try.sh`, which installs them into a throwaway home; and `install.sh`, which installs the newest release ([docs/releases.md](docs/releases.md#the-command-line)) |
+| `tools/release` | `build.sh`, which builds the released `aikuora` and its installer with cargo-dist, as `dist-workspace.toml` says; `try.sh`, which installs them into a throwaway home; and `install.sh` and `agents.sh`, which install the newest release, the second with the skill ([docs/releases.md](docs/releases.md#the-command-line)) |
 | `contracts/engine` | Byte-for-byte copies of the engine's platform, deploy and operation APIs, its project format, its governance API, its events, its sealed credential format, its tool interface and the Compose file that runs it from images, at the pinned commit, with `images.json`, the images its release published |
 
 ## Documentation

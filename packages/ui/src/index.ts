@@ -357,7 +357,7 @@ export type {
 export { Swatch } from "./components/swatch/index.ts";
 export type { SwatchRootProps } from "./components/swatch/index.ts";
 export { Kbd } from "./components/kbd/index.ts";
-export type { KbdGroupProps, KbdRootProps } from "./components/kbd/index.ts";
+export type { KbdGroupProps, KbdHintProps, KbdRootProps } from "./components/kbd/index.ts";
 export { CodeBlock } from "./components/code-block/index.ts";
 export type {
   CodeBlockLabelProps,

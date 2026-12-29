@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { expectAaContrast } from "../../testing/accessibility.ts";
+import { contrastRatio, groundOf, over, toRgba } from "../../testing/colors.ts";
 import { mount, unmountAll } from "../../testing/mount.tsx";
 import { find } from "../../testing/read.ts";
 import { THEME_MODES } from "../../testing/themes.ts";
+import { surface } from "../../primitives/surface/index.ts";
 import { Theme } from "../../theme/index.ts";
 import { Kbd } from "./index.ts";
 
@@ -16,6 +18,30 @@ function spoken(element: Element): string {
     hidden.remove();
   }
   return copy.textContent ?? "";
+}
+
+function middleOf(element: Element): { x: number; y: number } {
+  const box = element.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+/** Where the words of a node are, without the spaces around them. */
+function textBox(node: Node): DOMRect {
+  const text = node.nodeType === Node.TEXT_NODE ? node : node.firstChild!;
+  const words = text.textContent ?? "";
+  const range = document.createRange();
+  range.setStart(text, words.length - words.trimStart().length);
+  range.setEnd(text, words.trimEnd().length);
+  return range.getBoundingClientRect();
+}
+
+/** The color of the hairline a cap draws inside its edge. */
+function edgeOf(key: Element) {
+  const drawn = /(\w+\([^)]*\)) 0px 0px 0px 1px inset/.exec(getComputedStyle(key).boxShadow);
+  if (drawn === null) {
+    throw new Error("the cap draws no hairline");
+  }
+  return toRgba(drawn[1]!);
 }
 
 describe("Kbd", () => {
@@ -45,7 +71,6 @@ describe("Kbd", () => {
   });
 
   it.each([
-    ["↵", "Enter"],
     ["⌘", "Command"],
     ["↑", "Up arrow"],
     ["esc", "Escape"],
@@ -54,6 +79,32 @@ describe("Kbd", () => {
     const key = find(host, "kbd");
     expect(spoken(key)).toBe(name);
     expect(find(key, "[aria-hidden=true]").textContent).toBe(cap);
+  });
+
+  it.each([
+    ["↵", "Enter"],
+    ["⌃", "Control"],
+  ])("draws %s itself, at the cap's middle whatever the font, and reads it as %s", (cap, name) => {
+    const host = mount(<Kbd.Root size="sm">{cap}</Kbd.Root>);
+    const key = find(host, "kbd");
+    expect(spoken(key)).toBe(name);
+    const sign = find(key, "[aria-hidden=true] path");
+    expect(middleOf(sign).x).toBeCloseTo(middleOf(key).x, 0);
+    expect(Math.abs(middleOf(sign).y - middleOf(key).y)).toBeLessThanOrEqual(1);
+  });
+
+  it("raises a word of short letters, whose ink is under the line's middle, and no other", () => {
+    const host = mount(
+      <>
+        <Kbd.Root>esc</Kbd.Root>
+        <Kbd.Root>tab</Kbd.Root>
+      </>,
+    );
+    const [short, tall] = [...host.querySelectorAll("kbd")].map((key) => {
+      const word = textBox(key.querySelector("[aria-hidden=true]") ?? key);
+      return word.top + word.height / 2 - middleOf(key).y;
+    });
+    expect(short).toBeLessThan(tall! - 1);
   });
 
   it("takes a spoken name for a symbol it does not know", () => {
@@ -77,6 +128,63 @@ describe("Kbd", () => {
     expect(second!.left).toBeGreaterThan(first!.right);
     expect(second!.top).toBe(first!.top);
   });
+
+  it("keeps the same distance from the words in a hint and in a paragraph", () => {
+    const host = mount(
+      <Theme name="aikuora" mode="dark">
+        <Kbd.Hint style={{ fontSize: 13 }}>
+          <Kbd.Root size="sm">↑</Kbd.Root> <Kbd.Root size="sm">↓</Kbd.Root> to move
+        </Kbd.Hint>
+        <p style={{ fontFamily: "var(--ui-font-ui)", fontSize: 15 }}>
+          <Kbd.Root>K</Kbd.Root> to search
+        </p>
+        <p style={{ fontFamily: "var(--ui-font-ui)", fontSize: 15 }}>
+          <Kbd.Group>
+            <Kbd.Root>⌘</Kbd.Root>
+            <Kbd.Root>K</Kbd.Root>
+          </Kbd.Group>{" "}
+          to search
+        </p>
+      </Theme>,
+    );
+    const [first, second] = [...find(host, "span").querySelectorAll("kbd")].map((key) =>
+      key.getBoundingClientRect(),
+    );
+    expect(second!.left - first!.right).toBeCloseTo(4, 0);
+    const lines = [find(host, "span"), ...host.querySelectorAll("p")];
+    for (const line of lines) {
+      const keys = [...line.querySelectorAll("kbd")].filter((key) => !key.querySelector("kbd"));
+      const words = textBox(line.lastChild!);
+      const gap = words.left - keys.at(-1)!.getBoundingClientRect().right;
+      expect(Math.abs(gap - 6)).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(words.top + words.height / 2 - middleOf(keys.at(-1)!).y)).toBeLessThan(1.5);
+    }
+  });
+
+  it.each(THEME_MODES)(
+    "has an edge told from the page, a card and an overlay in $label",
+    ({ name, mode, label }) => {
+      const host = mount(
+        <Theme name={name} mode={mode}>
+          <div className="ak:bg-bg">
+            <Kbd.Root>K</Kbd.Root>
+            {(["base", "raised", "overlay"] as const).map((tone) => (
+              <div key={tone} className={surface({ tone })}>
+                <Kbd.Root>K</Kbd.Root>
+              </div>
+            ))}
+          </div>
+        </Theme>,
+      );
+      for (const key of host.querySelectorAll("kbd")) {
+        const behind = groundOf(key.parentElement!);
+        const edge = over(edgeOf(key), groundOf(key));
+        const where = `${label}, on ${key.parentElement!.className}`;
+        expect(contrastRatio(edge, behind), where).toBeGreaterThanOrEqual(1.3);
+        expectAaContrast(key, where);
+      }
+    },
+  );
 
   it.each(THEME_MODES)("reads at AA contrast in $label", ({ name, mode, label }) => {
     const host = mount(

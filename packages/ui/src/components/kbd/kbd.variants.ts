@@ -1,16 +1,16 @@
 import { tv } from "../../utils/cn.ts";
 
 /**
- * A key to press: a cap in the interface's face, a layer of the ink over whatever it is on, edged with
- * a hairline of the ink and a second one at its foot. Made of the ink rather than of a surface, it is
- * told from the page, a card and an overlay alike, in either mode.
+ * A key to press: a flat cap in the interface's face, a soft layer of the ink over whatever it is on,
+ * with no outline and no shadow, which are a field's and a control's. Made of the ink rather than of a
+ * surface, it is told from the page, a card, a field and an overlay alike, in either mode. Where the
+ * browser forces its own colors, which drop the layer, it takes a border.
  */
 export const kbd = tv({
   slots: {
     root: [
-      "ak:box-border ak:inline-flex ak:shrink-0 ak:items-center ak:justify-center ak:rounded-[5px]",
-      "ak:bg-hover ak:shadow-[inset_0_0_0_1px_var(--ui-rule-strong),inset_0_-2px_0_var(--ui-rule)]",
-      "ak:forced-colors:border ak:forced-colors:border-solid",
+      "ak:box-border ak:inline-flex ak:shrink-0 ak:items-center ak:justify-center ak:rounded-[6px]",
+      "ak:bg-press ak:forced-colors:border ak:forced-colors:border-solid",
       "ak:font-ui ak:leading-none ak:text-muted ak:relative ak:-top-[0.1em] ak:align-middle",
     ],
     symbol: "ak:leading-none",
@@ -33,7 +33,7 @@ export const kbd = tv({
 /** Keys pressed together, side by side, with a paragraph's distance from the words only at its ends. */
 export const group = tv({
   base: [
-    "ak:inline-flex ak:items-center ak:gap-0.5 ak:align-middle ak:relative ak:-top-[0.1em]",
+    "ak:inline-flex ak:items-center ak:gap-1 ak:align-middle ak:relative ak:-top-[0.1em]",
     "ak:[&>kbd]:top-0 ak:[&>kbd:not(:first-child)]:ml-0 ak:[&>kbd:not(:last-child)]:mr-0",
   ],
 });

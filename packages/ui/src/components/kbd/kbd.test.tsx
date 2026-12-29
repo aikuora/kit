@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { expectAaContrast } from "../../testing/accessibility.ts";
-import { contrastRatio, groundOf, over, toRgba } from "../../testing/colors.ts";
+import { contrastRatio, groundOf } from "../../testing/colors.ts";
 import { mount, unmountAll } from "../../testing/mount.tsx";
 import { find } from "../../testing/read.ts";
 import { THEME_MODES } from "../../testing/themes.ts";
+import { fieldSurface } from "../../primitives/field/index.ts";
 import { surface } from "../../primitives/surface/index.ts";
 import { Theme } from "../../theme/index.ts";
 import { Kbd } from "./index.ts";
@@ -45,15 +46,6 @@ function inkMiddle(node: Node, letters: string): number {
   const line = metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent;
   const baseline = box.top + (box.height - line) / 2 + metrics.fontBoundingBoxAscent;
   return baseline - (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
-}
-
-/** The color of the hairline a cap draws inside its edge. */
-function edgeOf(key: Element) {
-  const drawn = /(\w+\([^)]*\)) 0px 0px 0px 1px inset/.exec(getComputedStyle(key).boxShadow);
-  if (drawn === null) {
-    throw new Error("the cap draws no hairline");
-  }
-  return toRgba(drawn[1]!);
 }
 
 describe("Kbd", () => {
@@ -136,7 +128,7 @@ describe("Kbd", () => {
     const [first, second] = [...combination.querySelectorAll(":scope > kbd")].map((cap) =>
       cap.getBoundingClientRect(),
     );
-    expect(second!.left).toBeGreaterThan(first!.right);
+    expect(second!.left - first!.right).toBeCloseTo(4, 0);
     expect(second!.top).toBe(first!.top);
   });
 
@@ -182,7 +174,7 @@ describe("Kbd", () => {
   });
 
   it.each(THEME_MODES)(
-    "has an edge told from the page, a card and an overlay in $label",
+    "is a flat layer told from the page, a card, a field and an overlay in $label",
     ({ name, mode, label }) => {
       const host = mount(
         <Theme name={name} mode={mode}>
@@ -193,14 +185,18 @@ describe("Kbd", () => {
                 <Kbd.Root>K</Kbd.Root>
               </div>
             ))}
+            <div className={fieldSurface()}>
+              <Kbd.Root>K</Kbd.Root>
+            </div>
           </div>
         </Theme>,
       );
       for (const key of host.querySelectorAll("kbd")) {
         const behind = groundOf(key.parentElement!);
-        const edge = over(edgeOf(key), groundOf(key));
         const where = `${label}, on ${key.parentElement!.className}`;
-        expect(contrastRatio(edge, behind), where).toBeGreaterThanOrEqual(1.3);
+        expect(contrastRatio(groundOf(key), behind), where).toBeGreaterThanOrEqual(1.1);
+        const { boxShadow, borderTopWidth, outlineStyle } = getComputedStyle(key);
+        expect([boxShadow, borderTopWidth, outlineStyle], where).toEqual(["none", "0px", "none"]);
         expectAaContrast(key, where);
       }
     },

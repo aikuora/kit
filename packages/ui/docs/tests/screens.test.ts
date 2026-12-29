@@ -91,6 +91,7 @@ describe("the screens of an account", () => {
     const said = page.getByRole("status");
     expect(await said.textContent()).toBe("The session of Safari on iPhone was closed.");
     expect(await said.evaluate((node) => node === document.activeElement)).toBe(true);
+    expect(await said.evaluate((node) => getComputedStyle(node).outlineStyle)).toBe("none");
     await page.getByRole("button", { name: "Close the others" }).click();
     expect(await page.getByRole("listitem").count()).toBe(1);
     expect(await page.getByRole("button", { name: "Close the others" }).count()).toBe(0);

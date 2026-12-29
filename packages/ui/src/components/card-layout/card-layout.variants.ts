@@ -43,8 +43,15 @@ export const cardLayout = tv({
     ],
     lead: "ak:m-0 ak:text-nav ak:leading-[1.5] ak:text-muted ak:text-balance ak:wrap-anywhere",
     body: "ak:flex ak:min-w-0 ak:flex-col ak:gap-ui-5",
-    /** A part with nothing in it, such as a line that will say what happened, takes no room. */
-    section: "ak:flex ak:min-w-0 ak:flex-col ak:gap-ui-4 ak:[&>:empty:not(:first-child)]:-mt-ui-4",
+    /**
+     * A part with nothing in it, such as a line that will say what happened, takes no room. One the
+     * page gives the focus to, which Tab never reaches, draws no ring: there is nothing to press.
+     */
+    section: [
+      "ak:flex ak:min-w-0 ak:flex-col ak:gap-ui-4",
+      "ak:[&>:empty:not(:first-child)]:-mt-ui-4",
+      "ak:[&>[tabindex='-1']]:outline-none",
+    ],
     sectionTitle: [
       "ak:m-0 ak:text-nav ak:leading-[1.45] ak:font-(weight:--ui-weight-medium) ak:text-ink",
     ],

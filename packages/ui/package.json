@@ -56,6 +56,10 @@
       "types": "./dist/components/frame/index.d.ts",
       "default": "./dist/components/frame/index.js"
     },
+    "./themes/aikuora": {
+      "types": "./dist/themes/aikuora/index.d.ts",
+      "default": "./dist/themes/aikuora/index.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./theme.css": "./dist/theme.css",
     "./themes/aikuora.css": "./dist/themes/aikuora.css"

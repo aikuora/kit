@@ -1,5 +1,6 @@
 import { DocsDocument, DocsLayout } from "@aikuora/sites/docs";
 import { Locale } from "@aikuora/ui";
+import { Wordmark } from "@aikuora/ui/themes/aikuora";
 import { Outlet, createRootRoute } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 
@@ -8,7 +9,6 @@ import headings from "virtual:docs-headings";
 import { PREVIEW } from "../accents.ts";
 import { SECTIONS } from "../pages.ts";
 import styles from "../styles.css?url";
-import { Wordmark } from "../wordmark.tsx";
 
 /** Aikuora's wordmark, with the name of the package beside it. */
 const BRAND = { name: "UI", href: "/", logo: <Wordmark /> };

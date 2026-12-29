@@ -29,7 +29,7 @@ export const oneTimeSecret = tv({
     act: "",
     note: "ak:text-meta ak:text-muted",
     actions: "ak:flex ak:flex-col ak:gap-ui-4",
-    buttons: "ak:grid ak:auto-cols-fr ak:grid-flow-col ak:gap-ui-2",
+    buttons: "ak:flex ak:flex-wrap ak:gap-ui-2 ak:[&>*]:flex-1",
     said: "ak:m-0 ak:leading-[1.5] ak:empty:-mt-ui-4",
   },
   variants: {

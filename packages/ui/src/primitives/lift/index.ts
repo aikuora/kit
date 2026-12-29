@@ -1,1 +1,1 @@
-export { grounded, lifted } from "./lift.ts";
+export { grounded, groundedOnPhone, lifted } from "./lift.ts";

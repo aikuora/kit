@@ -1,0 +1,43 @@
+import * as examples from "./examples.tsx";
+
+# CardLayout
+
+A page with one card that asks for one thing, such as those where a person signs up, signs in or
+recovers an account. The card keeps its width and its place from one screen to the next.
+
+## Usage
+
+`CardLayout.Root` is the page, on the theme's ground. `CardLayout.Card` is its `main` and holds, from
+top to bottom: `Logo`, the place of yours; `Heading`, with a `Title` and a `Lead`; `Body`, the task;
+and `Links`, the other ways to go, a `p` for each, under a rule. `CardLayout.Footer` stays at the
+foot of the page, for the choice of language or your terms.
+
+<Example of={examples.SignIn} title="Signing in" />
+
+`Body` sets its parts one step apart, and `render` draws it as a `form`. A `Section` in it sets its
+own closer, under its `SectionTitle`. `Actions` sets buttons side by side, each as wide as the other.
+
+<Example of={examples.Done} title="Something done, and two ways on" />
+
+For a task that shows a lot before it asks, such as an approval, use
+a <Doc to="/focus-layout/">FocusLayout</Doc>.
+
+On this page the examples draw their card as a `div` and their title as an `h2` through `render`,
+since the page has its own `main` and `h1`.
+
+## On a phone
+
+At 480 pixels or less there is no card: the page is the surface, the task takes its width, and every
+button and field is as high as a finger needs. `CardLayout.OnPhone` shows what is for a phone alone,
+such as a link that opens an app on it in place of a QR code.
+
+## API
+
+<Api of="CardLayout" />
+
+## Accessibility
+
+The card is the page's `main`, the title its one `h1` and the footer its `footer`, so a screen reader
+finds each. The logo is a link, reached with Tab, with the theme's focus ring: give it a name if it is
+a picture. A secondary button stands out from the card in both modes, and every word reaches AA
+contrast in both themes.

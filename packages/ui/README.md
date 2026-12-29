@@ -120,7 +120,10 @@ part of the theme API.
   a short code with one place per character, filled whole by a paste or by the browser, inside a
   `Field` (`Root`), and `QrCode`, a value a phone's camera reads, drawn dark on the theme's light
   plate (`--ui-qr-plate`) in both modes (`Root`). An app that draws no QR code gets none of `qr`, the
-  library that encodes one, in what it builds.
+  library that encodes one, in what it builds. `CardLayout` is the page itself, one card that asks for
+  one thing and is no card on a phone (`Root`, `Card`, `Logo`, `Heading`, `Title`, `Lead`, `Body`,
+  `Section`, `SectionTitle`, `Actions`, `OnPhone`, `Links`, `Footer`).
+- **From `@aikuora/ui/themes/aikuora` alone:** `Wordmark`, Aikuora's logo, for its own products.
 
 Each part takes `render` to draw another element, and a `className` that wins over its own classes.
 Every interactive part is usable by keyboard and draws a visible focus; every text reaches WCAG AA

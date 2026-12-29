@@ -58,6 +58,11 @@ export const COMPONENTS: readonly Listed[] = [
     description: "How busy each day of a period was, as a square per day in weeks.",
   },
   {
+    slug: "card-layout",
+    title: "CardLayout",
+    description: "A page with one card that asks for one thing, as where a person signs in.",
+  },
+  {
     slug: "chat-message",
     title: "ChatMessage",
     description: "A person's message in a conversation, and when it was never sent.",
@@ -356,6 +361,11 @@ export const COMPONENTS: readonly Listed[] = [
     slug: "trail",
     title: "Trail",
     description: "How one action went, as a short chain of steps.",
+  },
+  {
+    slug: "wordmark",
+    title: "Wordmark",
+    description: "Aikuora's logo, which comes with its theme alone.",
   },
   {
     slug: "working",

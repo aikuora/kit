@@ -23,6 +23,7 @@ const PAGES = [
   "breadcrumbs",
   "button",
   "calendar-heatmap",
+  "card-layout",
   "chat-message",
   "code-block",
   "code-field",
@@ -83,6 +84,7 @@ const PAGES = [
   "toc",
   "toggle-group",
   "trail",
+  "wordmark",
   "working",
   "showcase",
 ];

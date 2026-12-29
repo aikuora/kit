@@ -16,3 +16,10 @@ export const grounded = [
   "ak:[--ak-secondary-hover:initial]",
   "ak:[--ak-secondary-press:initial]",
 ].join(" ");
+
+/** The same on a phone alone, for a card that is no card there. */
+export const groundedOnPhone = [
+  "ak:max-[481px]:[--ak-secondary:initial]",
+  "ak:max-[481px]:[--ak-secondary-hover:initial]",
+  "ak:max-[481px]:[--ak-secondary-press:initial]",
+].join(" ");

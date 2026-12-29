@@ -3,6 +3,8 @@ import { beforeAll, describe, expect, it } from "vite-plus/test";
 
 /** Words only the library that draws a QR code has, which no build shortens. */
 const QR = "Expected number [1..40]";
+/** How the shape of Aikuora's logo begins. */
+const LOGO = "M32.00 22.32";
 
 /** The code an app that runs `source` would send to the browser, built as a builder's Vite does. */
 async function appOf(source: string): Promise<string> {
@@ -38,5 +40,15 @@ describe("what an app built with @aikuora/ui sends to the browser", () => {
     expect(drawing).toContain(QR);
     expect(plain).toContain("data-loading");
     expect(plain).not.toContain(QR);
+  });
+
+  it("holds Aikuora's logo only when the app asks its theme for it", async () => {
+    const own = await appOf(
+      'import { Wordmark } from "@aikuora/ui/themes/aikuora"; console.log(Wordmark);',
+    );
+    const page = await appOf('import * as ui from "@aikuora/ui"; console.log(ui);');
+    expect(own).toContain(LOGO);
+    expect(page).toContain(QR);
+    expect(page).not.toContain(LOGO);
   });
 });

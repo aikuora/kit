@@ -313,6 +313,7 @@ export type {
   FieldDescriptionProps,
   FieldErrorProps,
   FieldLabelProps,
+  FieldPasswordProps,
   FieldRootProps,
 } from "./components/field/index.ts";
 export { Menu } from "./components/menu/index.ts";

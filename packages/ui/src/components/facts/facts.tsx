@@ -9,10 +9,11 @@ export type RootProps = PartProps<"dl"> &
   VariantProps<typeof root> & {
     /**
      * `stack` sets each label over its value; `table` sets labels and values in two columns, for
-     * many short facts, and stacks them again on a phone.
+     * many short facts, and stacks them again on a phone; `row` sets each label at the start of a
+     * line and its value at the end, on a phone too, for a few facts in a narrow column.
      * @default 'stack'
      */
-    layout?: "stack" | "table";
+    layout?: "stack" | "table" | "row";
   };
 
 /** The facts of a thing, as a description list: each one a label and its value. */

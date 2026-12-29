@@ -1,14 +1,18 @@
 import { Field as BaseField } from "@base-ui/react/field";
-import { createContext, use } from "react";
+import { createContext, use, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { VariantProps } from "tailwind-variants";
 
-import { AlertGlyph } from "../../primitives/icon/index.ts";
+import { AlertGlyph, EyeGlyph, EyeOffGlyph } from "../../primitives/icon/index.ts";
 import { cn } from "../../utils/cn.ts";
-import { control, description, error, label, root } from "./field.variants.ts";
+import { Button } from "../button/index.ts";
+import { control, description, error, label, password, root } from "./field.variants.ts";
 
-/** Whether the builder marked the field invalid, so its `Error` shows without being told to. */
-const Invalid = createContext(false);
+/**
+ * What the builder said of the field: that it is invalid, so its `Error` shows without being told to,
+ * and that it is off, so what is in its control is too.
+ */
+const Said = createContext({ invalid: false, disabled: false });
 
 export type RootProps = Omit<BaseField.Root.Props, "className"> & { className?: string };
 
@@ -18,11 +22,16 @@ export type RootProps = Omit<BaseField.Root.Props, "className"> & { className?: 
  * answer would; `validate`, or the control's own constraints such as `required`, refuse it in the
  * browser. `disabled` turns the control off and keeps its words readable.
  */
-export function Root({ className, invalid, ...rest }: RootProps): ReactElement {
+export function Root({ className, invalid, disabled, ...rest }: RootProps): ReactElement {
   return (
-    <Invalid value={invalid === true}>
-      <BaseField.Root {...rest} invalid={invalid} className={cn(root(), className)} />
-    </Invalid>
+    <Said value={{ invalid: invalid === true, disabled: disabled === true }}>
+      <BaseField.Root
+        {...rest}
+        invalid={invalid}
+        disabled={disabled}
+        className={cn(root(), className)}
+      />
+    </Said>
   );
 }
 
@@ -45,6 +54,54 @@ export type ControlProps = Omit<BaseField.Control.Props, "className" | "size"> &
  */
 export function Control({ size, className, ...rest }: ControlProps): ReactElement {
   return <BaseField.Control {...rest} className={cn(control({ size }), className)} />;
+}
+
+export type PasswordProps = Omit<ControlProps, "type"> & {
+  /**
+   * What the button inside the control is called, for a screen reader: it is pressed while the
+   * password shows.
+   * @default 'Show the password'
+   */
+  showLabel?: string;
+};
+
+/**
+ * A `Control` for a password, hidden as it is typed, with a button inside it that shows it and hides
+ * it again. Shown or hidden, no spelling checker reads it and no keyboard corrects it.
+ */
+export function Password({
+  showLabel = "Show the password",
+  className,
+  disabled,
+  ...rest
+}: PasswordProps): ReactElement {
+  const [shown, setShown] = useState(false);
+  const field = use(Said);
+  const slots = password();
+  return (
+    <div className={slots.root()}>
+      <Control
+        spellCheck={false}
+        autoCapitalize="none"
+        autoCorrect="off"
+        {...rest}
+        disabled={disabled}
+        type={shown ? "text" : "password"}
+        className={cn(slots.input(), className)}
+      />
+      <Button.Root
+        square
+        variant="ghost"
+        aria-label={showLabel}
+        aria-pressed={shown}
+        disabled={disabled === true || field.disabled}
+        onClick={() => setShown(!shown)}
+        className={slots.reveal()}
+      >
+        {shown ? <EyeOffGlyph /> : <EyeGlyph />}
+      </Button.Root>
+    </div>
+  );
 }
 
 export type DescriptionProps = Omit<BaseField.Description.Props, "className"> & {
@@ -74,7 +131,7 @@ function refusal({ error: first, errors }: BaseField.Validity.State): string {
  * document.
  */
 export function Error({ className, match, children, ...rest }: ErrorProps): ReactElement {
-  const invalid = use(Invalid);
+  const { invalid } = use(Said);
   const slots = error();
   return (
     <BaseField.Error

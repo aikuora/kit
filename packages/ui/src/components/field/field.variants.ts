@@ -1,4 +1,4 @@
-import { fieldSurface } from "../../primitives/field/index.ts";
+import { enteredText, fieldSurface } from "../../primitives/field/index.ts";
 import { fieldLabel } from "../../primitives/label/index.ts";
 import { message } from "../../primitives/message/index.ts";
 import { tv } from "../../utils/cn.ts";
@@ -13,12 +13,27 @@ export const control = tv({
   base: "ak:w-full ak:min-w-0 ak:px-ui-3 ak:placeholder:text-muted",
   variants: {
     size: {
-      sm: fieldSurface({ size: "sm" }),
-      md: fieldSurface({ size: "md" }),
-      lg: fieldSurface({ size: "lg" }),
+      sm: [fieldSurface({ size: "sm" }), enteredText],
+      md: [fieldSurface({ size: "md" }), enteredText],
+      lg: [fieldSurface({ size: "lg" }), enteredText],
     },
   },
   defaultVariants: { size: "md" },
+});
+
+/**
+ * A password's control: the input, with room at its end for the button that shows what is typed,
+ * which sits inside the input's edge at any height. Edge draws a button of its own there, left out.
+ */
+export const password = tv({
+  slots: {
+    root: "ak:relative",
+    input: "ak:pe-(--ui-control-lg) ak:[&::-ms-reveal]:hidden",
+    reveal: [
+      "ak:absolute ak:inset-y-0.5 ak:end-0.5 ak:h-auto",
+      "ak:rounded-[calc(var(--ui-radius-sm)_-_2px)]",
+    ],
+  },
 });
 
 export const description = tv({ base: message({ tone: "hint" }).root() });

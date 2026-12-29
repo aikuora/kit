@@ -1,4 +1,4 @@
-import { Button } from "@aikuora/ui";
+import { Button, Surface } from "@aikuora/ui";
 
 export function Variants() {
   return (
@@ -8,6 +8,15 @@ export function Variants() {
       <Button.Root variant="danger">Revoke key</Button.Root>
       <Button.Root variant="ghost">Reject</Button.Root>
     </div>
+  );
+}
+
+export function OnSurface() {
+  return (
+    <Surface className="flex gap-ui-3">
+      <Button.Root variant="primary">Keep it</Button.Root>
+      <Button.Root>Close the others</Button.Root>
+    </Surface>
   );
 }
 

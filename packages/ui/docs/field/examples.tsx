@@ -12,6 +12,16 @@ export function Credential() {
   );
 }
 
+export function Password() {
+  return (
+    <Field.Root className="w-full max-w-sm">
+      <Field.Label>Password</Field.Label>
+      <Field.Password autoComplete="new-password" defaultValue="correct horse battery" />
+      <Field.Description>At least 8 characters; several words are better.</Field.Description>
+    </Field.Root>
+  );
+}
+
 export function Invalid() {
   return (
     <Field.Root invalid className="w-full max-w-sm">

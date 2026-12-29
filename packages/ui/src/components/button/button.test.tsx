@@ -4,8 +4,10 @@ import { userEvent } from "vite-plus/test/browser";
 import { expectAaContrast, focusRingOf, tabTo } from "../../testing/accessibility.ts";
 import { mount, unmountAll } from "../../testing/mount.tsx";
 import { find, tokenAt } from "../../testing/read.ts";
+import { contrastRatio, groundOf, over, toRgba } from "../../testing/colors.ts";
 import { sameColor } from "../../testing/states.ts";
 import { THEME_MODES } from "../../testing/themes.ts";
+import { Surface } from "../../primitives/surface/index.ts";
 import { Theme } from "../../theme/index.ts";
 import { Button } from "./index.ts";
 
@@ -149,6 +151,68 @@ describe("Button, square", () => {
       );
       const box = find(host, "button").getBoundingClientRect();
       expect(Math.round(box.width)).toBe(Math.round(box.height));
+    }
+  });
+});
+
+const fillOf = (element: Element) => getComputedStyle(element).backgroundColor;
+
+/** What an element paints over what is behind it, as one opaque color. */
+function painted(element: Element) {
+  return over(toRgba(fillOf(element)), groundOf(element.parentElement!));
+}
+
+describe("a secondary button", () => {
+  it.each(THEME_MODES)(
+    "is filled with a surface on the page's ground in $label",
+    ({ name, mode }) => {
+      const host = mount(
+        <Theme name={name} mode={mode}>
+          <Button.Root>Cancel</Button.Root>
+        </Theme>,
+      );
+      const button = find(host, "button");
+      expect(sameColor(fillOf(button), tokenAt(button, "--ui-surface-2"))).toBe(true);
+    },
+  );
+
+  it.each(
+    THEME_MODES.flatMap((theme) =>
+      (["base", "raised", "overlay"] as const).map((tone) => ({ ...theme, tone })),
+    ),
+  )("stands out from a $tone surface in $label, more under the pointer", async (theme) => {
+    const host = mount(
+      <Theme name={theme.name} mode={theme.mode}>
+        <Surface tone={theme.tone}>
+          <Button.Root>Cancel</Button.Root>
+        </Surface>
+      </Theme>,
+    );
+    const button = find(host, "button");
+    const surface = groundOf(button.parentElement!);
+    const rest = contrastRatio(painted(button), surface);
+    expect(rest).toBeGreaterThan(1.1);
+    await userEvent.hover(button);
+    expect(contrastRatio(painted(button), surface)).toBeGreaterThan(rest);
+    expectAaContrast(host, `secondary on ${theme.tone} in ${theme.label}`);
+    await userEvent.unhover(button);
+  });
+
+  it("is as on the ground again in a theme, or a sunk surface, inside a surface", () => {
+    const host = mount(
+      <Theme name="aikuora" mode="dark">
+        <Surface>
+          <Theme mode="light">
+            <Button.Root>In a theme</Button.Root>
+          </Theme>
+          <Surface tone="sunk">
+            <Button.Root>In a well</Button.Root>
+          </Surface>
+        </Surface>
+      </Theme>,
+    );
+    for (const button of host.querySelectorAll("button")) {
+      expect(sameColor(fillOf(button), tokenAt(button, "--ui-surface-2"))).toBe(true);
     }
   });
 });

@@ -8,6 +8,16 @@ const RING_WITHIN = [
 ];
 
 /**
+ * The type of what is entered in a field, on a phone: iOS zooms the page into a control whose text is
+ * under 16 pixels. A phone is a narrow screen, or one a finger points at, since held on its side it is
+ * wide.
+ */
+export const enteredText = [
+  "ak:max-sm:text-[length:max(16px,var(--ui-text-title))]",
+  "ak:pointer-coarse:text-[length:max(16px,var(--ui-text-title))]",
+].join(" ");
+
+/**
  * The look of a field, defined once: the theme's field edge and ground, a well's inset shadow, the
  * small radius, a height from the control scale, a stronger edge under the pointer, and the focus
  * ring. A field whose value is refused (`aria-invalid`) draws the failure's ink on its edge, under

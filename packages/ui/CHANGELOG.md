@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/aikuora/kit/compare/ui-v0.3.1...ui-v0.4.0) (2026-12-29)
+
+
+### Features
+
+* add the pieces of account pages, and an acid lime accent ([#44](https://github.com/aikuora/kit/issues/44)) ([af88462](https://github.com/aikuora/kit/commit/af88462307abec92e963bf7e5e6eaab4b67a8b53))
+* make the command palette and the keys look like the system ([#46](https://github.com/aikuora/kit/issues/46)) ([346c4e2](https://github.com/aikuora/kit/commit/346c4e2e7819231e666a69a009686d1205cbb84e))
+
 ## [0.3.1](https://github.com/aikuora/kit/compare/ui-v0.3.0...ui-v0.3.1) (2026-12-23)
 
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.0](https://github.com/aikuora/kit/compare/cli-v0.2.0...cli-v0.3.0) (2026-12-29)
+
+
+### Features
+
+* run the engine that walls each project's process ([#43](https://github.com/aikuora/kit/issues/43)) ([378a92c](https://github.com/aikuora/kit/commit/378a92c06a1fb3054abfbdb1febf9a79d1fec044))
+
+
+### Bug Fixes
+
+* say when the guide's pages appear, and show a whole rejection ([#40](https://github.com/aikuora/kit/issues/40)) ([8d1597c](https://github.com/aikuora/kit/commit/8d1597cb1e3e29b7d5cd6cdbf4dfdae121709b0a))
+
 ## [0.2.0](https://github.com/aikuora/kit/compare/cli-v0.1.0...cli-v0.2.0) (2026-12-26)
 
 

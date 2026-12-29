@@ -52,10 +52,23 @@ function pasteFromFirst(event: ClipboardEvent<HTMLElement>, length: number): voi
 }
 
 /**
+ * Leaves Backspace on a full last place to the browser, which empties it and stays. Base UI moves to
+ * the place before, so the digit typed next would replace a good one.
+ */
+const correctLast: NonNullable<OTPField.Input.Props["onKeyDown"]> = (event) => {
+  const place = event.currentTarget;
+  const empties = event.key === "Backspace" && !event.ctrlKey && !event.metaKey;
+  if (empties && place.value !== "" && !event.nativeEvent.isComposing) {
+    place.select();
+    event.preventBaseUIHandler();
+  }
+};
+
+/**
  * A short code, such as the one an email or an authenticator app gives: one place per character, the
  * focus moving on as each fills. Inside a `Field.Root`, the field's label names it and its error
  * marks it. A whole code pasted in any place, or the one the browser or a phone offers, fills them
- * all and replaces what they had.
+ * all and replaces what they had. Backspace on a full code empties its last place and stays in it.
  * Digits alone, unless `validationType` says otherwise.
  */
 export function Root({
@@ -85,6 +98,7 @@ export function Root({
           key={index}
           aria-label={index === 0 ? undefined : placeLabel(index + 1, length)}
           className={look.place()}
+          onKeyDown={index === length - 1 ? correctLast : undefined}
         />
       ))}
     </OTPField.Root>

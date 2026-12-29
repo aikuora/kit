@@ -30,6 +30,14 @@ function Credential({ invalid = false, disabled = false }: ExampleProps) {
 }
 
 /** The field's input; the test fails if there is none. */
+function formOf(host: HTMLElement): HTMLFormElement {
+  const found = find(host, "form");
+  if (!(found instanceof HTMLFormElement)) {
+    throw new Error("there is no form");
+  }
+  return found;
+}
+
 function input(host: HTMLElement): HTMLInputElement {
   const found = find(host, "input");
   if (!(found instanceof HTMLInputElement)) {
@@ -310,5 +318,62 @@ describe("Field.Password", () => {
     const off = mount(field({ disabled: true }));
     expect(input(off).disabled).toBe(true);
     expect(find(off, "button").hasAttribute("disabled")).toBe(true);
+  });
+
+  it.each([
+    [
+      "Enter in the input",
+      async (host: HTMLElement) => {
+        input(host).focus();
+        await userEvent.keyboard("{Enter}");
+      },
+    ],
+    [
+      "a script",
+      (host: HTMLElement) => {
+        input(host).focus();
+        formOf(host).requestSubmit();
+      },
+    ],
+  ] as const)(
+    "is hidden again as its form is sent by %s, its value and the focus kept",
+    async (_, send) => {
+      const sent: unknown[] = [];
+      const host = mount(
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            sent.push(input(form).type, new FormData(form).get("password"));
+          }}
+        >
+          <Field.Root>
+            <Field.Label>Password</Field.Label>
+            <Field.Password name="password" defaultValue="correct horse" />
+          </Field.Root>
+        </form>,
+      );
+      await userEvent.click(find(host, "button"));
+      expect(input(host).type).toBe("text");
+      await send(host);
+      expect(sent).toEqual(["password", "correct horse"]);
+      expect(document.activeElement).toBe(input(host));
+      await expect.poll(() => find(host, "button").getAttribute("aria-pressed")).toBe("false");
+      expect(input(host).type).toBe("password");
+      await userEvent.click(find(host, "button"));
+      expect(input(host).type).toBe("text");
+    },
+  );
+
+  it("stays shown while the browser refuses to send its form", async () => {
+    const host = mount(
+      <form>
+        <Field.Password defaultValue="correct horse" />
+        <input required aria-label="Name" />
+      </form>,
+    );
+    await userEvent.click(find(host, "button"));
+    formOf(host).requestSubmit();
+    expect(input(host).type).toBe("text");
   });
 });

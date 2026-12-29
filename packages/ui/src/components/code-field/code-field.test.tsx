@@ -72,6 +72,32 @@ describe("CodeField", () => {
     expect(document.activeElement).toBe(placesOf(host)[0]);
   });
 
+  it("corrects the last place of a full code with Backspace, and goes on back from there", async () => {
+    const onValueComplete = vi.fn();
+    const host = mount(code({ onValueComplete }));
+    placesOf(host)[0]!.focus();
+    await userEvent.keyboard("123456{Backspace}");
+    expect(written(host)).toBe("12345");
+    expect(document.activeElement).toBe(placesOf(host)[5]);
+    await userEvent.keyboard("9");
+    expect(written(host)).toBe("123459");
+    expect(onValueComplete.mock.calls.map(([value]) => String(value))).toEqual([
+      "123456",
+      "123459",
+    ]);
+    await userEvent.keyboard("{Backspace}{Backspace}{Backspace}");
+    expect(written(host)).toBe("123");
+    await userEvent.keyboard("789");
+    expect(written(host)).toBe("123789");
+  });
+
+  it("leaves a full code as it is when it is read only", async () => {
+    const host = mount(code({ defaultValue: "123456", readOnly: true }));
+    placesOf(host)[5]!.focus();
+    await userEvent.keyboard("{Backspace}");
+    expect(written(host)).toBe("123456");
+  });
+
   it.each(["424242", "424 242", " 424-242\n"])(
     "fills every place with a code that is pasted: %j",
     async (text) => {

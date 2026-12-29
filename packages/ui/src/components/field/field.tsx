@@ -1,6 +1,6 @@
 import { Field as BaseField } from "@base-ui/react/field";
-import { createContext, use, useState } from "react";
-import type { ReactElement, ReactNode } from "react";
+import { createContext, use, useEffect, useRef, useState } from "react";
+import type { ReactElement, ReactNode, RefObject } from "react";
 import type { VariantProps } from "tailwind-variants";
 
 import { AlertGlyph, EyeGlyph, EyeOffGlyph } from "../../primitives/icon/index.ts";
@@ -66,8 +66,34 @@ export type PasswordProps = Omit<ControlProps, "type"> & {
 };
 
 /**
+ * Hides a shown password as its form is sent, before the browser reads the form: what it sends as
+ * plain text it may keep in the form's history. The input is changed at once and not in the next
+ * draw, which would come after that; its value and the focus stay.
+ */
+function useHiddenOnceSent(
+  shown: boolean,
+  setShown: (shown: boolean) => void,
+): RefObject<HTMLDivElement | null> {
+  const holder = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const input = holder.current?.querySelector("input");
+    const form = input?.form;
+    if (!shown || !input || !form) {
+      return;
+    }
+    const sent = () => {
+      input.type = "password";
+      setShown(false);
+    };
+    form.addEventListener("submit", sent, { capture: true });
+    return () => form.removeEventListener("submit", sent, { capture: true });
+  }, [shown, setShown]);
+  return holder;
+}
+
+/**
  * A `Control` for a password, hidden as it is typed, with a button inside it that shows it and hides
- * it again. Shown or hidden, no spelling checker reads it and no keyboard corrects it.
+ * it again. It is hidden too when its form is sent. Shown or hidden, no spelling checker reads it and no keyboard corrects it.
  */
 export function Password({
   showLabel = "Show the password",
@@ -76,10 +102,11 @@ export function Password({
   ...rest
 }: PasswordProps): ReactElement {
   const [shown, setShown] = useState(false);
+  const holder = useHiddenOnceSent(shown, setShown);
   const field = use(Said);
   const slots = password();
   return (
-    <div className={slots.root()}>
+    <div ref={holder} className={slots.root()}>
       <Control
         spellCheck={false}
         autoCapitalize="none"

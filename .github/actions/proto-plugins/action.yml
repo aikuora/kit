@@ -1,7 +1,7 @@
 # The registry proto takes its plugins from refuses whoever has no account: these are the same
 # plugins, at the versions proto 0.64.2 asks for, from their GitHub releases and checked against
-# their SHA-256. `internal-schema` reads the plugin files of .proto-plugins/. Change them with proto's
-# version, and remove this action once the registry answers again.
+# their SHA-256. `internal-schema` reads the plugin files of .proto-plugins/. Remove this action when
+# proto moves to 0.65.3 or later, which takes its plugins from another registry.
 name: proto plugins
 description: Gives proto the plugins this repository's tools need from their GitHub releases.
 runs:

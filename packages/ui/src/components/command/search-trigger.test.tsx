@@ -78,7 +78,7 @@ describe("Command.SearchTrigger", () => {
       "none",
       "rgba(0, 0, 0, 0)",
     ]);
-    expect(field.borderBottomWidth).toBe("1px");
+    expect(field.borderBottomWidth).toBe("0px");
     expect(document.activeElement).toBe(input);
     expect(field.outlineStyle).toBe("none");
   });

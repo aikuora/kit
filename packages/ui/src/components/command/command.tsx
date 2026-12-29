@@ -3,7 +3,7 @@ import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { useCallback, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { SearchGlyph } from "../../primitives/icon/index.ts";
+import { ReturnGlyph, SearchGlyph } from "../../primitives/icon/index.ts";
 import { fieldSurface } from "../../primitives/field/index.ts";
 import { cn } from "../../utils/cn.ts";
 import { usePart } from "../../utils/part.ts";
@@ -19,6 +19,7 @@ import {
   input,
   item,
   itemDetail,
+  itemKey,
   itemLabel,
   list,
   popup,
@@ -152,9 +153,17 @@ export function Collection(props: CollectionProps): ReactElement {
 
 export type ItemProps = Omit<Autocomplete.Item.Props, "className"> & { className?: string };
 
-/** A result. Its `onClick` runs on a click, and on Enter while it is highlighted. */
-export function Item({ className, ...rest }: ItemProps): ReactElement {
-  return <Autocomplete.Item {...rest} className={cn(item(), className)} />;
+/**
+ * A result. Its `onClick` runs on a click, and on Enter while it is highlighted, when it shows ↵ at
+ * its end.
+ */
+export function Item({ className, children, ...rest }: ItemProps): ReactElement {
+  return (
+    <Autocomplete.Item {...rest} className={cn(item(), className)}>
+      {children}
+      <ReturnGlyph className={itemKey()} />
+    </Autocomplete.Item>
+  );
 }
 
 export type ItemLabelProps = PartProps<"span">;
@@ -180,7 +189,7 @@ export function Empty({ className, ...rest }: EmptyProps): ReactElement {
 
 export type FooterProps = PartProps<"div">;
 
-/** The palette's last row: the keys it answers to, each a `Kbd`. */
+/** The palette's last row: the keys it answers to and what they do, each a `Kbd.Hint`. */
 export function Footer(props: FooterProps): ReactElement {
   return usePart("div", footer(), props);
 }

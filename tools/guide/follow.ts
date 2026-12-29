@@ -1,4 +1,4 @@
-// `node tools/evaluation/follow.ts --aikuora <program>` does what the guide's pages say, as written, on
+// `node tools/guide/follow.ts --aikuora <program>` does what the guide's pages say, as written, on
 // a real engine: `start` from an empty folder to a first approved write, then the files of `project` and
 // `agents` up to theirs, then `app`'s, whose page asks for one more. It fails at the first line that
 // does not happen.
@@ -58,7 +58,7 @@ async function start(desk: Desk): Promise<{ cwd: string; session: Session }> {
       if (line === RUN) {
         session = desk.terminal(line, cwd);
       } else {
-        ({ cwd } = desk.shell(line, cwd));
+        cwd = desk.shell(line, cwd);
         // `init` copies the template from `main`; what this commit makes of it is what is tested.
         if (line === "aikuora init") {
           cpSync(join(root, "examples/starter/aikuora"), join(cwd, "aikuora"), { recursive: true });
@@ -121,7 +121,7 @@ async function guide(desk: Desk): Promise<void> {
     await withPage(address, async (page) => {
       await page.ask(`/add_event ${JSON.stringify(third)}`, Object.values(third));
       expectWrites(await desk.received(cwd), [second]);
-      await page.answer(true);
+      await page.approve();
       await page.settled(async () => (await desk.received(cwd)).length > 1);
     });
     expectWrites(await desk.received(cwd), [second, third]);

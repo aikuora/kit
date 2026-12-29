@@ -28,7 +28,7 @@ repository's root and works as written in a clean clone.
 | Run the notes example's web app's tests, and build its pages | `moon run repo:notes-web-test repo:notes-web-build` |
 | Run the tests of the notes example's test system | `moon run repo:notes-system-test` |
 | Run the tests of the engine's script | `moon run repo:engine-test` |
-| Run the tests of the Node checks in `tools/packages` and of `tools/evaluation` | `moon run repo:packages-test` |
+| Run the tests of the Node checks in `tools/packages` and of `tools/guide` | `moon run repo:packages-test` |
 | Follow the guide's pages on the engine, in Docker, as written | `moon run repo:guide` |
 | Build `@aikuora/ui` into `packages/ui/dist`, what npm receives | `moon run ui:build` |
 | Run the tests of `@aikuora/ui`, of `@aikuora/sites` and of the documentation, in Chromium | `moon run ui:test sites:test ui-docs:test` |
@@ -74,7 +74,7 @@ Besides its configuration, the repository holds:
 | `tools/checks` | The repository's own checks; [docs/checks.md](docs/checks.md) says what each one rejects |
 | `skills/aikuora` | The skill that teaches a coding agent to build on Aikuora: how to work, and which page of the guide to read. It follows the [Agent Skills format](https://agentskills.io/specification), so any agent that supports it can use it |
 | `tools/packages` | The checks of the packages in `packages/` and of the skill, run by Node: `licenses`, `colors`, `brand`, `drawing`, `pack` and `skill` ([docs/checks.md](docs/checks.md)) |
-| `tools/evaluation` | The evaluation with a coding agent: a request, and a runner that gives it to an agent in an empty folder with the skill and reports how it went ([README](tools/evaluation/README.md)) |
+| `tools/guide` | `follow.ts`, which does what the guide's pages say, as written, on the engine, with the command and the packages of the same commit ([docs/checks.md](docs/checks.md)) |
 | `tools/schema` | What the contract tests share: checking a value against a schema of `contracts/engine` |
 | `tools/keys` | The engine's maker of an installation's authority and certificates, which `link`'s TLS tests make throwaway ones with ([README](tools/keys/README.md)) |
 | `tools/engine` | `engine.sh`, which clones the engine at its pinned commit, runs its local run and compares the contract copies with it |

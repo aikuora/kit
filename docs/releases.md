@@ -98,7 +98,9 @@ curl --proto '=https' --tlsv1.2 -LsSf https://raw.githubusercontent.com/aikuora/
 - **In the home folder,** `agents.sh` installs the command and adds no skill, since every project
   would get it. It also writes through no link that leads out of the project.
 - **Without an account GitHub answers 60 API requests an hour** to one network address. Past that,
-  both scripts say so, change nothing and end with an error.
+  both scripts say so, change nothing and end with an error. If the limit comes only when `agents.sh`
+  asks about a skill that differs, the command is installed, the skill stays as it was, and the script
+  says so and ends well.
 
 ### Installing a version
 

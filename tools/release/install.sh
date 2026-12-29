@@ -19,6 +19,8 @@ MAX_SECONDS=120
 # What GitHub gives, by the hour, to whoever asks its API without an account.
 LIMIT=60
 
+# The same three functions in install.sh and agents.sh, up to `end of the shared functions`: each script
+# arrives alone, and needs them before it can download anything. A test holds the two copies equal.
 say() {
   printf '%s\n' "$*" >&2
 }
@@ -36,6 +38,7 @@ fetch() {
     --connect-timeout 30 --max-time "$MAX_SECONDS" --max-filesize "$MAX_BYTES" \
     --output "$2" --write-out '%{http_code}' "$1"
 }
+# end of the shared functions
 
 # Why a download that ended with the HTTP status $1 failed.
 reason() {
@@ -90,6 +93,20 @@ find_version() {
   fail "no published release of it was found in $RELEASES"
 }
 
+# Makes sure the installer finds `sha256sum`: without it, it skips the program's checksum and only
+# says so. Some versions of macOS bring `shasum` alone.
+need_checksums() {
+  if command -v sha256sum > /dev/null; then
+    return
+  fi
+  command -v shasum > /dev/null ||
+    fail "it needs sha256sum or shasum, to check what it downloads. Install one, and try again."
+  mkdir "$work/bin"
+  printf '#!/bin/sh\nexec shasum -a 256 "$@"\n' > "$work/bin/sha256sum"
+  chmod +x "$work/bin/sha256sum"
+  PATH=$work/bin:$PATH
+}
+
 main() {
   command -v curl > /dev/null || fail "it needs curl. Install curl, and try again."
   work=$(mktemp -d) || fail "no temporary folder could be made."
@@ -97,6 +114,7 @@ main() {
   trap 'exit 130' INT
   trap 'exit 143' HUP TERM
 
+  need_checksums
   find_version
   installer=$work/aikuora-installer.sh
   status=$(fetch "$RELEASES/download/cli-v$version/aikuora-installer.sh" "$installer") ||

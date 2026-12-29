@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -74,18 +75,32 @@ export class Machine {
     );
   }
 
+  /** A folder with the system's programs of these names alone, to use as the PATH. */
+  programs(names: string[]): string {
+    const folder = join(this.root, "programs");
+    mkdirSync(folder);
+    for (const name of names) {
+      const found = SYSTEM_PATH.split(":").map((place) => join(place, name));
+      symlinkSync(
+        found.find((file) => existsSync(file)) ?? `/${name}-is-missing`,
+        join(folder, name),
+      );
+    }
+    return folder;
+  }
+
   /** The network is down: no address answers. */
   disconnect(): void {
     rmSync(this.answers, { recursive: true });
   }
 
   /** Runs a script as `curl … | sh` does, in a folder, with this home. */
-  pipe(script: string, folder = this.project): Outcome {
+  pipe(script: string, folder = this.project, path = SYSTEM_PATH): Outcome {
     return spawnSync("sh", [], {
       cwd: folder,
       input: script,
       encoding: "utf8",
-      env: { HOME: this.home, PATH: `${STAND_IN}:${SYSTEM_PATH}`, ANSWERS: this.answers },
+      env: { HOME: this.home, PATH: `${STAND_IN}:${path}`, ANSWERS: this.answers },
     });
   }
 

@@ -1,4 +1,6 @@
-import { readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -112,6 +114,30 @@ describe("install.sh", () => {
     const { status, stderr } = machine.pipe(INSTALL);
     expect(status).toBe(1);
     expect(stderr).toContain("checksum mismatch");
+  });
+
+  describe("on a machine without sha256sum", () => {
+    const basics = "sh mktemp rm mkdir chmod cat tr sed awk sort tail head wc".split(" ");
+    const address = "github.com/aikuora/kit/releases/download/cli-v0.2.0/aikuora-installer.sh";
+
+    beforeEach(() => {
+      machine.releases([{ tag: "cli-v0.2.0" }]);
+      machine.answer(address, 'printf abc > "$HOME/abc"; sha256sum -b "$HOME/abc" > "$HOME/sum"');
+    });
+
+    it("gives the installer one made of shasum", () => {
+      const path = machine.programs([...basics, "shasum"]);
+      expect(machine.pipe(INSTALL, machine.project, path).status).toBe(0);
+      const sum = createHash("sha256").update("abc").digest("hex");
+      expect(readFileSync(join(machine.home, "sum"), "utf8")).toContain(sum);
+    });
+
+    it("changes nothing when it has no shasum either", () => {
+      const { status, stderr } = machine.pipe(INSTALL, machine.project, machine.programs(basics));
+      expect(status).toBe(1);
+      expect(stderr).toContain("sha256sum or shasum");
+      nothingChanged();
+    });
   });
 
   it("does nothing when its own download is cut at any line", () => {

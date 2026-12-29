@@ -3,7 +3,7 @@
 # a throwaway home. Fails unless the program runs at the version built, a new shell finds it, and the
 # installer warns about another `aikuora` that comes earlier on the PATH. Then it does the same with
 # install.sh and agents.sh, each piped to `sh` in a home of its own, while stand-in/curl answers with
-# those files as if they were the newest Release.
+# those files as if they were the newest Release. A program changed after it was built must be refused.
 #
 #   try.sh <folder> <version>
 set -eu
@@ -71,4 +71,18 @@ pipe agents.sh
 for place in .agents .claude; do
   cmp "$repository/skills/aikuora/SKILL.md" "$home/agents.sh/project/$place/skills/aikuora/SKILL.md"
 done
+
+altered=$home/altered
+mkdir "$altered"
+cp "$files"/*.tar.gz "$altered"
+for archive in "$altered"/*.tar.gz; do
+  echo altered >> "$archive"
+done
+mkdir "$home/refused"
+if env -i HOME="$home/refused" PATH="$scripts/stand-in:$system" ANSWERS="$answers" \
+  AIKUORA_DOWNLOAD_URL="file://$altered" sh < "$scripts/install.sh"; then
+  echo "a program that does not match its checksum was installed" >&2
+  exit 1
+fi
+expect "what a refused program left" "$(ls -A "$home/refused")" ""
 echo "aikuora $version installs and runs, by its installer, install.sh and agents.sh"

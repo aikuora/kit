@@ -21,6 +21,8 @@ CLAUDE=.claude/skills/aikuora
 # From the folder that holds $CLAUDE to $AGENTS.
 CLAUDE_TO_AGENTS=../../$AGENTS
 
+# The same three functions in install.sh and agents.sh, up to `end of the shared functions`: each script
+# arrives alone, and needs them before it can download anything. A test holds the two copies equal.
 say() {
   printf '%s\n' "$*" >&2
 }
@@ -38,6 +40,7 @@ fetch() {
     --connect-timeout 30 --max-time "$MAX_SECONDS" --max-filesize "$MAX_BYTES" \
     --output "$2" --write-out '%{http_code}' "$1"
 }
+# end of the shared functions
 
 # Downloads the file $1 of the repository's `main` into $2, or ends.
 fetch_from_main() {
@@ -55,6 +58,10 @@ stays_here() {
   here=$(pwd -P)
   for folder in "$1" "$1/skills" "$1/skills/aikuora"; do
     if [ ! -e "$folder" ] && [ ! -L "$folder" ]; then
+      return 0
+    fi
+    # This script's own link, when the skill it leads to was deleted: it is written again.
+    if [ ! -e "$folder" ] && [ "$(readlink "$folder")" = "$CLAUDE_TO_AGENTS" ]; then
       return 0
     fi
     real=$(cd "$folder" 2> /dev/null && pwd -P) || return 1
@@ -80,7 +87,13 @@ git_hash() {
 # repository ever held it: any other is the person's work.
 write_skill() {
   file=$1/SKILL.md
-  if [ -e "$file" ] || [ -L "$file" ]; then
+  if [ -L "$file" ] && [ ! -e "$file" ]; then
+    kept=true
+    say "$file is a link that leads to nothing, so it stays as it is."
+    say "To take the skill, delete that link and run the same line again."
+    return
+  fi
+  if [ -e "$file" ]; then
     if cmp -s "$work/SKILL.md" "$file"; then
       return
     fi
@@ -89,9 +102,14 @@ write_skill() {
       return
     }
   fi
-  # Beside the file and then renamed, so an agent never reads half of it.
-  { mkdir -p "$1" && cp "$work/SKILL.md" "$file.new" && mv -f "$file.new" "$file"; } ||
+  # Beside the file and then renamed, so an agent never reads half of it. `mktemp` makes a file of its
+  # own: one with a fixed name could be the person's, or a link to anywhere.
+  mkdir -p "$1" || unwritten "$file"
+  part=$(mktemp "$1/.SKILL.md.XXXXXX") || unwritten "$file"
+  if ! { cat "$work/SKILL.md" > "$part" && chmod 644 "$part" && mv -f "$part" "$file"; }; then
+    rm -f "$part"
     unwritten "$file"
+  fi
 }
 
 unwritten() {
@@ -101,6 +119,7 @@ unwritten() {
 
 # Says why the skill $1 stays, after GitHub answered $2 to whether it is one it published.
 keep() {
+  kept=true
   if [ "$2" = 404 ]; then
     say "$1 was changed after it was added, so it stays as it is."
     say "To take the new one, delete that file and run the same line again."
@@ -121,6 +140,7 @@ add_skill() {
     say "A skill belongs to one project. Make them its own folders, and run the same line again."
     return
   fi
+  kept=
   write_skill "$AGENTS"
   if [ -L .claude ] || [ -L .claude/skills ] || [ -e "$CLAUDE" ] || [ -L "$CLAUDE" ]; then
     # From behind a link, a relative one would not lead to the other folder, and what is there may
@@ -128,6 +148,10 @@ add_skill() {
     cmp -s "$AGENTS/SKILL.md" "$CLAUDE/SKILL.md" || write_skill "$CLAUDE"
   else
     { mkdir -p .claude/skills && ln -s "$CLAUDE_TO_AGENTS" "$CLAUDE"; } || unwritten "$CLAUDE"
+  fi
+  if [ -n "$kept" ]; then
+    say "aikuora is installed. This folder's skill was not updated."
+    return
   fi
   say "This folder's coding agent has the skill aikuora, in $AGENTS and $CLAUDE."
   say "Open a new terminal here, and start your agent."

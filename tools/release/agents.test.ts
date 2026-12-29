@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   readlinkSync,
+  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -102,6 +103,41 @@ describe("agents.sh in a project", () => {
     expect(read(CLAUDE_CODE)).toBe(SKILL);
   });
 
+  it("writes the skill again when it was deleted and its link stayed", () => {
+    machine.pipe(AGENTS);
+    rmSync(join(machine.project, ".agents"), { recursive: true });
+    machine.pipe(AGENTS);
+    expect(read(CODEX_AND_CURSOR)).toBe(SKILL);
+    expect(read(CLAUDE_CODE)).toBe(SKILL);
+  });
+
+  it("keeps a skill's link that leads to nothing, and says so", () => {
+    mkdirSync(join(machine.project, dirname(CODEX_AND_CURSOR)), { recursive: true });
+    symlinkSync(join(machine.home, "elsewhere"), join(machine.project, CODEX_AND_CURSOR));
+    const { status, stderr } = machine.pipe(AGENTS);
+    expect(status).toBe(0);
+    expect(stderr).toContain("a link that leads to nothing");
+    expect(stderr).not.toContain("has the skill");
+    expect(lstatSync(join(machine.project, CODEX_AND_CURSOR)).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(machine.home, "elsewhere"))).toBe(false);
+  });
+
+  it("touches no other file beside the skill, nor what a link there leads to", () => {
+    write(".agents/skills/aikuora/SKILL.md.new", "theirs");
+    symlinkSync(
+      join(machine.home, "elsewhere"),
+      join(machine.project, ".agents/skills/aikuora/SKILL.md.link"),
+    );
+    machine.pipe(AGENTS);
+    expect(read(".agents/skills/aikuora/SKILL.md.new")).toBe("theirs");
+    expect(existsSync(join(machine.home, "elsewhere"))).toBe(false);
+    expect(readdirSync(join(machine.project, ".agents/skills/aikuora")).toSorted()).toEqual([
+      "SKILL.md",
+      "SKILL.md.link",
+      "SKILL.md.new",
+    ]);
+  });
+
   it("leaves the project's other skills and its agents' settings alone", () => {
     write(".claude/settings.json", "{}");
     write(".claude/skills/other/SKILL.md", "other");
@@ -140,6 +176,12 @@ describe("agents.sh and the home", () => {
     expect(existsSync(join(machine.project, CODEX_AND_CURSOR))).toBe(false);
     expect(stderr).toContain("No skill was added");
   });
+});
+
+it("shares its download, byte for byte, with install.sh", () => {
+  const shared = /^# The same three functions[\s\S]*^# end of the shared functions$/mu;
+  expect(shared.exec(AGENTS)?.[0]).toContain("--proto '=https'");
+  expect(shared.exec(AGENTS)?.[0]).toBe(shared.exec(script("install.sh"))?.[0]);
 });
 
 describe("agents.sh when something fails", () => {

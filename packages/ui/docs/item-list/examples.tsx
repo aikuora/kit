@@ -4,7 +4,9 @@ import {
   Button,
   ItemList,
   PenGlyph,
+  KeyGlyph,
   PersonGlyph,
+  PhoneGlyph,
   SearchGlyph,
 } from "@aikuora/ui";
 
@@ -71,6 +73,31 @@ export function Actions() {
           </Button.Root>
         </ItemList.Action>
       </ItemList.Item>
+    </ItemList.Root>
+  );
+}
+
+export function Choices() {
+  return (
+    <ItemList.Root className="w-full max-w-md">
+      <ItemList.Choice>
+        <ItemList.Mark>
+          <KeyGlyph />
+        </ItemList.Mark>
+        <ItemList.Content>
+          <ItemList.Name>Use a passkey</ItemList.Name>
+          <ItemList.Detail>With your fingerprint, face or a PIN.</ItemList.Detail>
+        </ItemList.Content>
+      </ItemList.Choice>
+      <ItemList.Choice>
+        <ItemList.Mark>
+          <PhoneGlyph />
+        </ItemList.Mark>
+        <ItemList.Content>
+          <ItemList.Name>Use an authenticator app</ItemList.Name>
+          <ItemList.Detail>With a new code every 30 seconds.</ItemList.Detail>
+        </ItemList.Content>
+      </ItemList.Choice>
     </ItemList.Root>
   );
 }

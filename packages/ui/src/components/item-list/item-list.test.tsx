@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { expectAaContrast, focusRingOf, tabTo } from "../../testing/accessibility.ts";
 import { mount, unmountAll } from "../../testing/mount.tsx";
-import { find } from "../../testing/read.ts";
+import { find, tokenAt } from "../../testing/read.ts";
+import { sameColor } from "../../testing/states.ts";
 import { THEME_MODES } from "../../testing/themes.ts";
 import { Theme } from "../../theme/index.ts";
 import { Button } from "../button/index.ts";
@@ -126,5 +127,112 @@ describe("ItemList", () => {
       </Theme>,
     );
     expectAaContrast(host, theme.label);
+  });
+});
+
+describe("ItemList.Choice", () => {
+  function choices(onClick = () => {}, flush = false) {
+    return (
+      <ItemList.Root flush={flush} style={{ width: "350px" }}>
+        <ItemList.Choice onClick={onClick}>
+          <ItemList.Mark>
+            <svg />
+          </ItemList.Mark>
+          <ItemList.Content>
+            <ItemList.Name>Use a passkey</ItemList.Name>
+            <ItemList.Detail>With your fingerprint, face or a PIN.</ItemList.Detail>
+          </ItemList.Content>
+        </ItemList.Choice>
+        <ItemList.Choice render={<a href="#app" />}>
+          <ItemList.Content>
+            <ItemList.Name>Use an authenticator app</ItemList.Name>
+          </ItemList.Content>
+        </ItemList.Choice>
+      </ItemList.Root>
+    );
+  }
+
+  it("is one button as wide as the row, named by its words, pressed by keyboard", async () => {
+    const press = vi.fn();
+    const host = mount(choices(press));
+    const button = find(host, "li > button");
+    expect(button.textContent).toBe("Use a passkeyWith your fingerprint, face or a PIN.");
+    expect(button.getAttribute("type")).toBe("button");
+    expect(box(button).width).toBeGreaterThanOrEqual(box(find(host, "ul")).width);
+    expect(button.querySelector("div")).toBeNull();
+    await tabTo(button);
+    expect(focusRingOf(button).drawn).toBe(true);
+    await userEvent.keyboard("{Enter} ");
+    expect(press).toHaveBeenCalledTimes(2);
+  });
+
+  it("is a link when it leads to a page of its own, with a chevron at its end as every choice", () => {
+    const host = mount(choices());
+    const link = find(host, "li > a[href='#app']");
+    expect(link.hasAttribute("type")).toBe(false);
+    expect(getComputedStyle(link).textDecorationLine).toBe("none");
+    for (const press of [find(host, "button"), link]) {
+      const chevron = press.lastElementChild!;
+      expect(chevron.tagName).toBe("svg");
+      expect(box(chevron).right).toBeCloseTo(box(find(host, "ul")).right, 0);
+    }
+  });
+
+  it("keeps its words at the list's edge, while what lights under the pointer reaches past it", async () => {
+    const host = mount(choices());
+    const button = find(host, "button");
+    const at = getComputedStyle(button).backgroundColor;
+    expect(box(button.firstElementChild!).left).toBeCloseTo(box(find(host, "ul")).left, 0);
+    await userEvent.hover(button);
+    expect(getComputedStyle(button).backgroundColor).not.toBe(at);
+    await userEvent.unhover(button);
+  });
+
+  it("cannot be pressed while it is disabled, its words muted", async () => {
+    const press = vi.fn();
+    const host = mount(
+      <ItemList.Root>
+        <ItemList.Choice disabled onClick={press}>
+          <ItemList.Content>
+            <ItemList.Name>Use a passkey</ItemList.Name>
+          </ItemList.Content>
+        </ItemList.Choice>
+      </ItemList.Root>,
+    );
+    find(host, "button").click();
+    expect(press).not.toHaveBeenCalled();
+    const name = find(host, "button span span");
+    expect(sameColor(getComputedStyle(name).color, tokenAt(name, "--ui-text-disabled"))).toBe(true);
+  });
+
+  it.each(THEME_MODES)("has its words at AA contrast in $label", ({ name, mode, label }) => {
+    const host = mount(
+      <Theme name={name} mode={mode}>
+        {choices()}
+      </Theme>,
+    );
+    expectAaContrast(host, label);
+  });
+});
+
+describe("a flush list", () => {
+  const row = (name: string) => (
+    <ItemList.Item>
+      <ItemList.Content>
+        <ItemList.Name>{name}</ItemList.Name>
+      </ItemList.Content>
+    </ItemList.Item>
+  );
+
+  it("starts with its first row's words and ends with its last row's", () => {
+    const host = mount(
+      <ItemList.Root flush>
+        {row("Chrome on macOS")}
+        {row("Safari on iPhone")}
+      </ItemList.Root>,
+    );
+    const [first, last] = [...host.querySelectorAll("li > div")].map(box);
+    expect(first!.top).toBe(box(find(host, "ul")).top);
+    expect(last!.bottom).toBe(box(find(host, "ul")).bottom);
   });
 });

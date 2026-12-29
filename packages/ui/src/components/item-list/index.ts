@@ -1,6 +1,7 @@
 export * as ItemList from "./item-list.tsx";
 export type {
   ActionProps as ItemListActionProps,
+  ChoiceProps as ItemListChoiceProps,
   ContentProps as ItemListContentProps,
   DetailProps as ItemListDetailProps,
   EmptyProps as ItemListEmptyProps,

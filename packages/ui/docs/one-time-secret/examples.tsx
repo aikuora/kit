@@ -1,4 +1,13 @@
-import { OneTimeSecret } from "@aikuora/ui";
+import { Button, CopyGlyph, DownloadGlyph, OneTimeSecret } from "@aikuora/ui";
+
+const CODES = [
+  "3f9kd-2m7qx",
+  "8wz4n-h6t1c",
+  "b5rj8-y0v3p",
+  "q2x7m-9d4kf",
+  "n6c1t-z8wh5",
+  "v4p0g-r3jb7",
+];
 
 export function Shown() {
   return (
@@ -38,6 +47,37 @@ export function Narrow() {
     >
       <OneTimeSecret.Value label="Signing secret" />
       <OneTimeSecret.Copy>Copy</OneTimeSecret.Copy>
+    </OneTimeSecret.Root>
+  );
+}
+
+export function Codes() {
+  return (
+    <OneTimeSecret.Root className="w-full max-w-sm" value={CODES}>
+      <OneTimeSecret.Value aria-label="Recovery codes" />
+      <OneTimeSecret.Actions hint="Shown only now, and each works once.">
+        <OneTimeSecret.Copy>
+          <Button.Icon>
+            <CopyGlyph />
+          </Button.Icon>
+          Copy
+        </OneTimeSecret.Copy>
+        <OneTimeSecret.Download fileName="recovery-codes.txt">
+          <Button.Icon>
+            <DownloadGlyph />
+          </Button.Icon>
+          Download
+        </OneTimeSecret.Download>
+      </OneTimeSecret.Actions>
+    </OneTimeSecret.Root>
+  );
+}
+
+export function Row() {
+  return (
+    <OneTimeSecret.Root className="w-full max-w-sm" layout="row" value="GEZD GNBV GY3T QOJQ">
+      <OneTimeSecret.Value label="Setup key" />
+      <OneTimeSecret.Copy />
     </OneTimeSecret.Root>
   );
 }

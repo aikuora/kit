@@ -1,11 +1,23 @@
+import { createContext, use } from "react";
 import type { ReactElement, ReactNode } from "react";
 import type { VariantProps } from "tailwind-variants";
 
+import { ChevronRightGlyph } from "../../primitives/icon/index.ts";
 import { usePart } from "../../utils/part.ts";
 import type { PartProps } from "../../utils/part.ts";
 import { itemList, mark } from "./item-list.variants.ts";
 
-export type RootProps = PartProps<"ul">;
+/** Whether the parts are inside a `Choice`: a button holds words alone, so no part draws a block. */
+const InChoice = createContext(false);
+
+export type RootProps = PartProps<"ul"> & {
+  /**
+   * Leaves out the space over the first row and under the last, for a list in a card or a section
+   * that sets its own.
+   * @default false
+   */
+  flush?: boolean;
+};
 
 /**
  * A list of things one to a row, such as the apps that sign people in or the actions an agent may
@@ -13,8 +25,11 @@ export type RootProps = PartProps<"ul">;
  * its place. It says its role of a list, which Safari drops from a list drawn without bullets, so
  * a screen reader still counts its rows.
  */
-export function Root(props: RootProps): ReactElement {
-  return usePart("ul", itemList().root(), props, { role: "list" });
+export function Root({ flush = false, ...rest }: RootProps): ReactElement {
+  return usePart("ul", itemList().root(), rest, {
+    role: "list",
+    "data-flush": flush ? "" : undefined,
+  });
 }
 
 export type ItemProps = PartProps<"li">;
@@ -22,6 +37,28 @@ export type ItemProps = PartProps<"li">;
 /** One row: its `Mark`, its `Content`, then its `Action`. */
 export function Item(props: ItemProps): ReactElement {
   return usePart("li", itemList().item(), props);
+}
+
+export type ChoiceProps = PartProps<"button">;
+
+/**
+ * A row to choose, one of a few ways to go on: its `Mark` and its `Content`, then a chevron, all of
+ * it one button. `render` draws it as a link, for a choice that is a page of its own.
+ */
+export function Choice({ children, ...rest }: ChoiceProps): ReactElement {
+  const slots = itemList();
+  // An `a` that `render` draws has no use for a button's type.
+  const type = rest.render === undefined ? { type: rest.type ?? "button" } : {};
+  const press = usePart("button", slots.press(), rest, {
+    ...type,
+    children: (
+      <InChoice value={true}>
+        {children}
+        <ChevronRightGlyph />
+      </InChoice>
+    ),
+  });
+  return <li className={slots.choice()}>{press}</li>;
 }
 
 export type MarkProps = PartProps<"span"> & VariantProps<typeof mark>;
@@ -38,7 +75,7 @@ export type ContentProps = PartProps<"div">;
 
 /** The row's words in one column: its `Name`, then its `Detail`. */
 export function Content(props: ContentProps): ReactElement {
-  return usePart("div", itemList().content(), props);
+  return usePart(use(InChoice) ? "span" : "div", itemList().content(), props);
 }
 
 export type NameProps = PartProps<"span"> & {

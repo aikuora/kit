@@ -110,10 +110,12 @@ part of the theme API.
   rejected and expired, which opens on the question and each value exactly as it would leave, as
   JSON, and folds the request's detail under a closed "Details" (`Root`, `Header`, `Icon`,
   `Status`, `Title`, `Lead`, `Body`, `Value`, `Details`, `Answers`, `Approve`, `Reject`, `Note`).
-- **For an app's settings:** `OneTimeSecret`, a secret shown once, with a button that copies it
-  and says so or that the browser refused (`Root`, `Value`, `Copy`, `Notice`), and `ItemList`,
-  things one to a row, each a mark, a name or an identifier, a detail line and an action, and what
-  to say with no item (`Root`, `Item`, `Mark`, `Content`, `Name`, `Detail`, `Action`, `Empty`).
+- **For an app's settings:** `OneTimeSecret`, a secret or several shown once, with a button that
+  copies them and says so or that the browser refused, and one that saves them as a file (`Root`,
+  `Value`, `Actions`, `Copy`, `Download`, `Notice`), and `ItemList`,
+  things one to a row, each a mark, a name or an identifier, a detail line and an action, or a
+  row to choose, and what to say with no item (`Root`, `Item`, `Choice`, `Mark`, `Content`, `Name`,
+  `Detail`, `Action`, `Empty`).
 - **For the pages where a person signs up and in, and any page that asks for one thing:** `CodeField`,
   a short code with one place per character, filled whole by a paste or by the browser, inside a
   `Field` (`Root`), and `QrCode`, a value a phone's camera reads, drawn dark on the theme's light

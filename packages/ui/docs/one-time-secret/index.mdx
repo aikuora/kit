@@ -32,6 +32,22 @@ The secret breaks inside its block, anywhere, rather than scroll, so no part of 
 
 <Example of={examples.Narrow} title="A long secret on a narrow screen" />
 
+### Several at once
+
+A list as the `value`, such as a person's recovery codes, is read in two columns and copied one to a
+line. `OneTimeSecret.Download` saves them as a text file named `fileName`. `OneTimeSecret.Actions`
+sets the buttons in one row over one line, which says its `hint` until one of them has something to
+say. The list has no name to show here, so it takes an `aria-label`.
+
+<Example of={examples.Codes} title="Recovery codes" />
+
+### In a row
+
+`layout="row"` sets a short key under its name, with the button at the end of the row, for one that
+is the second way to do something, such as typing what a QR code says.
+
+<Example of={examples.Row} title="An authenticator app's setup key" />
+
 ## API
 
 <Api of="OneTimeSecret" />
@@ -40,5 +56,6 @@ The secret breaks inside its block, anywhere, rather than scroll, so no part of 
 
 The secret is a `pre`, which a screen reader reads as written. The copy button is reached with Tab,
 draws the theme's focus ring and copies with Enter or Space; what its line says, copied or refused,
-is told to a screen reader through a live region. The warning is said in words, after a glyph
+is told to a screen reader through a live region, and so is that the file was saved. Several secrets
+are a list, whose rows a screen reader counts. The warning is said in words, after a glyph
 hidden from a screen reader. The words reach AA contrast in both themes and both modes.

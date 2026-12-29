@@ -86,6 +86,7 @@ jobs:
       # With no cache to bring the toolchain, the first tasks would each install it at once, and
       # rustup's downloads break one another.
       - run: rustup toolchain install
+      - uses: ./.github/actions/proto-plugins
       - run: pnpm install --frozen-lockfile
       # repo:check runs every check and test, whichever package the tag names, and builds every
       # package: its `typecheck` builds both SDKs, which repo:e2e deploys with against the engine,

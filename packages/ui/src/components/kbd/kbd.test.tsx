@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { expectAaContrast } from "../../testing/accessibility.ts";
 import { contrastRatio, groundOf } from "../../testing/colors.ts";
@@ -10,6 +10,8 @@ import { surface } from "../../primitives/surface/index.ts";
 import { Theme } from "../../theme/index.ts";
 import { Kbd } from "./index.ts";
 
+// What is measured beside words depends on the width of the font's space.
+beforeAll(() => document.fonts.load('16px "Hanken Grotesk Variable"'));
 afterEach(unmountAll);
 
 /** What a screen reader reads: the text, without what is hidden from it. */

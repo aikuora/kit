@@ -243,6 +243,7 @@ describe("the search", () => {
     await drawAt("/");
     await userEvent.keyboard("{Control>}k{/Control}");
     await expect.poll(dialog).not.toBeNull();
+    await expect.poll(() => document.activeElement?.getAttribute("role")).toBe("combobox");
     await userEvent.keyboard("{ArrowDown}{Enter}");
     await expect.poll(dialog).toBeNull();
     await expect.poll(() => document.activeElement?.textContent).toBe("Theming page");

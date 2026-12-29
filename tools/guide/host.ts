@@ -1,4 +1,4 @@
-// What a run of a project on this machine needs: a folder outside this repository, this commit's
+// What following the pages on this machine needs: a folder outside this repository, this commit's
 // packages, the `aikuora` under test, and what the stand-in system received.
 
 import { spawn } from "node:child_process";
@@ -28,7 +28,6 @@ const READY_MS = 20_000;
 /** A call the stand-in system received. */
 export interface Received {
   readonly method: string;
-  readonly path: string;
   readonly body: unknown;
 }
 
@@ -61,8 +60,6 @@ async function serve(folder: string): Promise<{ address: string; stop: () => voi
 export class Desk {
   /** Where the project goes. */
   readonly folder: string;
-  /** The address of this commit's packages. */
-  readonly registry: string;
   readonly #home: string;
   readonly #more: Record<string, string>;
   readonly #stop: () => void;
@@ -71,7 +68,6 @@ export class Desk {
   private constructor(home: string, registry: { address: string; stop: () => void }) {
     this.#home = home;
     this.folder = join(home, "project");
-    this.registry = registry.address;
     this.#stop = registry.stop;
     this.#more = {
       PATH: `${join(home, "bin")}:${process.env["PATH"] ?? ""}`,
@@ -81,7 +77,7 @@ export class Desk {
 
   /** In the home folder, as a developer's is: Docker in a virtual machine shares it. */
   static async open(aikuora: string): Promise<Desk> {
-    const home = realpathSync(mkdtempSync(join(homedir(), ".aikuora-evaluation-")));
+    const home = realpathSync(mkdtempSync(join(homedir(), ".aikuora-guide-")));
     for (const folder of ["bin", "project"]) mkdirSync(join(home, folder));
     symlinkSync(realpathSync(aikuora), join(home, "bin/aikuora"));
     // Where Node and pnpm come from proto, they run only below a folder that says which ones.
@@ -91,13 +87,11 @@ export class Desk {
     return new Desk(home, registry);
   }
 
-  /** Runs one line of a shell in `cwd`; the folder it ends in, and what it printed. */
-  shell(line: string, cwd: string): { cwd: string; printed: string } {
+  /** Runs one line of a shell in `cwd`; the folder it ends in. */
+  shell(line: string, cwd: string): string {
     const env = variables(this.#more);
-    const printed = command("sh", ["-ec", `${line}\npwd -P`], { cwd, env })
-      .trimEnd()
-      .split("\n");
-    return { cwd: printed.pop() ?? cwd, printed: printed.join("\n") };
+    const printed = command("sh", ["-ec", `${line}\npwd -P`], { cwd, env });
+    return printed.trimEnd().split("\n").at(-1) ?? cwd;
   }
 
   /** Runs `line` in a terminal of its own, to type to it. */

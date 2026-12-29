@@ -101,7 +101,7 @@ tasks:
       - 'tools/engine/**/*.ts'
       - 'tools/packages/**/*.ts'
       - 'tools/examples/**/*.ts'
-      - 'tools/evaluation/*.ts'
+      - 'tools/guide/*.ts'
       - 'tsconfig.json'
       - 'package.json'
       - 'contracts/engine/tool.wit'
@@ -238,11 +238,11 @@ tasks:
     command: 'pnpm exec vp test run tools/engine/'
     inputs: ['tools/engine/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
 
-  # The tests of the Node checks in tools/packages and of the evaluation with a coding agent, with
+  # The tests of the Node checks in tools/packages and of what follows the guide in tools/guide, with
   # Vitest through Vite+.
   packages-test:
-    command: 'pnpm exec vp test run tools/packages/ tools/evaluation/'
-    inputs: ['tools/{packages,evaluation}/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
+    command: 'pnpm exec vp test run tools/packages/ tools/guide/'
+    inputs: ['tools/{packages,guide}/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
 
   # The line coverage of the Node checks' tests, measured nightly.
   packages-coverage:
@@ -361,12 +361,12 @@ tasks:
 
   # The guide's pages followed as written, on the engine the command ships: `start` from an empty
   # folder to a first approved write, then the files of `project`, `agents` and `app`, each up to a
-  # write of its own, the last in a browser (`tools/evaluation/follow.ts`). The command and the
+  # write of its own, the last in a browser (`tools/guide/follow.ts`). The command and the
   # packages are this commit's. It needs Docker, the network and Playwright's Chromium.
   guide:
     script: |
       sh tools/cargo.sh build --quiet -p cli --locked &&
-      node tools/evaluation/follow.ts --aikuora target/debug/aikuora
+      node tools/guide/follow.ts --aikuora target/debug/aikuora
     inputs:
       - '@group(rust)'
       - 'cli/docs/*.md'
@@ -376,7 +376,8 @@ tasks:
       - '!sdks/typescript/*/src/generated/**/*'
       - 'examples/starter/**/*'
       - 'contracts/engine/**/*'
-      - 'tools/evaluation/{command,follow,host,model,packages,page,registry,terminal}.ts'
+      - 'tools/guide/*.ts'
+      - '!tools/guide/*.test.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - '.prototools'

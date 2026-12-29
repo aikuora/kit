@@ -29,7 +29,6 @@ function Credential({ invalid = false, disabled = false }: ExampleProps) {
   );
 }
 
-/** The field's input; the test fails if there is none. */
 function formOf(host: HTMLElement): HTMLFormElement {
   const found = find(host, "form");
   if (!(found instanceof HTMLFormElement)) {
@@ -38,6 +37,7 @@ function formOf(host: HTMLElement): HTMLFormElement {
   return found;
 }
 
+/** The field's input; the test fails if there is none. */
 function input(host: HTMLElement): HTMLInputElement {
   const found = find(host, "input");
   if (!(found instanceof HTMLInputElement)) {

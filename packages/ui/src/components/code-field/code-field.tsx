@@ -68,7 +68,8 @@ const correctLast: NonNullable<OTPField.Input.Props["onKeyDown"]> = (event) => {
  * A short code, such as the one an email or an authenticator app gives: one place per character, the
  * focus moving on as each fills. Inside a `Field.Root`, the field's label names it and its error
  * marks it. A whole code pasted in any place, or the one the browser or a phone offers, fills them
- * all and replaces what they had. Backspace on a full code empties its last place and stays in it.
+ * all and replaces what they had. Backspace in the last place, when it is
+ * full, empties it and stays there.
  * Digits alone, unless `validationType` says otherwise.
  */
 export function Root({

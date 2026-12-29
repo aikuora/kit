@@ -194,7 +194,7 @@ describe("DocsLayout", () => {
 const dialog = () => document.querySelector<HTMLElement>("[role=dialog]");
 
 describe("the search", () => {
-  it("opens with Ctrl+K over the pages and their headings, and visits the result taken with Enter", async () => {
+  it("opens with Ctrl+K over the pages, finds their headings, and visits the result taken with Enter", async () => {
     const host = await drawAt("/");
     const before = host.querySelector("main h1")!.parentElement!;
     before.setAttribute("tabindex", "-1");
@@ -204,13 +204,7 @@ describe("the search", () => {
     expect(document.activeElement?.getAttribute("role")).toBe("combobox");
     const options = () =>
       [...document.querySelectorAll("[role=option]")].map((node) => node.textContent);
-    expect(options()).toEqual([
-      "Start",
-      "Theming",
-      "ThemesTheming",
-      "ModesTheming",
-      "Dark firstTheming",
-    ]);
+    expect(options()).toEqual(["Start", "Theming"]);
     await userEvent.keyboard("modes");
     await expect.poll(options).toEqual(["ModesTheming"]);
     await userEvent.keyboard("{Enter}");
@@ -219,6 +213,30 @@ describe("the search", () => {
     await expect.poll(() => document.activeElement?.id).toBe("modes");
     expect(document.activeElement?.closest("nav")).toBeNull();
     expect(getComputedStyle(document.activeElement!).outlineStyle).toBe("none");
+  });
+
+  it("lists the pages alone until something is typed, then each heading with its page", async () => {
+    await drawAt("/");
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await expect.poll(dialog).not.toBeNull();
+    await expect.poll(() => document.activeElement?.getAttribute("role")).toBe("combobox");
+    const options = () =>
+      [...document.querySelectorAll("[role=option]")].map((node) => node.textContent);
+    expect(options()).toEqual(["Start", "Theming"]);
+    await userEvent.keyboard("them");
+    await expect
+      .poll(options)
+      .toEqual(["Theming", "ThemesTheming", "ModesTheming", "Dark firstTheming"]);
+    await expect
+      .poll(() => document.querySelector("[role=option][data-highlighted]")?.textContent)
+      .toBe("Theming");
+    await userEvent.keyboard("{Backspace}{Backspace}{Backspace}{Backspace}");
+    await expect.poll(options).toEqual(["Start", "Theming"]);
+    await userEvent.keyboard("modes{Escape}");
+    await expect.poll(dialog).toBeNull();
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await expect.poll(dialog).not.toBeNull();
+    expect(options()).toEqual(["Start", "Theming"]);
   });
 
   it("lands a page taken with Enter on its title, never on a link of the pages' list", async () => {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { toRgba } from "../testing/colors.ts";
+import { contrastRatio, toRgba } from "../testing/colors.ts";
 import { mount, unmountAll } from "../testing/mount.tsx";
 import { colorTokenAt, find, tokenAt } from "../testing/read.ts";
 import { THEME_MODES } from "../testing/themes.ts";
@@ -116,7 +116,7 @@ describe("Aikuora's theme", () => {
     dark: {
       "--ui-bg": "oklch(0.13 0 0)",
       "--ui-ink": "oklch(0.97 0 0)",
-      "--ui-accent": "oklch(0.68 0.21 40)",
+      "--ui-accent": "oklch(0.88 0.128 115)",
       "--ui-surface-1": "oklch(0.172 0 0)",
       "--ui-status-ok": "oklch(0.65 0.08 120)",
       "--ui-status-bad": "oklch(0.62 0.104 30)",
@@ -125,7 +125,7 @@ describe("Aikuora's theme", () => {
     light: {
       "--ui-bg": "oklch(0.962 0 0)",
       "--ui-ink": "oklch(0.2 0 0)",
-      "--ui-accent": "oklch(0.68 0.21 40)",
+      "--ui-accent": "oklch(0.88 0.128 115)",
       "--ui-surface-1": "oklch(0.99 0 0)",
       "--ui-status-ok": "oklch(0.65 0.08 120)",
       "--ui-status-bad": "oklch(0.62 0.104 30)",
@@ -140,6 +140,29 @@ describe("Aikuora's theme", () => {
       for (const [name, expected] of Object.entries(SYSTEM_V2[mode])) {
         expect(colorTokenAt(theme, name), `${mode} ${name}`).toEqual(toRgba(expected));
       }
+    },
+  );
+
+  // The accent is pale, so what it draws as a line, a mark or a focus takes a shade of its own.
+  it.each(THEME_MODES)(
+    "draws the accent's mark and the focus at 3:1 or more on every surface in $label",
+    ({ name, mode, label }) => {
+      const { theme } = themed(name, mode);
+      const surfaces = ["--ui-bg", "--ui-bg-raised", "--ui-surface-sunk", "--ui-field-bg"].concat([
+        "--ui-surface-1",
+        "--ui-surface-2",
+        "--ui-surface-3",
+      ]);
+      const low = ["--ui-accent-mark", "--ui-focus"].flatMap((mark) =>
+        surfaces
+          .map((surface) => ({
+            mark,
+            surface,
+            ratio: contrastRatio(colorTokenAt(theme, mark), colorTokenAt(theme, surface)),
+          }))
+          .filter(({ ratio }) => ratio < 3),
+      );
+      expect(low, label).toEqual([]);
     },
   );
 

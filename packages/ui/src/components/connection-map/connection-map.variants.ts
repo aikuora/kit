@@ -69,7 +69,7 @@ export const node = tv({
     pending: {
       true: "ak:bg-transparent ak:bg-none ak:shadow-[inset_0_0_0_1px_var(--ui-rule-strong)]",
     },
-    focus: { true: "ak:shadow-[0_0_0_1.5px_var(--ui-accent),var(--ui-shadow-2)]" },
+    focus: { true: "ak:shadow-[0_0_0_1.5px_var(--ui-accent-mark),var(--ui-shadow-2)]" },
     link: { true: ["ak:cursor-pointer ak:hover:bg-surface-3", focusRing] },
   },
 });

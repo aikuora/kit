@@ -31,7 +31,7 @@
     --ui-step-6: 3.815rem;
     --ui-step-8: 5.96rem;
     --ui-display: clamp(var(--ui-step-5), calc(1rem + 5.2vw), var(--ui-step-8));
-    --ui-accent: oklch(0.68 0.21 40);
+    --ui-accent: oklch(0.88 0.128 115);
     --ui-on-accent: var(--ui-near-black);
     --ui-step-7: 4.768rem;
     --ui-weight-display: 340;
@@ -137,9 +137,9 @@
        before 18, Firefox before 128); the rest take them from the mark, in the @supports rule
        below. */
     --ui-chart-1: var(--ui-accent-mark);
-    --ui-chart-2: oklch(0.85 0.145 130);
-    --ui-chart-3: oklch(0.58 0.155 220);
-    --ui-chart-4: oklch(0.945 0.225 310);
+    --ui-chart-2: oklch(0.61 0.145 205);
+    --ui-chart-3: oklch(0.78 0.155 295);
+    --ui-chart-4: oklch(0.705 0.225 25);
     /* How much a cell of a heatmap holds, in four levels of one hue: the accent's mark, then three
        steps of it toward the ink, each at 3:1 or more on the ground and the surfaces. */
     --ui-chart-level-1: var(--ui-accent-mark);
@@ -201,13 +201,16 @@
       oklch(1 0 0 / 0.75),
       oklch(1 0 0 / 0) 65%
     );
-    --ui-accent-mark: oklch(0.62 0.195 40);
+    /* The accent itself is too pale for a line, a mark or a focus on the light ground: there they
+       take this darker shade of its hue, at 3:1 or more on the ground and every surface. */
+    --ui-accent-mark: oklch(0.6 0.13 115);
     --ui-focus: color-mix(in oklab, var(--ui-accent-mark) 55%, var(--ui-ink));
-    /* The same turns on the light ground, wrapped around the band from 0.36 to 0.66, dark enough to
-       stand at 3:1 on it; fixed here as the theme's mark gives them. */
-    --ui-chart-2: oklch(0.38 0.2 130);
-    --ui-chart-3: oklch(0.46 0.2 220);
-    --ui-chart-4: oklch(0.64 0.2 310);
+    /* The same turns on the light ground, wrapped around the band from 0.36 to 0.66, each dark
+       enough to stand at 3:1 on it; the fourth is the darkest, since its red and the mark look one
+       hue to a person who sees no green. Fixed here as the theme's mark gives them. */
+    --ui-chart-2: oklch(0.56 0.2 205);
+    --ui-chart-3: oklch(0.52 0.2 295);
+    --ui-chart-4: oklch(0.47 0.2 25);
     --ui-qr-plate: oklch(1 0 0);
     --ui-status-ok-ink: oklch(0.51 0.1 120);
     --ui-status-bad-ink: oklch(0.53 0.13 30);
@@ -229,9 +232,9 @@
     }
 
     [data-ui-theme="aikuora"][data-ui-mode="light"] {
-      --ui-chart-2: oklch(from var(--ui-accent-mark) calc(0.36 + mod(l - 0.36 + 0.06, 0.3)) 0.2 calc(h + 90));
-      --ui-chart-3: oklch(from var(--ui-accent-mark) calc(0.36 + mod(l - 0.36 + 0.14, 0.3)) 0.2 calc(h + 180));
-      --ui-chart-4: oklch(from var(--ui-accent-mark) calc(0.36 + mod(l - 0.36 + 0.02, 0.3)) 0.2 calc(h + 270));
+      --ui-chart-2: oklch(from var(--ui-accent-mark) calc(0.36 + mod(l - 0.36 + 0.26, 0.3)) 0.2 calc(h + 90));
+      --ui-chart-3: oklch(from var(--ui-accent-mark) calc(0.36 + mod(l - 0.36 + 0.22, 0.3)) 0.2 calc(h + 180));
+      --ui-chart-4: oklch(from var(--ui-accent-mark) calc(0.36 + mod(l - 0.36 + 0.17, 0.3)) 0.2 calc(h + 270));
     }
   }
 

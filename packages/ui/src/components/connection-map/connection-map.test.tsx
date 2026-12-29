@@ -154,6 +154,22 @@ describe("ConnectionMap", () => {
     }
   });
 
+  it.each(THEME_MODES)("rings the target it is about at 3:1 in $label", async (each) => {
+    const about = TARGETS.map((target) => ({ ...target, focus: target.id === "crm" }));
+    const host = mount(
+      <Theme name={each.name} mode={each.mode}>
+        <Map width={1100} targets={about} />
+      </Theme>,
+    );
+    await expect.poll(() => host.querySelector("figure svg")).not.toBeNull();
+    const target = find(host, "figure ul").children[3]!.firstElementChild!;
+    // The shadows are one list; the ring is the one 1.5 px wide around the box.
+    const [, ring = ""] =
+      /(\w+\([^)]*\)) 0px 0px 0px 1\.5px/.exec(getComputedStyle(target).boxShadow) ?? [];
+    const ground = groundOf(target.parentElement!);
+    expect(contrastRatio(over(toRgba(ring), ground), ground), each.label).toBeGreaterThanOrEqual(3);
+  });
+
   it.each(THEME_MODES)("has its words at AA contrast in $label", async ({ name, mode, label }) => {
     const host = mount(
       <Theme name={name} mode={mode}>

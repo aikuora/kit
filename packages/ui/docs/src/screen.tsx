@@ -39,7 +39,7 @@ export function Screen({ name }: { name: string }): ReactElement {
             src={address}
             title={`${screen.title}, the whole page`}
             loading="lazy"
-            className="block h-[880px] w-full border-0"
+            className="block h-[880px] w-full"
           />
         </Frame.Preview>
         <Frame.Code>

@@ -13,7 +13,11 @@ an item is found by. Inside it go `Command.Input`, `Command.Empty`, said when no
 `Command.List`, which draws what is left after filtering: each `Command.Group` with its
 `Command.GroupLabel` and its `Command.Collection` of `Command.Item`, whose words can be a
 `Command.ItemLabel`, cut short when the row is narrow, and a quieter `Command.ItemDetail` at its end.
-`Command.Footer` shows the keys it answers to, each a <Doc to="/kbd/">Kbd</Doc>.
+The highlighted item shows ↵ after them. `Command.Footer` shows the keys the palette answers to, each
+a `Kbd.Hint` of <Doc to="/kbd/">Kbd</Doc>.
+
+The field and the footer sit on the palette's frame, the results on the page's ground between them.
+The field keeps its height however many results there are: only the list scrolls.
 
 <Example of={examples.Palette} title="Finding a change" />
 

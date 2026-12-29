@@ -164,6 +164,36 @@ describe("CardLayout", () => {
     expect(getComputedStyle(find(host, "form > div + div")).display).toBe(display);
   });
 
+  it.each([
+    [1440, 33, 25],
+    [481, 33, 25],
+    [480, 45, 37],
+    [390, 45, 37],
+  ])(
+    "sets the links at its foot, at %ipx, %i pixels apart and %i high",
+    async (width, apart, high) => {
+      await page.viewport(width, 844);
+      const links = (
+        <CardLayout.Links>
+          <p>
+            New here? <Link href="#up">Create an account</Link>
+          </p>
+          <p>
+            <Link render={<button type="button" />}>I can’t get in</Link>
+          </p>
+        </CardLayout.Links>
+      );
+      const host = mount(<CardLayout.Root>{links}</CardLayout.Root>);
+      const [first, second] = [box(find(host, "a")), box(find(host, "button"))];
+      expect(second.top - first.top).toBeCloseTo(apart, 1);
+      expect([first.height, second.height]).toEqual([high, high]);
+      expect(first.top - box(find(host, "p").parentElement!).top).toBeCloseTo(24, 1);
+      expect(getComputedStyle(find(host, "a")).textAlign).toBe("center");
+      const reach = getComputedStyle(find(host, "a"), "::after");
+      expect([reach.top, reach.bottom]).toEqual(["0px", "0px"]);
+    },
+  );
+
   it("draws the focus ring on the logo", async () => {
     const host = mount(signUp());
     await tabTo(find(host, "main > a"));

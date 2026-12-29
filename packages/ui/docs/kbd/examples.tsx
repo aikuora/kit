@@ -3,15 +3,15 @@ import { Kbd } from "@aikuora/ui";
 export function Keys() {
   return (
     <p className="m-0 flex flex-wrap items-center gap-ui-3 text-nav text-muted">
-      <span>
+      <Kbd.Hint>
         <Kbd.Root size="sm">↵</Kbd.Root> to open
-      </span>
-      <span>
+      </Kbd.Hint>
+      <Kbd.Hint>
         <Kbd.Root size="sm">↑</Kbd.Root> <Kbd.Root size="sm">↓</Kbd.Root> to move
-      </span>
-      <span>
+      </Kbd.Hint>
+      <Kbd.Hint>
         <Kbd.Root size="sm">esc</Kbd.Root> to close
-      </span>
+      </Kbd.Hint>
     </p>
   );
 }

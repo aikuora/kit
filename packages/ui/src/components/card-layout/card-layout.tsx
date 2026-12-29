@@ -100,7 +100,7 @@ export function OnPhone(props: OnPhoneProps): ReactElement {
 
 export type LinksProps = PartProps<"div">;
 
-/** The other ways to go, at the card's foot, under a rule: a `p` for each. */
+/** The other ways to go, at the card's foot, under a rule: a `p` for each, with its link in it. */
 export function Links(props: LinksProps): ReactElement {
   return usePart("div", look.links(), props);
 }

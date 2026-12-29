@@ -8,6 +8,12 @@ export const ArrowRightGlyph = glyphOf(<path d="M3 8h10M9 4l4 4-4 4" />);
 /** One step further in, such as a place inside another. */
 export const ChevronRightGlyph = glyphOf(<path d="m6 4 4 4-4 4" />);
 
+/** The Return key: what Enter takes. */
+export const ReturnGlyph = glyphOf(<path d="M13 4v2.5A2.5 2.5 0 0 1 10.5 9H3M6 6 3 9l3 3" />);
+
+/** The Control key: a caret, drawn at the middle of the line. */
+export const ControlGlyph = glyphOf(<path d="m4 10 4-4 4 4" />);
+
 /** A time, or what waits. */
 export const ClockGlyph = glyphOf(
   <>

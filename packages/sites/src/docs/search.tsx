@@ -1,6 +1,6 @@
 import { Command, Kbd } from "@aikuora/ui";
 import { useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import type { DocsSection } from "./sections.ts";
@@ -35,6 +35,10 @@ export function searchIndex(sections: readonly DocsSection[]): FoundGroup[] {
   }));
 }
 
+/** The pages alone, each in its section: what the search shows before anything is typed. */
+const pagesOf = (index: readonly FoundGroup[]): FoundGroup[] =>
+  index.map(({ value, items }) => ({ value, items: items.filter(({ page }) => page === null) }));
+
 const words = (found: unknown): string => {
   const { label, page } = found as Found;
   return page === null ? label : `${label} ${page}`;
@@ -60,6 +64,30 @@ function Results({ take }: { take: (found: Found) => void }): ReactElement {
   );
 }
 
+/** The keys the palette answers to, and what they do. */
+const KEYS = [
+  { caps: ["↑", "↓"], does: "to move" },
+  { caps: ["↵"], does: "to open" },
+  { caps: ["esc"], does: "to close" },
+];
+
+function Keys(): ReactElement {
+  return (
+    <Command.Footer>
+      {KEYS.map(({ caps, does }) => (
+        <Kbd.Hint key={does}>
+          {caps.map((cap) => (
+            <Fragment key={cap}>
+              <Kbd.Root size="sm">{cap}</Kbd.Root>{" "}
+            </Fragment>
+          ))}
+          {does}
+        </Kbd.Hint>
+      ))}
+    </Command.Footer>
+  );
+}
+
 /**
  * Where a visit from the search lands: the heading the address names, else the page's title, else
  * its main region. It takes the focus from a script only, so it is given `tabindex="-1"`, which the
@@ -78,12 +106,15 @@ function landingOf(hash: string | undefined): HTMLElement | null {
 
 /**
  * The site's search: a field in the header, and ⌘K or Ctrl+K anywhere, open a palette over the
- * pages and their headings, an index written when the site was built. Taking a result visits it.
+ * pages and, once something is typed, their headings too, an index written when the site was built.
+ * Taking a result visits it.
  */
 export function DocsSearch({ sections }: { sections: readonly DocsSection[] }): ReactElement {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const [index] = useState(() => searchIndex(sections));
+  const [pages] = useState(() => pagesOf(index));
+  const [query, setQuery] = useState("");
   // A result taken moves the focus to where it leads as the palette closes: the section's heading,
   // or the page's title, never the page's main region, in which Base UI would focus the first link,
   // the pages' list's. Once it has closed the focus is set there again, so nothing else keeps it.
@@ -99,6 +130,9 @@ export function DocsSearch({ sections }: { sections: readonly DocsSection[] }): 
   const land = (opened: boolean) => {
     const target = landing.current;
     landing.current = null;
+    if (!opened) {
+      setQuery("");
+    }
     if (!opened && target !== null) {
       // After the frame in which the dialog gives the focus back where it was when it opened.
       requestAnimationFrame(() => target.focus({ preventScroll: true }));
@@ -111,27 +145,18 @@ export function DocsSearch({ sections }: { sections: readonly DocsSection[] }): 
       </Command.SearchTrigger>
       <Command.Popup
         label="Search the documentation"
-        items={index}
+        items={query.trim() === "" ? pages : index}
         itemToStringValue={words}
         finalFocus={finalFocus}
       >
         <Command.Input
           aria-label="Search the documentation"
           placeholder="Search pages and sections"
+          onChange={(event) => setQuery(event.currentTarget.value)}
         />
         <Command.Empty>No page or section matches.</Command.Empty>
         <Results take={take} />
-        <Command.Footer>
-          <span>
-            <Kbd.Root size="sm">↑</Kbd.Root> <Kbd.Root size="sm">↓</Kbd.Root> to move
-          </span>
-          <span>
-            <Kbd.Root size="sm">↵</Kbd.Root> to open
-          </span>
-          <span>
-            <Kbd.Root size="sm">esc</Kbd.Root> to close
-          </span>
-        </Command.Footer>
+        <Keys />
       </Command.Popup>
     </Command.Root>
   );

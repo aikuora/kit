@@ -19,7 +19,7 @@ yet: it has no npm package, trusted publisher or release-please entry until a si
   reading column 46rem wide, its prose, examples and tables sharing one width and one left edge,
   centred between them, and "On this page", the index of the page's headings that marks the section in view,
   flush right on a screen 1280px wide or more. Its header holds the search, a field that a click, Enter, ⌘K or Ctrl+K
-  opens over the pages and their headings, the theme and the accent every example draws in, kept
+  opens over the pages, and over their headings once something is typed, the theme and the accent every example draws in, kept
   in the browser and read by an example with `usePreview`, and the mode, kept between visits. The
   layout only composes `@aikuora/ui`'s components, `Command`, `Kbd`, `Menu`, `Button`, `Swatch`,
   `ModeSwitch`, `NavList`, `ScrollArea`, which scrolls both sidebars with no bar, and `Toc`: it draws none of its own, and the `drawing` check of

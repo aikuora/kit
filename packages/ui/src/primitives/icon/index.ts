@@ -37,10 +37,12 @@ export {
   ChevronRightGlyph,
   ClockGlyph,
   CodeGlyph,
+  ControlGlyph,
   EyeGlyph,
   EyeOffGlyph,
   MoreGlyph,
   PenGlyph,
   PulseGlyph,
+  ReturnGlyph,
   SlidersGlyph,
 } from "./signs.tsx";

@@ -63,7 +63,7 @@ part of the theme API.
   `Separator`, `TriggerIcon`), `Command`, a command palette over a `Dialog` (`Root`, `Trigger`,
   `SearchTrigger`, `Popup`, `Input`, `List`, `Group`, `GroupLabel`, `Collection`, `Item`,
   `ItemLabel`, `ItemDetail`, `Empty`, `Footer`), `Toc`, the index of a page that marks the section in
-  view (`Root`, `Title`, `List`, `Item`), `Kbd`, a key or keys pressed together (`Root`, `Group`),
+  view (`Root`, `Title`, `List`, `Item`), `Kbd`, a key, keys pressed together, or keys and what they do (`Root`, `Group`, `Hint`),
   `Swatch`, a dot of an accent (`Root`), `ModeSwitch`, the choice of dark or light (`Root`), and
   `NavList`, a site's list of pages (`Root`, `Group`, `Title`, `List`, `Item`, `Toggle`), and what
   a page of documentation is made of: `Prose` (`Root`, `Heading`, `Paragraph`, `List`, `Item`,

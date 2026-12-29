@@ -46,12 +46,12 @@ function Changes({ take }: { take: (change: Change) => void }): ReactNode {
         )}
       </Command.List>
       <Command.Footer>
-        <span>
+        <Kbd.Hint>
           <Kbd.Root size="sm">↵</Kbd.Root> to open
-        </span>
-        <span>
+        </Kbd.Hint>
+        <Kbd.Hint>
           <Kbd.Root size="sm">esc</Kbd.Root> to close
-        </span>
+        </Kbd.Hint>
       </Command.Footer>
     </Command.Popup>
   );

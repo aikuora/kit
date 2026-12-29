@@ -1,0 +1,27 @@
+import * as examples from "./examples.tsx";
+
+# Divider
+
+A rule between two things, with words in its middle when it has any.
+
+## Usage
+
+`Divider` takes the width of what it is in. The words it holds are yours: "or" between two ways to
+do the same, or what comes next. The rules at their sides share what is left.
+
+<Example of={examples.Words} title="Between two ways to go on" />
+
+With no words it is the rule alone. It adds no space of its own: what it is in sets the distance to
+each side.
+
+<Example of={examples.Plain} title="Between two things" />
+
+## API
+
+<Api of="Divider" />
+
+## Accessibility
+
+A rule alone is a `separator`, which a screen reader says. With words it is not one, since a
+separator hides what it holds: the words are read as text, and the rules are hidden. The words reach
+AA contrast in both themes and both modes.

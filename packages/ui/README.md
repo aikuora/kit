@@ -39,13 +39,14 @@ part of the theme API.
 
 ## What it holds
 
-- **Primitives:** `Surface`, `Text`, `Stack`, `Hidden` and `ScrollArea`, a region that scrolls with
-  no bar drawn, fading at an edge with more beyond it and keeping its current item in view. Inside
+- **Primitives:** `Surface`, `Text`, `Link`, `Divider`, a rule with words in its middle when it has
+  any, `Stack`, `Hidden` and `ScrollArea`, a region that scrolls with no bar drawn, fading at an edge
+  with more beyond it and keeping its current item in view. Inside
   the package, the pieces every component composes and none draws privately live in
   `src/primitives/` too: the field surface (`field`, with its refused and disabled states, `bare`
   for a field that is a surface's own), the overlay surface (`overlay`), the scrim, the option row
   (`option`), the group label, the caption and a control's label (`label`), the hint or error under
-  a control (`message`), the separator, the segmented group (`segmented`), the focus ring (`focus`),
+  a control (`message`), the look of a link (`link`), the separator, the segmented group (`segmented`), the focus ring (`focus`),
   the glyphs (`icon`), a status's ink and tint (`status`), the small square or round that holds a
   glyph or letters (`tile`), the thin track and its bar (`track`), what the charts share (`chart`:
   the scales, box, marks, figure, category chart, legends and drawing) and the looks of a pressable

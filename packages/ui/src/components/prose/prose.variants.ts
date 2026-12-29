@@ -1,4 +1,4 @@
-import { focusRing } from "../../primitives/focus/index.ts";
+import { linkLook } from "../../primitives/link/index.ts";
 import { tv } from "../../utils/cn.ts";
 
 /** Long-form text: the first paragraph under the title is its lead, larger and calmer. */
@@ -45,15 +45,8 @@ export const item = tv({ base: "ak:my-ui-1 ak:pl-ui-1" });
 
 export const strong = tv({ base: "ak:font-medium ak:text-ink" });
 
-/** A link: the ink, underlined in the strong rule, the underline in the accent under the pointer. */
-export const link = tv({
-  base: [
-    "ak:rounded-[2px] ak:text-ink ak:underline ak:decoration-rule-strong ak:underline-offset-[3px]",
-    "ak:transition-colors ak:duration-(--ui-duration-fast) ak:ease-ui ak:motion-reduce:transition-none",
-    "ak:hover:decoration-accent-mark",
-    focusRing,
-  ],
-});
+/** A link, with the look every link has. */
+export const link = tv({ base: linkLook });
 
 /** Code within a sentence: the code face on a press of the ink, a little smaller than the text. */
 export const code = tv({

@@ -152,13 +152,7 @@ export function DocsSearch({ sections }: { sections: readonly DocsSection[] }): 
         <Command.Input
           aria-label="Search the documentation"
           placeholder="Search pages and sections"
-          // A character being composed is not typed yet: the palette does not filter by it either.
-          onChange={({ currentTarget, nativeEvent }) => {
-            if (!(nativeEvent instanceof InputEvent && nativeEvent.isComposing)) {
-              setQuery(currentTarget.value);
-            }
-          }}
-          onCompositionEnd={(event) => setQuery(event.currentTarget.value)}
+          onChange={(event) => setQuery(event.currentTarget.value)}
         />
         <Command.Empty>No page or section matches.</Command.Empty>
         <Results take={take} />

@@ -5,7 +5,8 @@
 //! rejected, as the stand-in system's own record of what it received says. A start with a pipe in
 //! place of the terminal approves nothing, whatever the pipe says. A save is deployed, an app
 //! is added, a real key sends a connector's calls to its real host, and `--reset` removes the engine.
-//! A second test runs the notes template, with its app and its test system. `moon run repo:e2e` runs it.
+//! A second test runs the notes template, with its app and its test system, and a third an engine
+//! whose `sandbox` ends at its start. `moon run repo:e2e` runs it.
 
 mod repository;
 
@@ -23,6 +24,9 @@ use serde_json::{Value, json};
 
 /// The images `engine.sh images` builds from the engine's checkout.
 const IMAGES: &str = "aikuora-kit-e2e/{name}:local";
+/// The same images, but for a `sandbox` that ends as it does when it cannot isolate a project.
+const ENDING: &str = "aikuora-kit-e2e-ending/{name}:local";
+const REASON: &str = "Error: a wall around a project's process could not be raised";
 /// Names the folder to keep the projects in, for the run with no network: a project is one
 /// `aikuora dev` already ran in, so its packages are installed.
 const KEPT: &str = "AIKUORA_E2E_PROJECTS";
@@ -44,6 +48,7 @@ struct Project {
     folder: PathBuf,
     /// Whether the folder stays for the next run of this test, with the packages it installed.
     kept: bool,
+    images: &'static str,
 }
 
 impl Project {
@@ -59,10 +64,18 @@ impl Project {
         };
         let kept = kept.is_some();
         if kept && folder.is_dir() {
-            return Ok(Self { folder, kept });
+            return Ok(Self {
+                folder,
+                kept,
+                images: IMAGES,
+            });
         }
         std::fs::create_dir_all(&folder)?;
-        let project = Self { folder, kept };
+        let project = Self {
+            folder,
+            kept,
+            images: IMAGES,
+        };
         let example = repository().join("examples").join(template);
         for part in ["aikuora", "apps", "systems"] {
             if example.join(part).is_dir() {
@@ -84,7 +97,7 @@ impl Project {
         let mut command = Command::new(program);
         command
             .current_dir(&self.folder)
-            .env("AIKUORA_DEV_ENGINE_IMAGES", IMAGES);
+            .env("AIKUORA_DEV_ENGINE_IMAGES", self.images);
         // The test plays a person, even when a coding agent runs it.
         for mark in AGENT_MARKS {
             command.env_remove(mark);
@@ -252,6 +265,16 @@ impl Dev {
         self.type_in(&format!("{text}\n"))
     }
 
+    /// Waits until it ends on its own.
+    fn ended(mut self, within: Duration) -> Result<()> {
+        let started = Instant::now();
+        while self.child.try_wait()?.is_none() {
+            ensure!(started.elapsed() < within, "it never ended: {}", self.shown);
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        Ok(())
+    }
+
     /// Ends it as a person does, and waits until it let go of the project, so another can start.
     fn stop(mut self) -> Result<()> {
         self.type_in(CTRL_C)?;
@@ -373,6 +396,54 @@ async fn a_templates_app_and_test_system_start_with_it() -> Result<()> {
     dev.until("this starts a new conversation", ANSWERED_WITHIN)?;
     dev.type_in(CTRL_C)?;
     dev.until("Its data is kept", ANSWERED_WITHIN)?;
+    Ok(())
+}
+
+/// An engine whose `sandbox` ends says why, instead of waiting for a build that never comes.
+#[tokio::test]
+async fn a_sandbox_that_ends_says_why() -> Result<()> {
+    let mut project = Project::of("starter")?;
+    project.images = ENDING;
+    let says_why = |after: u32| {
+        ending_images(after)?;
+        let mut dev = Dev::in_terminal(&project)?;
+        dev.until("the engine's sandbox ended", STARTED_WITHIN)?;
+        dev.until(REASON, ANSWERED_WITHIN)?;
+        anyhow::Ok(dev)
+    };
+    // While the engine starts, which ends the run, and once it started, when a build waits.
+    says_why(0)?.ended(ANSWERED_WITHIN)?;
+    says_why(5)?.stop()
+}
+
+/// Makes the images of `ENDING` from those of `IMAGES`, with a `sandbox` that ends after `seconds`.
+fn ending_images(seconds: u32) -> Result<()> {
+    let named = |pattern: &str, name: &str| pattern.replace("{name}", name);
+    for name in [
+        "conductor",
+        "vault",
+        "egress",
+        "model",
+        "issuer",
+        "keys",
+        "standin",
+    ] {
+        let tagged = Command::new("docker")
+            .args(["tag", &named(IMAGES, name), &named(ENDING, name)])
+            .status()?;
+        ensure!(tagged.success(), "{name} was not tagged");
+    }
+    let mut build = Command::new("docker")
+        .args(["build", "--quiet", "--tag", &named(ENDING, "sandbox"), "-"])
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let script = format!("sleep {seconds}; echo \\\"{REASON}\\\" >&2; exit 1");
+    write!(
+        build.stdin.take().context("no standard input")?,
+        "FROM {}\nENTRYPOINT [\"sh\", \"-c\", \"{script}\"]\n",
+        named(IMAGES, "sandbox")
+    )?;
+    ensure!(build.wait()?.success(), "the ending sandbox was not built");
     Ok(())
 }
 

@@ -33,7 +33,12 @@ impl Run<'_> {
             session: &self.reached.session,
             project: Some(&self.reached.project),
         };
-        let version = deploy::deploy(&ports, &target).await?;
+        // A version builds in `sandbox`: without it, the wait for the build would never end.
+        let compose = self.local.compose();
+        let version = tokio::select! {
+            deployed = deploy::deploy(&ports, &target) => deployed?,
+            ended = compose.sandbox_ended() => return Err(ended.into()),
+        };
         if !deploy::runs(&version) {
             self.terminal.write(&deploy::answer(&version));
             return Ok(());

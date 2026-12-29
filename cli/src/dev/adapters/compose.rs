@@ -3,6 +3,7 @@
 
 use std::path::Path;
 use std::process::Stdio;
+use std::time::Duration;
 
 use tokio::process::Command;
 
@@ -16,6 +17,12 @@ const SERVICES: [&str; 7] = [
     "model",
     "standin",
 ];
+/// The service every build and run needs, which ends when it cannot isolate the project's process.
+const SANDBOX: &str = "sandbox";
+/// How often to look whether it ended.
+const LOOKED_AT: Duration = Duration::from_secs(1);
+/// How many of its last lines say why.
+const LAST_LINES: &str = "20";
 /// The port each local tool listens at for whoever runs it, inside its container.
 const CONTROL_PORT: &str = "8081";
 /// The last key the key maker writes.
@@ -46,6 +53,8 @@ pub enum ComposeError {
         "the engine's first start did not say its operator credential, which is shown only once: run aikuora dev --reset, then aikuora dev"
     )]
     NoCredential,
+    #[error("the engine's sandbox ended, so nothing of this project can run. It said:\n{0}")]
+    SandboxEnded(String),
 }
 
 /// One project's engine: its Compose project, its file and the settings the file reads.
@@ -163,8 +172,18 @@ impl Compose<'_> {
     pub async fn start(&self) -> Result<(), ComposeError> {
         let mut arguments = vec!["up", "--detach", "--wait"];
         arguments.extend(SERVICES);
-        self.run(&arguments).await?;
-        Ok(())
+        let Err(error) = self.run(&arguments).await else {
+            return Ok(());
+        };
+        // Compose says only that a container ended, and not why. Both are said, since the one that
+        // ended may be of an earlier start.
+        match (error, self.why_sandbox_ended().await) {
+            (ComposeError::Failed { command, output }, Some(ended)) => Err(ComposeError::Failed {
+                command,
+                output: format!("{output}\n{ended}"),
+            }),
+            (error, _) => Err(error),
+        }
     }
 
     /// Runs `egress` again with the settings now given, leaving every other part as it is.
@@ -200,6 +219,43 @@ impl Compose<'_> {
         let logs = ["logs", "--no-log-prefix", "--no-color", "conductor-install"];
         let printed = self.run(&logs).await?;
         credential(&printed).ok_or(ComposeError::NoCredential)
+    }
+
+    /// Waits until `sandbox` ends, for whoever waits for something only it does; what it said.
+    pub async fn sandbox_ended(&self) -> ComposeError {
+        loop {
+            tokio::time::sleep(LOOKED_AT).await;
+            if let Some(ended) = self.why_sandbox_ended().await {
+                return ended;
+            }
+        }
+    }
+
+    /// What `sandbox` said, if it ended; Docker not answering now says nothing of it.
+    async fn why_sandbox_ended(&self) -> Option<ComposeError> {
+        let ended = ["ps", "--all", "--status", "exited", "--quiet", SANDBOX];
+        let id = self.run(&ended).await.ok()?;
+        if id.trim().is_empty() {
+            return None;
+        }
+        Some(ComposeError::SandboxEnded(self.last_of(SANDBOX).await))
+    }
+
+    /// The last lines `service` printed, on either output.
+    async fn last_of(&self, service: &str) -> String {
+        let logs = [
+            "logs",
+            "--no-log-prefix",
+            "--no-color",
+            "--tail",
+            LAST_LINES,
+            service,
+        ];
+        let Ok(output) = self.command(&logs).output().await else {
+            return String::new();
+        };
+        let printed = [output.stdout, output.stderr].concat();
+        String::from_utf8_lossy(&printed).trim().to_owned()
     }
 
     /// The address of `service`'s control port on this machine.

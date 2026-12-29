@@ -35,6 +35,18 @@ function textBox(node: Node): DOMRect {
   return range.getBoundingClientRect();
 }
 
+/** The middle of the ink of `letters`, by the font, on the line where `node` is written. */
+function inkMiddle(node: Node, letters: string): number {
+  const { font } = getComputedStyle(node.parentElement!);
+  const context = document.createElement("canvas").getContext("2d")!;
+  context.font = font;
+  const metrics = context.measureText(letters);
+  const box = textBox(node);
+  const line = metrics.fontBoundingBoxAscent + metrics.fontBoundingBoxDescent;
+  const baseline = box.top + (box.height - line) / 2 + metrics.fontBoundingBoxAscent;
+  return baseline - (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+}
+
 /** The color of the hairline a cap draws inside its edge. */
 function edgeOf(key: Element) {
   const drawn = /(\w+\([^)]*\)) 0px 0px 0px 1px inset/.exec(getComputedStyle(key).boxShadow);
@@ -93,18 +105,17 @@ describe("Kbd", () => {
     expect(Math.abs(middleOf(sign).y - middleOf(key).y)).toBeLessThanOrEqual(1);
   });
 
-  it("raises a word of short letters, whose ink is under the line's middle, and no other", () => {
+  it.each(["K", "Ctrl", "esc", "⌘", "↑", "↓"])("shows %s at the cap's middle", (cap) => {
     const host = mount(
-      <>
-        <Kbd.Root>esc</Kbd.Root>
-        <Kbd.Root>tab</Kbd.Root>
-      </>,
+      <Theme name="aikuora" mode="dark">
+        <Kbd.Root size="sm">{cap}</Kbd.Root>
+        <Kbd.Root size="md">{cap}</Kbd.Root>
+      </Theme>,
     );
-    const [short, tall] = [...host.querySelectorAll("kbd")].map((key) => {
-      const word = textBox(key.querySelector("[aria-hidden=true]") ?? key);
-      return word.top + word.height / 2 - middleOf(key).y;
-    });
-    expect(short).toBeLessThan(tall! - 1);
+    for (const key of host.querySelectorAll("kbd")) {
+      const shown = (key.querySelector("[aria-hidden=true]") ?? key).firstChild!;
+      expect(Math.abs(inkMiddle(shown, cap) - middleOf(key).y)).toBeLessThanOrEqual(1);
+    }
   });
 
   it("takes a spoken name for a symbol it does not know", () => {
@@ -135,6 +146,13 @@ describe("Kbd", () => {
         <Kbd.Hint style={{ fontSize: 13 }}>
           <Kbd.Root size="sm">↑</Kbd.Root> <Kbd.Root size="sm">↓</Kbd.Root> to move
         </Kbd.Hint>
+        <Kbd.Hint style={{ fontSize: 15 }}>
+          <Kbd.Group>
+            <Kbd.Root>⌘</Kbd.Root>
+            <Kbd.Root>K</Kbd.Root>
+          </Kbd.Group>{" "}
+          to search
+        </Kbd.Hint>
         <p style={{ fontFamily: "var(--ui-font-ui)", fontSize: 15 }}>
           <Kbd.Root>K</Kbd.Root> to search
         </p>
@@ -151,13 +169,15 @@ describe("Kbd", () => {
       key.getBoundingClientRect(),
     );
     expect(second!.left - first!.right).toBeCloseTo(4, 0);
-    const lines = [find(host, "span"), ...host.querySelectorAll("p")];
+    const lines = [...host.querySelectorAll("p, span:has(> kbd)")];
+    expect(lines).toHaveLength(4);
     for (const line of lines) {
       const keys = [...line.querySelectorAll("kbd")].filter((key) => !key.querySelector("kbd"));
       const words = textBox(line.lastChild!);
       const gap = words.left - keys.at(-1)!.getBoundingClientRect().right;
       expect(Math.abs(gap - 6)).toBeLessThanOrEqual(1.5);
-      expect(Math.abs(words.top + words.height / 2 - middleOf(keys.at(-1)!).y)).toBeLessThan(1.5);
+      const middle = middleOf(keys.at(-1)!).y;
+      expect(Math.abs(inkMiddle(line.lastChild!, "H") - middle)).toBeLessThanOrEqual(1);
     }
   });
 

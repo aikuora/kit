@@ -10,6 +10,7 @@ export const kbd = tv({
     root: [
       "ak:box-border ak:inline-flex ak:shrink-0 ak:items-center ak:justify-center ak:rounded-[5px]",
       "ak:bg-hover ak:shadow-[inset_0_0_0_1px_var(--ui-rule-strong),inset_0_-2px_0_var(--ui-rule)]",
+      "ak:forced-colors:border ak:forced-colors:border-solid",
       "ak:font-ui ak:leading-none ak:text-muted ak:relative ak:-top-[0.1em] ak:align-middle",
     ],
     symbol: "ak:leading-none",
@@ -24,7 +25,7 @@ export const kbd = tv({
       },
     },
     /** A word of short letters alone, such as `esc`, whose ink sits under the middle of the line. */
-    short: { true: { root: "ak:pb-[0.2em]" } },
+    short: { true: { root: "ak:pb-[0.1em]" } },
   },
   defaultVariants: { size: "md" },
 });
@@ -41,6 +42,6 @@ export const group = tv({
 export const hint = tv({
   base: [
     "ak:inline-flex ak:items-center ak:gap-1.5 ak:whitespace-nowrap",
-    "ak:[&>kbd]:top-0 ak:[&>kbd]:mx-0 ak:[&>kbd+kbd]:-ml-0.5",
+    "ak:[&>kbd]:top-0 ak:[&_kbd]:mx-0 ak:[&>kbd+kbd]:-ml-0.5",
   ],
 });

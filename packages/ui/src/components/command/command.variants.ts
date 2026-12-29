@@ -18,7 +18,10 @@ export const popup = tv({
 });
 
 /** What the frame holds in its middle: the page's own ground, sunk under the frame. */
-const GROUND = "ak:rounded-(--ak-ground) ak:bg-bg ak:shadow-ui-well";
+const GROUND = [
+  "ak:rounded-(--ak-ground) ak:bg-bg ak:shadow-ui-well",
+  "ak:forced-colors:border ak:forced-colors:border-solid",
+];
 
 /** The room before the words of the field, of a row and of the footer, so they start on one line. */
 const INSET = "ak:px-[calc(var(--ak-room)_+_var(--ui-space-3))]";
@@ -71,7 +74,7 @@ export const searchTrigger = tv({
 export const list = tv({
   base: [
     "ak:min-h-0 ak:flex-1 ak:overflow-y-auto ak:overscroll-contain ak:p-(--ak-room) ak:empty:hidden",
-    GROUND,
+    ...GROUND,
   ],
 });
 export const group = tv({ base: "ak:not-last:mb-ui-2" });
@@ -94,7 +97,7 @@ export const itemDetail = tv({
 });
 export const itemLabel = tv({ base: "ak:min-w-0 ak:truncate" });
 export const empty = tv({
-  base: ["ak:py-ui-6 ak:text-nav ak:text-muted ak:empty:hidden", INSET, GROUND],
+  base: ["ak:py-ui-6 ak:text-nav ak:text-muted ak:empty:hidden", INSET, ...GROUND],
 });
 
 export const footer = tv({

@@ -239,6 +239,21 @@ describe("the search", () => {
     expect(options()).toEqual(["Start", "Theming"]);
   });
 
+  it("keeps to the pages while the first character is being composed", async () => {
+    await drawAt("/");
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await expect.poll(() => document.activeElement?.getAttribute("role")).toBe("combobox");
+    const field = document.activeElement as HTMLInputElement;
+    const options = () => document.querySelectorAll("[role=option]").length;
+    field.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "m");
+    field.dispatchEvent(new InputEvent("input", { bubbles: true, isComposing: true }));
+    await new Promise(requestAnimationFrame);
+    expect(options()).toBe(2);
+    field.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    await expect.poll(options).toBe(4);
+  });
+
   it("lands a page taken with Enter on its title, never on a link of the pages' list", async () => {
     await drawAt("/");
     await userEvent.keyboard("{Control>}k{/Control}");

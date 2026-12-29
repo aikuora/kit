@@ -48,7 +48,7 @@ export function Screen({ name }: { name: string }): ReactElement {
         </Frame.Code>
       </Frame.Root>
       <Prose.Paragraph>
-        <Prose.Link href={path}>Open {screen.title.toLowerCase()} whole</Prose.Link>
+        <Prose.Link href={address}>Open {screen.title.toLowerCase()} whole</Prose.Link>
       </Prose.Paragraph>
     </>
   );

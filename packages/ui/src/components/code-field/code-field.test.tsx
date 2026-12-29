@@ -9,7 +9,10 @@ import { Theme } from "../../theme/index.ts";
 import { Field } from "../field/index.ts";
 import { CodeField } from "./index.ts";
 
-afterEach(unmountAll);
+afterEach(() => {
+  unmountAll();
+  vi.unstubAllGlobals();
+});
 
 function code(props: Partial<CodeField.RootProps> = {}, field: Partial<Field.RootProps> = {}) {
   return (
@@ -81,6 +84,63 @@ describe("CodeField", () => {
       expect(onValueComplete.mock.calls[0]?.[0]).toBe("424242");
     },
   );
+
+  it.each([
+    ["111111", 5],
+    ["111111", 2],
+    ["11", 2],
+  ])("replaces %j whole with a code pasted in place %i", async (before, place) => {
+    const onValueComplete = vi.fn();
+    const host = mount(code({ defaultValue: before, onValueComplete }));
+    placesOf(host)[place]!.focus();
+    paste("987 654");
+    await expect.poll(() => written(host)).toBe("987654");
+    expect(onValueComplete).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(placesOf(host)[5]);
+  });
+
+  it("replaces a whole code in Firefox too, whose paste event takes no text when it is made", async () => {
+    const onPasteCapture = vi.fn();
+    const host = mount(code({ defaultValue: "111111", onPasteCapture }));
+    placesOf(host)[5]!.focus();
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "987654");
+    const pasted = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+    const Native = ClipboardEvent;
+    vi.stubGlobal(
+      "ClipboardEvent",
+      class extends Native {
+        constructor(type: string, { bubbles, cancelable }: ClipboardEventInit = {}) {
+          super(type, {
+            bubbles,
+            cancelable,
+            clipboardData: new DataTransfer(),
+          } as ClipboardEventInit);
+        }
+      },
+    );
+    document.activeElement!.dispatchEvent(pasted);
+    await expect.poll(() => written(host)).toBe("987654");
+    expect(onPasteCapture).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a paste alone when whoever uses the field prevents it", () => {
+    const onValueChange = vi.fn();
+    const onPasteCapture = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    const host = mount(code({ defaultValue: "111111", onPasteCapture, onValueChange }));
+    placesOf(host)[5]!.focus();
+    paste("987654");
+    expect(onPasteCapture).toHaveBeenCalledTimes(1);
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(written(host)).toBe("111111");
+  });
+
+  it("writes a part of a code from the place it is pasted in", async () => {
+    const host = mount(code({ defaultValue: "11" }));
+    placesOf(host)[2]!.focus();
+    paste("22");
+    await expect.poll(() => written(host)).toBe("1122");
+  });
 
   it("keeps what fits of a longer code", async () => {
     const host = mount(code());

@@ -1,5 +1,5 @@
 import { OTPField } from "@base-ui/react/otp-field";
-import type { ReactElement } from "react";
+import type { ClipboardEvent, ReactElement } from "react";
 
 import { cn } from "../../utils/cn.ts";
 import { codeField } from "./code-field.variants.ts";
@@ -25,20 +25,61 @@ export type RootProps = Omit<OTPField.Root.Props, "className" | "children" | "le
   placeLabel?: (place: number, length: number) => string;
 };
 
+/** Whether `text` brings a whole code, whatever parts its groups. */
+const isWhole = (text: string, length: number): boolean =>
+  text.replaceAll(/[^\p{L}\p{N}]/gu, "").length >= length;
+
+/** The pastes handed from one place to another, which whoever uses the field already heard of. */
+const handed = new WeakSet<Event>();
+
+/**
+ * Hands a whole code pasted in a later place to the first one. Base UI writes a paste from the place
+ * that has the focus, so a new code pasted over a refused one would leave a mix of both.
+ */
+function pasteFromFirst(event: ClipboardEvent<HTMLElement>, length: number): void {
+  const first = event.currentTarget.querySelector("input");
+  const { clipboardData } = event;
+  if (event.target === first || !isWhole(clipboardData.getData("text/plain"), length)) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  const paste = new window.ClipboardEvent("paste", { bubbles: true, cancelable: true });
+  // Firefox's constructor takes no `clipboardData`, and would hand over an empty paste.
+  Object.defineProperty(paste, "clipboardData", { value: clipboardData });
+  handed.add(paste);
+  first?.dispatchEvent(paste);
+}
+
 /**
  * A short code, such as the one an email or an authenticator app gives: one place per character, the
  * focus moving on as each fills. Inside a `Field.Root`, the field's label names it and its error
- * marks it. A code pasted in any place, or the one the browser or a phone offers, fills them all.
+ * marks it. A whole code pasted in any place, or the one the browser or a phone offers, fills them
+ * all and replaces what they had.
  * Digits alone, unless `validationType` says otherwise.
  */
 export function Root({
   length = LENGTH,
   placeLabel = nameOf,
   className,
+  onPasteCapture,
   ...rest
 }: RootProps): ReactElement {
   return (
-    <OTPField.Root {...rest} length={length} className={cn(look.root(), className)}>
+    <OTPField.Root
+      {...rest}
+      length={length}
+      className={cn(look.root(), className)}
+      onPasteCapture={(event) => {
+        if (handed.has(event.nativeEvent)) {
+          return;
+        }
+        onPasteCapture?.(event);
+        if (!event.defaultPrevented) {
+          pasteFromFirst(event, length);
+        }
+      }}
+    >
       {Array.from({ length }, (_, index) => (
         <OTPField.Input
           key={index}

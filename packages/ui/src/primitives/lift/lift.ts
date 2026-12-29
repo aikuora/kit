@@ -10,11 +10,12 @@ export const lifted = [
   "ak:[--ak-secondary-press:var(--ui-hover)]",
 ].join(" ");
 
-/** What takes it back, where a page's own ground begins again inside a surface. */
+/** What takes it back, and what a card gives a pill, where a page's own ground begins again inside a surface. */
 export const grounded = [
   "ak:[--ak-secondary:initial]",
   "ak:[--ak-secondary-hover:initial]",
   "ak:[--ak-secondary-press:initial]",
+  "ak:[--ak-pill:initial]",
 ].join(" ");
 
 /** The same on a phone alone, for a card that is no card there. */

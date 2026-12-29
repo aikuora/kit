@@ -5,6 +5,7 @@ import { expectAaContrast, focusRingOf, tabTo } from "../../testing/accessibilit
 import { mount, unmountAll } from "../../testing/mount.tsx";
 import { find } from "../../testing/read.ts";
 import { THEME_MODES } from "../../testing/themes.ts";
+import { Divider } from "../../primitives/divider/index.ts";
 import { Link } from "../../primitives/link/index.ts";
 import { Text } from "../../primitives/text/index.ts";
 import { Theme } from "../../theme/index.ts";
@@ -125,6 +126,24 @@ describe("CardLayout", () => {
     await expect.poll(() => fill(pill)).toBe(fill(onGround));
   });
 
+  it("takes the pill's fill back where another theme begins inside the card", () => {
+    const light = (
+      <Theme mode="light">
+        <Pill.Root>Now</Pill.Root>
+      </Theme>
+    );
+    const inside = mount(
+      <Theme mode="dark">
+        <CardLayout.Root>
+          <CardLayout.Card>{light}</CardLayout.Card>
+        </CardLayout.Root>
+      </Theme>,
+    );
+    const pill = (host: Element) =>
+      getComputedStyle(find(host, "[data-ui-mode=light] > span")).backgroundColor;
+    expect(pill(inside)).toBe(pill(mount(light)));
+  });
+
   it("draws no card on a phone: the page is the surface, with controls a finger reaches", async () => {
     await page.viewport(390, 844);
     const host = mount(signUp());
@@ -151,7 +170,7 @@ describe("CardLayout", () => {
     expect(focusRingOf(find(host, "main > a")).drawn).toBe(true);
   });
 
-  it("leaves no room for a line of a section that says nothing yet", () => {
+  it("leaves no room for a live line of a section that says nothing yet, and room for a divider", () => {
     const section = (line: string) => (
       <CardLayout.Section>
         <CardLayout.SectionTitle>Open sessions</CardLayout.SectionTitle>
@@ -162,6 +181,13 @@ describe("CardLayout", () => {
     const empty = mount(section(""));
     expect(height(empty)).toBe(box(find(empty, "h2")).height);
     expect(height(mount(section("Closed.")))).toBeGreaterThan(height(empty) + 16);
+    const parted = mount(
+      <CardLayout.Section>
+        <p>One</p>
+        <Divider />
+      </CardLayout.Section>,
+    );
+    expect(getComputedStyle(find(parted, "[role=separator]")).marginTop).toBe("0px");
   });
 
   it.each(THEME_MODES)("has its words at AA contrast in $label", ({ name, mode, label }) => {

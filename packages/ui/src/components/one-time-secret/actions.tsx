@@ -38,7 +38,10 @@ function Acting({ said, children }: { said: Said; children: ReactElement }): Rea
 }
 
 export type ActionsProps = PartProps<"div"> & {
-  /** What the line under the buttons says until one of them has something to say. */
+  /**
+   * What the line under the buttons says until a press of one of them has something to say. A secret
+   * that starts as `copied` shows it too, with its button already saying "Copied".
+   */
   hint?: ReactNode;
 };
 

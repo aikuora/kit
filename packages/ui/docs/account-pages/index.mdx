@@ -4,7 +4,7 @@ Five of the pages where a person makes an account and gets into it, each drawn w
 alone: none of them has a style of its own. All of them are
 a <Doc to="/card-layout/">CardLayout</Doc>, so the card, the logo and the title stay in their place
 from one to the next: `AccountPage`,
-in their code, is that card with the logo, the title and the language, which the five share. Each is shown at the width of this column and opens whole, where a narrow
+in their code and not in the package, is that card with the logo, the title and the language, which the five share. Each is shown at the width of this column and opens whole, where a narrow
 window shows what a phone does.
 
 ## Signing up
@@ -29,7 +29,23 @@ which nobody scans, a button opens the app there.
 ## An open session
 
 Closing a session takes its row away, so what happened is said in a line that takes the focus.
-The sessions are a list of rows, as in <Doc to="/item-list/">ItemList</Doc>.
+`Sessions`, in its code, is a part of this example and not of the package: the rows of
+an <Doc to="/item-list/">ItemList</Doc> and, under them, that line.
+
+```tsx
+const said = useRef<HTMLParagraphElement>(null);
+
+// The button that was pressed leaves with its row, so the focus goes to what says it happened.
+const keep = (kept: Session[], words: string) => {
+  setSessions(kept);
+  tell(words);
+  said.current?.focus();
+};
+
+<Text ref={said} role="status" tabIndex={-1} size="meta" tone="muted">
+  {told}
+</Text>;
+```
 
 <Screen name="open-session" />
 

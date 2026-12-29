@@ -65,6 +65,7 @@ export const cardLayout = tv({
       "ak:flex ak:flex-col ak:gap-ui-2 ak:border-0 ak:border-t ak:border-solid ak:border-rule",
       "ak:pt-[calc(var(--ui-space-5)-1px)] ak:text-center ak:text-nav ak:leading-[1.5] ak:text-muted ak:[&>p]:m-0",
       "ak:[&>p>:is(a,button)]:inline-block ak:[&>p>:is(a,button)]:py-[2px]",
+      "ak:[&>p>:is(a,button)]:text-center",
       "ak:max-[481px]:[&>p>:is(a,button)]:py-ui-2 ak:[&>p>:is(a,button)]:after:inset-y-0",
     ],
     footer: [

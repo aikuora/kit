@@ -188,6 +188,7 @@ describe("CardLayout", () => {
       expect(second.top - first.top).toBeCloseTo(apart, 1);
       expect([first.height, second.height]).toEqual([high, high]);
       expect(first.top - box(find(host, "p").parentElement!).top).toBeCloseTo(24, 1);
+      expect(getComputedStyle(find(host, "a")).textAlign).toBe("center");
       const reach = getComputedStyle(find(host, "a"), "::after");
       expect([reach.top, reach.bottom]).toEqual(["0px", "0px"]);
     },

@@ -34,6 +34,11 @@ export const LISTED: readonly { title: string; pages: readonly Listed[] }[] = [
         title: "Approval page",
         description: "The page where a person approves an effect, built on the package.",
       },
+      {
+        slug: "account-pages",
+        title: "Account pages",
+        description: "The pages where a person makes an account, drawn with the package alone.",
+      },
     ],
   },
 ];

@@ -30,9 +30,7 @@ export function SignIn() {
         </CardLayout.Links>
       </CardLayout.Card>
       <CardLayout.Footer>
-        <Button.Root variant="ghost" size="sm" lang="es">
-          Español
-        </Button.Root>
+        <Link href="#terms">Terms of use</Link>
       </CardLayout.Footer>
     </CardLayout.Root>
   );

@@ -5,6 +5,7 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 import { Api } from "./api.tsx";
 import { Example } from "./example.tsx";
+import { Screen } from "./screen.tsx";
 
 /** A link to another page of the documentation, drawn by the router so the visit stays in the page. */
 function Doc({ to, children }: { to: string; children?: ReactNode }): ReactElement {
@@ -42,6 +43,7 @@ export const components: MDXComponents = {
   Api,
   Doc,
   Example,
+  Screen,
   a: (props) => <Prose.Link {...props} />,
   h1: (props) => <Prose.Heading level={1} {...props} />,
   h2: (props) => <Prose.Heading level={2} {...props} />,

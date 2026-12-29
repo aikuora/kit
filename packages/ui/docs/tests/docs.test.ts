@@ -87,6 +87,7 @@ const PAGES = [
   "wordmark",
   "working",
   "showcase",
+  "account-pages",
 ];
 /** The pages whose examples open a popup, the role of what it opens, and which example opens it. */
 const POPUPS = [
@@ -339,7 +340,7 @@ describe("the pages' list", () => {
       bottom: true,
     });
     await list.hover();
-    await page.mouse.wheel(0, 2000);
+    await page.mouse.wheel(0, await list.evaluate((nav) => nav.scrollHeight));
     await expect
       .poll(async () => [(await read()).top, (await read()).bottom])
       .toEqual([true, false]);
@@ -466,6 +467,12 @@ function found(result: Awaited<ReturnType<AxeBuilder["analyze"]>>, where: string
   );
 }
 
+/**
+ * A scan of a page without the pages it shows in a window: each of those is a document of its own,
+ * whose `main` axe would count with this one's, and the screens' tests scan it whole.
+ */
+const scan = (page: Page) => new AxeBuilder({ page }).exclude("iframe");
+
 describe("the accessibility scan, over every example", () => {
   it.each(PAGES)("finds no violation on /ui/%s in both themes and both modes", async (slug) => {
     const { page } = await open(slug === "" ? "" : `${slug}/`);
@@ -476,10 +483,10 @@ describe("the accessibility scan, over every example", () => {
       for (const theme of THEMES) {
         await choose(page, theme);
         const scopes = (await examples.count()) === 0 ? "body" : LIVE;
-        const result = await new AxeBuilder({ page }).include(scopes).analyze();
+        const result = await scan(page).include(scopes).analyze();
         violations.push(...found(result, `${slug} ${theme}, ${mode}`));
       }
-      const whole = await new AxeBuilder({ page }).analyze();
+      const whole = await scan(page).analyze();
       violations.push(...found(whole, `${slug} the whole page, ${mode}`));
     }
     expect(violations).toEqual([]);
@@ -499,7 +506,7 @@ describe("the accessibility scan, over every popup an example opens", () => {
           await choose(page, theme);
           await page.locator(LIVE).nth(example).getByRole("button").first().click();
           await page.getByRole(role).waitFor();
-          const result = await new AxeBuilder({ page }).include(`[role=${role}]`).analyze();
+          const result = await scan(page).include(`[role=${role}]`).analyze();
           violations.push(...found(result, `${slug} ${theme}, ${mode}`));
           await page.keyboard.press("Escape");
           await expect.poll(() => page.getByRole(role).count()).toBe(0);

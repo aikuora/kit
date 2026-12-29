@@ -6,8 +6,10 @@ import { mount, unmountAll } from "../../testing/mount.tsx";
 import { find } from "../../testing/read.ts";
 import { THEME_MODES } from "../../testing/themes.ts";
 import { Link } from "../../primitives/link/index.ts";
+import { Text } from "../../primitives/text/index.ts";
 import { Theme } from "../../theme/index.ts";
 import { Button } from "../button/index.ts";
+import { Pill } from "../pill/index.ts";
 import { CardLayout } from "./index.ts";
 
 beforeEach(() => page.viewport(1440, 900));
@@ -100,6 +102,29 @@ describe("CardLayout", () => {
     await expect.poll(() => fill(host)).toBe(fill(onGround));
   });
 
+  it("lifts a pill off the card, as a button, and not on a phone", async () => {
+    const card = (
+      <CardLayout.Root>
+        <CardLayout.Card>
+          <Pill.Root>This session</Pill.Root>
+        </CardLayout.Card>
+      </CardLayout.Root>
+    );
+    const pill = find(mount(<Theme mode="light">{card}</Theme>), "main > span");
+    const onGround = find(
+      mount(
+        <Theme mode="light" render={<p />}>
+          <Pill.Root>Now</Pill.Root>
+        </Theme>,
+      ),
+      "p > span",
+    );
+    const fill = (at: Element) => getComputedStyle(at).backgroundColor;
+    expect(fill(pill)).not.toBe(fill(onGround));
+    await page.viewport(390, 844);
+    await expect.poll(() => fill(pill)).toBe(fill(onGround));
+  });
+
   it("draws no card on a phone: the page is the surface, with controls a finger reaches", async () => {
     await page.viewport(390, 844);
     const host = mount(signUp());
@@ -124,6 +149,19 @@ describe("CardLayout", () => {
     const host = mount(signUp());
     await tabTo(find(host, "main > a"));
     expect(focusRingOf(find(host, "main > a")).drawn).toBe(true);
+  });
+
+  it("leaves no room for a line of a section that says nothing yet", () => {
+    const section = (line: string) => (
+      <CardLayout.Section>
+        <CardLayout.SectionTitle>Open sessions</CardLayout.SectionTitle>
+        <Text role="status">{line}</Text>
+      </CardLayout.Section>
+    );
+    const height = (host: Element) => box(find(host, "section")).height;
+    const empty = mount(section(""));
+    expect(height(empty)).toBe(box(find(empty, "h2")).height);
+    expect(height(mount(section("Closed.")))).toBeGreaterThan(height(empty) + 16);
   });
 
   it.each(THEME_MODES)("has its words at AA contrast in $label", ({ name, mode, label }) => {

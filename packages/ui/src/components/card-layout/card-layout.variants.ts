@@ -13,8 +13,8 @@ import { tv } from "../../utils/cn.ts";
 export const cardLayout = tv({
   slots: {
     page: [
-      "ak:box-border ak:flex ak:min-h-dvh ak:flex-col ak:items-center ak:bg-bg ak:px-ui-4",
-      "ak:font-ui ak:text-ink",
+      "ak:box-border ak:flex ak:min-h-dvh ak:w-full ak:flex-col ak:items-center ak:bg-bg ak:px-ui-4",
+      "ak:font-ui ak:leading-[1.45] ak:text-ink ak:antialiased",
       "ak:max-[481px]:[--ui-control-md:var(--ui-control-lg)]",
       "ak:max-[481px]:[--ui-control-sm:calc(var(--ui-space-6)+var(--ui-space-1))]",
       "ak:max-[481px]:ps-[max(var(--ui-space-5),env(safe-area-inset-left))]",
@@ -29,6 +29,7 @@ export const cardLayout = tv({
       "ak:max-[481px]:px-0 ak:max-[481px]:pb-0",
       "ak:max-[481px]:pt-[calc(40px+env(safe-area-inset-top))]",
       groundedOnPhone,
+      "ak:min-[481px]:[--ak-pill:var(--ui-press)]",
     ],
     logo: [
       "ak:mx-auto ak:-mt-ui-2 ak:mb-ui-2 ak:flex ak:p-ui-2 ak:rounded-ui-sm ak:text-ink",
@@ -42,7 +43,8 @@ export const cardLayout = tv({
     ],
     lead: "ak:m-0 ak:text-nav ak:leading-[1.5] ak:text-muted ak:text-balance ak:wrap-anywhere",
     body: "ak:flex ak:min-w-0 ak:flex-col ak:gap-ui-5",
-    section: "ak:flex ak:min-w-0 ak:flex-col ak:gap-ui-4",
+    /** A part with nothing in it, such as a line that will say what happened, takes no room. */
+    section: "ak:flex ak:min-w-0 ak:flex-col ak:gap-ui-4 ak:[&>:empty:not(:first-child)]:-mt-ui-4",
     sectionTitle: [
       "ak:m-0 ak:text-nav ak:leading-[1.45] ak:font-(weight:--ui-weight-medium) ak:text-ink",
     ],

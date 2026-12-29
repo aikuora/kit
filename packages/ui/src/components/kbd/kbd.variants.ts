@@ -13,7 +13,11 @@ export const kbd = tv({
       "ak:bg-press ak:forced-colors:border ak:forced-colors:border-solid",
       "ak:font-ui ak:leading-none ak:text-muted ak:relative ak:-top-[0.1em] ak:align-middle",
     ],
-    symbol: "ak:leading-none",
+    /**
+     * With forced colors, the ground a browser paints behind a sign's text would cover the cap's
+     * border, so the sign takes the cap's forced color and no ground.
+     */
+    symbol: "ak:leading-none ak:forced-colors:[forced-color-adjust:preserve-parent-color]",
   },
   variants: {
     /** `sm` beside a control's or a footer's small text, `md` in a paragraph. */

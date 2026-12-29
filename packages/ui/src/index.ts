@@ -380,3 +380,4 @@ export * from "./components/approval-card/index.ts";
 export * from "./components/one-time-secret/index.ts";
 export * from "./components/item-list/index.ts";
 export * from "./components/code-field/index.ts";
+export * from "./components/qr-code/index.ts";

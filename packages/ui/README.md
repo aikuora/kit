@@ -116,7 +116,9 @@ part of the theme API.
   to say with no item (`Root`, `Item`, `Mark`, `Content`, `Name`, `Detail`, `Action`, `Empty`).
 - **For the pages where a person signs up and in, and any page that asks for one thing:** `CodeField`,
   a short code with one place per character, filled whole by a paste or by the browser, inside a
-  `Field` (`Root`).
+  `Field` (`Root`), and `QrCode`, a value a phone's camera reads, drawn dark on the theme's light
+  plate (`--ui-qr-plate`) in both modes (`Root`). An app that draws no QR code gets none of `qr`, the
+  library that encodes one, in what it builds.
 
 Each part takes `render` to draw another element, and a `className` that wins over its own classes.
 Every interactive part is usable by keyboard and draws a visible focus; every text reaches WCAG AA

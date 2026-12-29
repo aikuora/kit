@@ -253,6 +253,11 @@ export const COMPONENTS: readonly Listed[] = [
     description: "Long-form text, such as a page written in Markdown, in the theme's type.",
   },
   {
+    slug: "qr-code",
+    title: "QrCode",
+    description: "A value a phone's camera reads, drawn dark on light in both modes.",
+  },
+  {
     slug: "quote",
     title: "Quote",
     description: "Someone else's words, quoted and attributed.",

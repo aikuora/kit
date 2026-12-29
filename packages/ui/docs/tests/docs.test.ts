@@ -62,6 +62,7 @@ const PAGES = [
   "pill",
   "progress-bar",
   "prose",
+  "qr-code",
   "quote",
   "radar-chart",
   "radial-chart",

@@ -57,9 +57,15 @@ export const cardLayout = tv({
     ],
     actions: "ak:flex ak:flex-wrap ak:gap-ui-2 ak:[&>*]:flex-1",
     onPhone: "ak:hidden ak:max-[481px]:block",
+    /**
+     * Each link has room of its own above and below, more on a phone, and that room is what takes the
+     * press, so no link's reach falls on the one beside it. The rule is part of the 24 pixels above.
+     */
     links: [
       "ak:flex ak:flex-col ak:gap-ui-2 ak:border-0 ak:border-t ak:border-solid ak:border-rule",
-      "ak:pt-ui-5 ak:text-center ak:text-nav ak:leading-[1.5] ak:text-muted ak:[&>p]:m-0",
+      "ak:pt-[calc(var(--ui-space-5)-1px)] ak:text-center ak:text-nav ak:leading-[1.5] ak:text-muted ak:[&>p]:m-0",
+      "ak:[&>p>:is(a,button)]:inline-block ak:[&>p>:is(a,button)]:py-[2px]",
+      "ak:max-[481px]:[&>p>:is(a,button)]:py-ui-2 ak:[&>p>:is(a,button)]:after:inset-y-0",
     ],
     footer: [
       "ak:mt-auto ak:flex ak:justify-center ak:pt-ui-7 ak:pb-ui-5 ak:text-meta ak:text-muted",

@@ -202,6 +202,7 @@ The last four use the engine you signed in to. Two options change that:
 | `… ended. What it printed is in …` | Your app or your test system stopped. Read that file |
 | `… did not start` | Read the rest of the line. Often its `package.json` is wrong |
 | `This call is not offered for approval` | Its connector cannot be reached now. Read the error above, fix it and save |
+| `the engine's sandbox ended` | Read what it said below. It isolates your project's code with Linux namespaces, and ends if your Docker does not let it. Update Docker, or ask who manages this computer if a policy forbids `SYS_ADMIN` in containers. Then stop `aikuora dev` with Ctrl-C and start it again |
 | `docker compose … failed` | Read what Docker says below. If it is not clear, run `aikuora dev --reset` |
 | `A coding agent started this run` | Start `aikuora dev` in a terminal of your own, not in one the agent opened |
 | `tool failed` | The words after it are what your tool threw, or why the call was refused |

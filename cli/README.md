@@ -278,6 +278,11 @@ the engine's own, which `moon run repo:contracts` checks byte for byte against t
   approve too. A folder that is moved leaves its engine, and any key in it, behind: run `aikuora dev
   --reset` before moving it.
 
+- **The privileges of the local engine:** of its containers, only `sandbox`'s gets `SYS_ADMIN` and
+  `SYS_CHROOT`, and runs without Docker's AppArmor profile where the system has one, to put each
+  project's process behind walls of its own. That process keeps no capability. If the walls cannot
+  be raised `sandbox` ends, and `dev` shows what it said.
+
 ## Use cases
 
 Creating a project seals each client secret before it leaves the machine:

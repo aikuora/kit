@@ -1,0 +1,46 @@
+#!/bin/sh
+# Stands in for curl, first on the PATH, so that trying install.sh and agents.sh never asks GitHub.
+# It answers `https://<address>` with the file `$ANSWERS/<address>`, and with 404 when there is none.
+# A file `<address>.status` beside it changes the answer: an HTTP error, or `cut` for a download
+# that stops halfway. With no folder `$ANSWERS` there is no network. It refuses an https address
+# asked for without `--proto =https`. Whatever asks for another kind of address, such as the
+# installer for a `file://` one, gets the machine's own curl.
+set -eu
+case "$*" in
+  *https://*) ;;
+  *) exec /usr/bin/curl "$@" ;;
+esac
+
+output=
+address=
+protocols=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --output) output=$2 && shift ;;
+    --proto) protocols=$2 && shift ;;
+    https://*) address=${1#https://} ;;
+  esac
+  shift
+done
+
+# Prints the HTTP status, as `--write-out` asks, and ends as curl does.
+answer() {
+  printf '%s' "$1"
+  exit "$2"
+}
+
+if [ "$protocols" != '=https' ]; then
+  echo "curl: https://$address was asked for without --proto =https" >&2
+  exit 2
+fi
+[ -d "$ANSWERS" ] || answer 000 6
+file=$ANSWERS/$address
+if [ -f "$file.status" ]; then
+  status=$(cat "$file.status")
+  [ "$status" = cut ] || answer "$status" 22
+  head -c "$(($(wc -c < "$file") / 2))" "$file" > "$output"
+  answer 200 18
+fi
+[ -f "$file" ] || answer 404 22
+cat "$file" > "$output"
+answer 200 0

@@ -102,6 +102,7 @@ tasks:
       - 'tools/packages/**/*.ts'
       - 'tools/examples/**/*.ts'
       - 'tools/guide/*.ts'
+      - 'tools/release/*.ts'
       - 'tsconfig.json'
       - 'package.json'
       - 'contracts/engine/tool.wit'
@@ -237,6 +238,11 @@ tasks:
   engine-test:
     command: 'pnpm exec vp test run tools/engine/'
     inputs: ['tools/engine/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
+
+  # The tests of the scripts that install the newest `aikuora`, on a stand-in of GitHub.
+  release-test:
+    command: 'pnpm exec vp test run tools/release/'
+    inputs: ['tools/release/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
 
   # The tests of the Node checks in tools/packages and of what follows the guide in tools/guide, with
   # Vitest through Vite+.
@@ -417,6 +423,7 @@ tasks:
       - '~:workflows'
       - '~:test'
       - '~:engine-test'
+      - '~:release-test'
       - '~:packages-test'
       - '~:contracts'
       - 'ui:typecheck'

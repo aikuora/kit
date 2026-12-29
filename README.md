@@ -28,6 +28,7 @@ repository's root and works as written in a clean clone.
 | Run the notes example's web app's tests, and build its pages | `moon run repo:notes-web-test repo:notes-web-build` |
 | Run the tests of the notes example's test system | `moon run repo:notes-system-test` |
 | Run the tests of the engine's script | `moon run repo:engine-test` |
+| Run the tests of the scripts that install the newest `aikuora` | `moon run repo:release-test` |
 | Run the tests of the Node checks in `tools/packages` and of `tools/guide` | `moon run repo:packages-test` |
 | Follow the guide's pages on the engine, in Docker, as written | `moon run repo:guide` |
 | Build `@aikuora/ui` into `packages/ui/dist`, what npm receives | `moon run ui:build` |
@@ -78,7 +79,7 @@ Besides its configuration, the repository holds:
 | `tools/schema` | What the contract tests share: checking a value against a schema of `contracts/engine` |
 | `tools/keys` | The engine's maker of an installation's authority and certificates, which `link`'s TLS tests make throwaway ones with ([README](tools/keys/README.md)) |
 | `tools/engine` | `engine.sh`, which clones the engine at its pinned commit, runs its local run and compares the contract copies with it |
-| `tools/release` | `build.sh`, which builds the released `aikuora` and its installer with cargo-dist, as `dist-workspace.toml` says, and `try.sh`, which installs them into a throwaway home ([docs/releases.md](docs/releases.md#the-command-line)) |
+| `tools/release` | `build.sh`, which builds the released `aikuora` and its installer with cargo-dist, as `dist-workspace.toml` says; `try.sh`, which installs them into a throwaway home; and `install.sh` and `agents.sh`, which install the newest release, the second with the skill ([docs/releases.md](docs/releases.md#the-command-line)) |
 | `contracts/engine` | Byte-for-byte copies of the engine's platform, deploy and operation APIs, its project format, its governance API, its events, its sealed credential format, its tool interface and the Compose file that runs it from images, at the pinned commit, with `images.json`, the images its release published |
 
 ## Documentation

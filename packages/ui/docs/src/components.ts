@@ -68,6 +68,11 @@ export const COMPONENTS: readonly Listed[] = [
     description: "A block of code in a frame, with what it is above it.",
   },
   {
+    slug: "code-field",
+    title: "CodeField",
+    description: "A short code, one place per character, which a paste fills whole.",
+  },
+  {
     slug: "command",
     title: "Command",
     description: "A command palette: a search over a list of results, in a dialog.",

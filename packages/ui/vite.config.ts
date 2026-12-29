@@ -46,6 +46,7 @@ export default {
       "@base-ui/react/field",
       "@base-ui/react/menu",
       "@base-ui/react/meter",
+      "@base-ui/react/otp-field",
       "@base-ui/react/progress",
       "@base-ui/react/tabs",
       "@base-ui/react/toggle",

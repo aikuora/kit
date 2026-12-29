@@ -25,6 +25,7 @@ const PAGES = [
   "calendar-heatmap",
   "chat-message",
   "code-block",
+  "code-field",
   "command",
   "comparison-chart",
   "composer",

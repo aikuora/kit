@@ -1,0 +1,44 @@
+import * as examples from "./examples.tsx";
+
+# CodeField
+
+A short code, one place per character, such as the one an email or an authenticator app gives.
+
+## Usage
+
+`CodeField.Root` is the control of a <Doc to="/field/">Field</Doc>: put it where `Field.Control`
+goes, and the field's label names it. It has six places for digits. A code pasted in it, with spaces
+or a hyphen or without, fills them all from any place and replaces what they had, and so does the
+one the browser or a phone offers.
+
+<Example of={examples.SixDigits} title="A code from an email" />
+
+`onValueComplete` is called once every place is filled, and `autoSubmit` sends the form then. With a
+`name`, its value goes with the form as one.
+
+### A refused code
+
+`invalid` on the field marks every place and shows the field's error.
+
+<Example of={examples.Refused} title="A code that is not right" />
+
+### Another length, or letters
+
+`length` says how many places there are, and `validationType` what they take. `autoComplete="off"`
+keeps the browser from offering a code it got from a message where yours comes from elsewhere.
+
+<Example of={examples.Letters} title="Four letters or digits" />
+
+## API
+
+<Api of="CodeField" />
+
+## Accessibility
+
+The places are one stop for Tab, and the arrows move between them. Backspace in
+the last place, when it is full, empties it and stays there, so a last digit typed wrong is typed
+again; the focus moves on as each fills
+and back as it is emptied, and the place that has it draws the theme's focus ring. A screen reader
+says the field's label with the first place and `placeLabel` with each other one: write it in your
+language. The characters reach AA contrast in both themes and both modes, and on a phone they are 16
+pixels, so touching a place does not zoom the page.

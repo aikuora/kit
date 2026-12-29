@@ -1,3 +1,4 @@
+import { lifted } from "../../primitives/lift/index.ts";
 import { tile } from "../../primitives/tile/index.ts";
 import { tv } from "../../utils/cn.ts";
 
@@ -6,7 +7,7 @@ import { tv } from "../../utils/cn.ts";
  * a lock on its mark; missing or revoked, it is an empty slot: an edge of the strong rule over a
  * faint hatch, a key on its mark.
  */
-const held = { root: "ak:bg-surface-2 ak:bg-(image:--ui-light) ak:shadow-ui-2" };
+const held = { root: ["ak:bg-surface-2 ak:bg-(image:--ui-light) ak:shadow-ui-2", lifted] };
 
 /** The hatch is faint lines of the hover wash, so it reads as empty on any ground, in any mode. */
 const empty = {

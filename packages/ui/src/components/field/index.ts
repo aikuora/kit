@@ -4,5 +4,6 @@ export type {
   DescriptionProps as FieldDescriptionProps,
   ErrorProps as FieldErrorProps,
   LabelProps as FieldLabelProps,
+  PasswordProps as FieldPasswordProps,
   RootProps as FieldRootProps,
 } from "./field.tsx";

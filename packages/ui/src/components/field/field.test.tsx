@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { expectAaContrast, focusRingOf, tabTo } from "../../testing/accessibility.ts";
 import { mount, unmountAll } from "../../testing/mount.tsx";
@@ -27,6 +27,14 @@ function Credential({ invalid = false, disabled = false }: ExampleProps) {
       <Field.Error>A notes API key has 32 characters.</Field.Error>
     </Field.Root>
   );
+}
+
+function formOf(host: HTMLElement): HTMLFormElement {
+  const found = find(host, "form");
+  if (!(found instanceof HTMLFormElement)) {
+    throw new Error("there is no form");
+  }
+  return found;
 }
 
 /** The field's input; the test fails if there is none. */
@@ -227,4 +235,145 @@ describe("Field", () => {
       expectAaContrast(host, `field in ${label}`);
     },
   );
+});
+
+describe("a field on a phone", () => {
+  it.each(["sm", "md", "lg"] as const)(
+    "sets what is typed at 16 pixels, so iOS does not zoom the page into it: %s",
+    async (size) => {
+      await page.viewport(1280, 800);
+      const host = mount(
+        <Field.Root>
+          <Field.Label>Email</Field.Label>
+          <Field.Control size={size} />
+        </Field.Root>,
+      );
+      const wide = getComputedStyle(input(host)).fontSize;
+      expect(wide).toBe(size === "lg" ? "15px" : "14px");
+      await page.viewport(390, 844);
+      expect(getComputedStyle(input(host)).fontSize).toBe("16px");
+      await page.viewport(1280, 800);
+    },
+  );
+});
+
+describe("Field.Password", () => {
+  const field = (props: { disabled?: boolean } = {}) => (
+    <Field.Root {...props}>
+      <Field.Label>Password</Field.Label>
+      <Field.Password autoComplete="new-password" defaultValue="correct horse" />
+      <Field.Description>At least 8 characters.</Field.Description>
+    </Field.Root>
+  );
+
+  it("shows what is typed and hides it again, by keyboard, saying which", async () => {
+    const host = mount(field());
+    const show = find(host, "button");
+    expect(input(host).type).toBe("password");
+    expect(show.getAttribute("aria-label")).toBe("Show the password");
+    expect(show.getAttribute("aria-pressed")).toBe("false");
+    await tabTo(show);
+    expect(focusRingOf(show).drawn).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(input(host).type).toBe("text");
+    expect(input(host).value).toBe("correct horse");
+    expect(show.getAttribute("aria-pressed")).toBe("true");
+    await userEvent.keyboard(" ");
+    expect(input(host).type).toBe("password");
+  });
+
+  it("is named and described by its field, and nothing corrects or spells what is typed", () => {
+    const host = mount(field());
+    expect([...(input(host).labels ?? [])].map((label) => label.textContent)).toEqual(["Password"]);
+    expect(describedBy(input(host))).toContain(idOf(host, "At least 8 characters."));
+    expect(input(host).getAttribute("spellcheck")).toBe("false");
+    expect(input(host).getAttribute("autocapitalize")).toBe("none");
+  });
+
+  it.each(["sm", "md", "lg"] as const)(
+    "holds its button inside the input's edge, clear of the text: %s",
+    (size) => {
+      const host = mount(
+        <Field.Root>
+          <Field.Label>Password</Field.Label>
+          <Field.Password size={size} />
+        </Field.Root>,
+      );
+      const edge = input(host).getBoundingClientRect();
+      const button = find(host, "button").getBoundingClientRect();
+      expect(button.top).toBeGreaterThan(edge.top);
+      expect(button.bottom).toBeLessThan(edge.bottom);
+      expect(button.right).toBeLessThan(edge.right);
+      expect(button.width).toBeCloseTo(button.height, 0);
+      const end = Number.parseFloat(getComputedStyle(input(host)).paddingRight);
+      expect(edge.right - end).toBeLessThanOrEqual(button.left);
+    },
+  );
+
+  it("does not submit the form it is in, and is off when its field is", async () => {
+    let submitted = 0;
+    const host = mount(<form onSubmit={() => (submitted += 1)}>{field()}</form>);
+    await userEvent.click(find(host, "button"));
+    expect(submitted).toBe(0);
+    const off = mount(field({ disabled: true }));
+    expect(input(off).disabled).toBe(true);
+    expect(find(off, "button").hasAttribute("disabled")).toBe(true);
+  });
+
+  it.each([
+    [
+      "Enter in the input",
+      async (host: HTMLElement) => {
+        input(host).focus();
+        await userEvent.keyboard("{Enter}");
+      },
+    ],
+    [
+      "a script",
+      (host: HTMLElement) => {
+        input(host).focus();
+        formOf(host).requestSubmit();
+      },
+    ],
+  ] as const)(
+    "is hidden again as its form is sent by %s, its value and the focus kept",
+    async (_, send) => {
+      const sent: unknown[] = [];
+      const host = mount(
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            sent.push(input(form).type, new FormData(form).get("password"));
+          }}
+        >
+          <Field.Root>
+            <Field.Label>Password</Field.Label>
+            <Field.Password name="password" defaultValue="correct horse" />
+          </Field.Root>
+        </form>,
+      );
+      await userEvent.click(find(host, "button"));
+      expect(input(host).type).toBe("text");
+      await send(host);
+      expect(sent).toEqual(["password", "correct horse"]);
+      expect(document.activeElement).toBe(input(host));
+      await expect.poll(() => find(host, "button").getAttribute("aria-pressed")).toBe("false");
+      expect(input(host).type).toBe("password");
+      await userEvent.click(find(host, "button"));
+      expect(input(host).type).toBe("text");
+    },
+  );
+
+  it("stays shown while the browser refuses to send its form", async () => {
+    const host = mount(
+      <form>
+        <Field.Password defaultValue="correct horse" />
+        <input required aria-label="Name" />
+      </form>,
+    );
+    await userEvent.click(find(host, "button"));
+    formOf(host).requestSubmit();
+    expect(input(host).type).toBe("text");
+  });
 });

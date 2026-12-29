@@ -22,11 +22,14 @@ export const button = tv({
         "ak:not-data-disabled:active:bg-accent-press ak:not-data-disabled:active:shadow-ui-accent-press",
         "ak:data-disabled:bg-fill-disabled",
       ],
+      /** On a surface it takes the fill the surface gives it, so it stands out from it too. */
       secondary: [
-        "ak:bg-surface-2 ak:shadow-ui-control",
-        "ak:not-data-disabled:hover:bg-surface-3",
-        "ak:not-data-disabled:active:bg-surface-press ak:not-data-disabled:active:shadow-ui-press",
-        "ak:data-popup-open:bg-surface-press ak:data-popup-open:shadow-ui-press",
+        "ak:bg-[var(--ak-secondary,var(--ui-surface-2))] ak:shadow-ui-control",
+        "ak:not-data-disabled:hover:bg-[var(--ak-secondary-hover,var(--ui-surface-3))]",
+        "ak:not-data-disabled:active:bg-[var(--ak-secondary-press,var(--ui-surface-press))]",
+        "ak:not-data-disabled:active:shadow-ui-press",
+        "ak:data-popup-open:bg-[var(--ak-secondary-press,var(--ui-surface-press))]",
+        "ak:data-popup-open:shadow-ui-press",
         "ak:data-disabled:bg-fill-disabled",
       ],
       /** The one action that destroys or takes something back, in the theme's danger fill. */

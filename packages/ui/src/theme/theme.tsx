@@ -1,6 +1,7 @@
 import { createContext, use } from "react";
 import type { ReactElement, ReactNode } from "react";
 
+import { grounded } from "../primitives/lift/index.ts";
 import { usePart } from "../utils/part.ts";
 import type { PartProps } from "../utils/part.ts";
 import type { TokenOverrides } from "./tokens.ts";
@@ -30,7 +31,7 @@ export type ThemeProps = PartProps<"div"> & {
 /** The theme a `Theme` names when none was named around it, so its own tokens are declared there. */
 const DEFAULT_THEME = "neutral";
 
-const THEME_CLASSES = "ak:bg-bg ak:text-ink ak:font-ui";
+const THEME_CLASSES = `ak:bg-bg ak:text-ink ak:font-ui ${grounded}`;
 
 /**
  * Sets the theme and the mode of its subtree, and draws on that theme's ground. Each can be set

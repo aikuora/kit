@@ -5,7 +5,7 @@ export function Approval() {
     <Frame.Root className="min-h-0 w-full overflow-hidden rounded-ui-lg shadow-ui-2">
       <Frame.Header className="border-b border-rule">
         <Frame.Logo className="gap-ui-2 font-medium">
-          <span aria-hidden="true" className="size-4 rounded-[5px] bg-accent" />
+          <span aria-hidden="true" className="size-4 rounded-[5px] bg-accent-mark" />
           Notes
         </Frame.Logo>
         <Text size="nav" tone="muted" className="ml-auto">

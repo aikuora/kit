@@ -20,6 +20,17 @@ also be a word about the row, or a button in the accent for what waits for the p
 
 <Example of={examples.Actions} title="What an agent may do" />
 
+### Rows to choose from
+
+`ItemList.Choice` is a row a person presses, one of a few ways to go on: its `Mark` and its
+`Content`, then a chevron, all of it one button. `render` draws it as a link when the choice is a
+page of its own.
+
+<Example of={examples.Choices} title="Two ways to confirm it is you" />
+
+`flush` on the list leaves out the space over its first row and under its last, for a list in a card
+that sets its own.
+
 ### With no item
 
 Draw `ItemList.Empty` in place of the list while it has no item: why, and what that means, inside an
@@ -36,4 +47,4 @@ edge of the rule, after its `icon`.
 The list is a `ul` that says its role, `list`, which Safari drops from a list drawn without bullets,
 so a screen reader says how many rows it has. The mark is hidden from it, since the row's name says
 what the row is; the glyph of an empty list is hidden too. Each action is reached with Tab and draws
-the theme's focus ring. The words reach AA contrast in both themes and both modes.
+the theme's focus ring; a choice is one button, or one link, named by its words, its chevron hidden. The words reach AA contrast in both themes and both modes.

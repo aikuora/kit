@@ -1,32 +1,29 @@
-import { createContext, use, useState } from "react";
+import { use, useId, useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { AlertGlyph, CheckGlyph } from "../../primitives/icon/index.ts";
+import { AlertGlyph } from "../../primitives/icon/index.ts";
 import { usePart } from "../../utils/part.ts";
 import type { PartProps } from "../../utils/part.ts";
-import { Button } from "../button/index.ts";
-import type { ButtonRootProps } from "../button/index.ts";
 import { CodeBlock } from "../code-block/index.ts";
 import { Notice as NoticeLine } from "../notice/index.ts";
+import { SecretContext } from "./context.ts";
+import type { Copying } from "./context.ts";
 import { oneTimeSecret } from "./one-time-secret.variants.ts";
+
+export { Actions, Copy, Download } from "./actions.tsx";
+export type { ActionsProps, CopyProps, DownloadProps } from "./actions.tsx";
 
 const look = oneTimeSecret();
 
-/** Where copying the secret stands: not tried, done, or refused by the browser. */
-type Copying = "ready" | "copied" | "failed";
-
-/** What the parts share: the secret, and whether it was copied. */
-interface Shown {
-  value: string;
-  copying: Copying;
-  copy: () => void;
-}
-
-const SecretContext = createContext<Shown>({ value: "", copying: "ready", copy: () => {} });
-
 export type RootProps = PartProps<"div"> & {
-  /** The secret, shown whole, once. */
-  value: string;
+  /** The secret, shown whole, once; or several, such as a person's recovery codes. */
+  value: string | readonly string[];
+  /**
+   * `stack` sets the secret over its button; `row` sets a short one under its name, with the button
+   * at the end of the row, for a key that is the second way to do something.
+   * @default 'stack'
+   */
+  layout?: "stack" | "row";
   /** Whether the secret was copied, when you keep it; unset, the secret keeps it itself. */
   copied?: boolean;
   /**
@@ -41,9 +38,11 @@ export type RootProps = PartProps<"div"> & {
 /**
  * A secret shown only this once, such as an app's secret just made: its `Value` whole, a `Copy`
  * button that puts it on the clipboard and says so, and a `Notice` that it will not be shown again.
+ * Several secrets are copied one to a line, and `Download` saves them as a file.
  */
 export function Root({
   value,
+  layout = "stack",
   copied,
   defaultCopied = false,
   onCopiedChange,
@@ -52,20 +51,24 @@ export function Root({
   const [own, setOwn] = useState<Copying>(defaultCopied ? "copied" : "ready");
   const kept = copied === undefined ? own : copied ? "copied" : "ready";
   const copying = own === "failed" ? "failed" : kept;
+  const text = typeof value === "string" ? value : value.join("\n");
   // A page served without TLS has no clipboard to write to: that throws, and counts as refused.
-  const copy = () => {
-    void Promise.resolve()
-      .then(() => navigator.clipboard.writeText(value))
+  const copy = () =>
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(text))
       .then(
         () => {
           setOwn("copied");
           onCopiedChange?.(true);
+          return true;
         },
-        () => setOwn("failed"),
+        () => {
+          setOwn("failed");
+          return false;
+        },
       );
-  };
-  const part = usePart("div", look.root(), rest, { "data-copying": copying });
-  return <SecretContext value={{ value, copying, copy }}>{part}</SecretContext>;
+  const part = usePart("div", oneTimeSecret({ layout }).root(), rest, { "data-copying": copying });
+  return <SecretContext value={{ value, text, layout, copying, copy }}>{part}</SecretContext>;
 }
 
 export type ValueProps = Omit<PartProps<"div">, "children"> & {
@@ -75,72 +78,67 @@ export type ValueProps = Omit<PartProps<"div">, "children"> & {
 
 /**
  * The secret, whole, in a block of code that breaks it anywhere rather than hide a part of it on a
- * narrow screen; a click selects all of it, for copying it by hand.
+ * narrow screen; a click selects all of it, for copying it by hand. Several are a list in two
+ * columns, which takes an `aria-label` when it shows no `label`.
  */
 export function Value({ label, ...rest }: ValueProps): ReactElement {
-  const { value } = use(SecretContext);
+  const { value, text, layout } = use(SecretContext);
+  if (typeof value !== "string") {
+    return <Several {...rest} label={label} values={value} />;
+  }
+  if (layout === "row") {
+    return <Key {...rest} label={label} />;
+  }
   return (
     <CodeBlock.Root {...rest}>
       {label === undefined ? null : <CodeBlock.Label>{label}</CodeBlock.Label>}
       <CodeBlock.Pre wrap className={look.value()}>
-        <code className={look.code()}>{value}</code>
+        <code className={look.code()}>{text}</code>
       </CodeBlock.Pre>
     </CodeBlock.Root>
   );
 }
 
-export type CopyProps = Omit<ButtonRootProps, "onClick" | "children"> & {
-  /**
-   * The button's words before it copies.
-   * @default 'Copy'
-   */
-  children?: ReactNode;
-  /**
-   * The button's words once it copied.
-   * @default 'Copied'
-   */
-  copiedLabel?: ReactNode;
-  /**
-   * What the line beside the button says once it copied, which a screen reader is told.
-   * @default 'It’s on your clipboard.'
-   */
-  copiedNote?: ReactNode;
-  /**
-   * What the line says when the browser refuses to copy, which a screen reader is told.
-   * @default 'It couldn’t be copied. Select it and copy it by hand.'
-   */
-  failedNote?: ReactNode;
-};
-
-/**
- * The button that puts the secret on the clipboard, its words alone until it copied, then a tick
- * before them; beside it, a line that says it is on the clipboard, or that the browser refused.
- */
-export function Copy({
-  children = "Copy",
-  copiedLabel = "Copied",
-  copiedNote = "It’s on your clipboard.",
-  failedNote = "It couldn’t be copied. Select it and copy it by hand.",
+/** Several secrets, in a list of two columns, under their name when they have one. */
+function Several({
+  label,
+  values,
   ...rest
-}: CopyProps): ReactElement {
-  const { copying, copy } = use(SecretContext);
-  const copied = copying === "copied";
-  const notes: Record<Copying, ReactNode> = { ready: "", copied: copiedNote, failed: failedNote };
-  return (
-    <div className={look.copy()}>
-      <Button.Root {...rest} onClick={copy}>
-        {copied ? (
-          <Button.Icon>
-            <CheckGlyph />
-          </Button.Icon>
-        ) : null}
-        {copied ? copiedLabel : children}
-      </Button.Root>
-      <span role="status" className={look.note({ failed: copying === "failed" })}>
-        {notes[copying]}
-      </span>
+}: ValueProps & { values: readonly string[] }): ReactElement {
+  const id = useId();
+  const named = label === undefined ? {} : { "aria-labelledby": id };
+  const list = usePart("ol", look.list(), rest, {
+    role: "list",
+    ...named,
+    children: values.map((value, index) => (
+      <li key={index}>
+        <code>{value}</code>
+      </li>
+    )),
+  });
+  return label === undefined ? (
+    list
+  ) : (
+    <div className={look.listed()}>
+      <p id={id} className={look.name()}>
+        {label}
+      </p>
+      {list}
     </div>
   );
+}
+
+/** A short key under its name, in small type, for the start of a row. */
+function Key({ label, ...rest }: ValueProps): ReactElement {
+  const { text } = use(SecretContext);
+  return usePart("div", look.key(), rest, {
+    children: (
+      <>
+        {label === undefined ? null : <span className={look.name()}>{label}</span>}
+        <code className={look.keyCode()}>{text}</code>
+      </>
+    ),
+  });
 }
 
 export type NoticeProps = PartProps<"div">;

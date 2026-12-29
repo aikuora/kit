@@ -76,6 +76,9 @@
     --ui-chart-level-2: color-mix(in oklab, var(--ui-accent-mark) 68%, var(--ui-ink));
     --ui-chart-level-3: color-mix(in oklab, var(--ui-accent-mark) 40%, var(--ui-ink));
     --ui-chart-level-4: color-mix(in oklab, var(--ui-accent-mark) 14%, var(--ui-ink));
+    /* What a QR code's marks, in the near black, lie on. It is light in both modes, since not every
+       reader takes a code drawn light on dark; in dark it is dimmed, so it does not glare. */
+    --ui-qr-plate: oklch(1 0 0);
     --ui-gutter: 16px;
     --ui-page-width: 720px;
     --ui-near-black: oklch(0.13 0 0);
@@ -179,6 +182,7 @@
     --ui-shadow-accent: 0 1px 2px oklch(0 0 0 / 0.4);
     --ui-surface-press: oklch(0.18 0 0);
     --ui-surface-raised: oklch(0.24 0 0);
+    --ui-qr-plate: oklch(0.93 0 0);
     --ui-status-ok-ink: oklch(0.74 0.14 150);
     --ui-status-bad-ink: oklch(0.72 0.17 27);
     --ui-status-wait-ink: oklch(0.82 0.13 85);

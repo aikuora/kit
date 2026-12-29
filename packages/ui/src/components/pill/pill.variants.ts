@@ -1,9 +1,11 @@
 import { statusInk } from "../../primitives/status/index.ts";
 import { tv } from "../../utils/cn.ts";
 
+/** On a page's card it takes the fill the card gives it, so it stands out from it. */
 export const pill = tv({
   base: [
-    "ak:box-border ak:inline-flex ak:items-center ak:gap-ui-2 ak:rounded-ui-pill ak:bg-surface-2",
+    "ak:box-border ak:inline-flex ak:items-center ak:gap-ui-2 ak:rounded-ui-pill",
+    "ak:bg-[var(--ak-pill,var(--ui-surface-2))]",
     "ak:shadow-ui-control ak:text-ink ak:font-ui ak:leading-none ak:whitespace-nowrap",
   ],
   variants: {

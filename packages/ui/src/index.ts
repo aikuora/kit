@@ -6,8 +6,12 @@ export type { LocaleProps, LocaleValue } from "./locale/index.ts";
 export { quantityUnits } from "./utils/quantity.ts";
 export type { QuantityUnit } from "./utils/quantity.ts";
 export type { ChartDensity, ChartPart, ChartSeries, UpToFour } from "./primitives/chart/index.ts";
+export { Divider } from "./primitives/divider/index.ts";
+export type { DividerProps } from "./primitives/divider/index.ts";
 export { Hidden } from "./primitives/hidden/index.ts";
 export type { HiddenProps } from "./primitives/hidden/index.ts";
+export { Link } from "./primitives/link/index.ts";
+export type { LinkProps } from "./primitives/link/index.ts";
 export { ScrollArea } from "./primitives/scroll-area/index.ts";
 export type { ScrollAreaProps } from "./primitives/scroll-area/index.ts";
 export { Stack } from "./primitives/stack/index.ts";
@@ -31,8 +35,10 @@ export {
   CloseGlyph,
   CodeGlyph,
   CopyGlyph,
+  DownloadGlyph,
   EyeGlyph,
   EyeOffGlyph,
+  GithubGlyph,
   GrowthGlyph,
   InboxGlyph,
   KeyGlyph,
@@ -44,6 +50,7 @@ export {
   MoreGlyph,
   PenGlyph,
   PersonGlyph,
+  PhoneGlyph,
   PulseGlyph,
   SafeGlyph,
   SearchGlyph,
@@ -306,6 +313,7 @@ export type {
   FieldDescriptionProps,
   FieldErrorProps,
   FieldLabelProps,
+  FieldPasswordProps,
   FieldRootProps,
 } from "./components/field/index.ts";
 export { Menu } from "./components/menu/index.ts";
@@ -362,32 +370,8 @@ export type {
   ExamplePreviewProps,
   ExampleRootProps,
 } from "./components/example/index.ts";
-export { Prose } from "./components/prose/index.ts";
-export type {
-  ProseCodeProps,
-  ProseHeadingProps,
-  ProseItemProps,
-  ProseLinkProps,
-  ProseListProps,
-  ProseParagraphProps,
-  ProseRootProps,
-  ProseStrongProps,
-} from "./components/prose/index.ts";
-export { ReferenceTable } from "./components/reference-table/index.ts";
-export type {
-  ReferenceTableCellProps,
-  ReferenceTableCodeProps,
-  ReferenceTableColumnProps,
-  ReferenceTableDetailProps,
-  ReferenceTableGroupProps,
-  ReferenceTableHeadProps,
-  ReferenceTableNameProps,
-  ReferenceTableNoneProps,
-  ReferenceTableNoteProps,
-  ReferenceTableRootProps,
-  ReferenceTableRowProps,
-  ReferenceTableTypeProps,
-} from "./components/reference-table/index.ts";
+export * from "./components/prose/index.ts";
+export * from "./components/reference-table/index.ts";
 export * from "./components/chat-message/index.ts";
 export * from "./components/agent-turn/index.ts";
 export * from "./components/working/index.ts";
@@ -395,3 +379,6 @@ export * from "./components/composer/index.ts";
 export * from "./components/approval-card/index.ts";
 export * from "./components/one-time-secret/index.ts";
 export * from "./components/item-list/index.ts";
+export * from "./components/code-field/index.ts";
+export * from "./components/qr-code/index.ts";
+export * from "./components/card-layout/index.ts";

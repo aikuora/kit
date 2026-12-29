@@ -19,6 +19,25 @@ export function Effect() {
   );
 }
 
+export function Rows() {
+  return (
+    <Facts.Root layout="row" className="w-full max-w-sm">
+      <Facts.Item>
+        <Facts.Label>Email</Facts.Label>
+        <Facts.Value>name@example.com</Facts.Value>
+      </Facts.Item>
+      <Facts.Item>
+        <Facts.Label>Personal organization</Facts.Label>
+        <Facts.Value>name</Facts.Value>
+      </Facts.Item>
+      <Facts.Item>
+        <Facts.Label>Your role</Facts.Label>
+        <Facts.Value>Owner</Facts.Value>
+      </Facts.Item>
+    </Facts.Root>
+  );
+}
+
 export function Table() {
   return (
     <Facts.Root layout="table" className="w-full">

@@ -1,1 +1,1 @@
-export { fieldSurface } from "./field.ts";
+export { enteredText, fieldSurface } from "./field.ts";

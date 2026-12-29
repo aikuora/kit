@@ -1,1 +1,1 @@
-export { separator } from "./separator.ts";
+export { rule, separator } from "./separator.ts";

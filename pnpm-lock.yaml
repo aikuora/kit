@@ -359,6 +359,9 @@ importers:
       d3-shape:
         specifier: 3.2.1
         version: 3.2.1
+      qr:
+        specifier: 0.7.2
+        version: 0.7.2
       tailwind-merge:
         specifier: 3.7.3
         version: 3.7.3
@@ -4805,6 +4808,10 @@ packages:
     resolution: {integrity: sha512-38yJg6bAi6TOfQr/UTKllIVfm5zMWxBzURETCF3mzSylKQr9yUMyLz7YMl2yJCgfkJfhRl+j0qeKtm++X4J68w==}
     engines: {node: '>=22.12.0'}
     hasBin: true
+
+  qr@0.7.2:
+    resolution: {integrity: sha512-yovYRuacJBJkG9fWSwcB2bKZhr58c04DpOXguDU+rAAoJZdi6/J3DtlomkKqdd1MutIptIK+kigWmT7LKz8y7A==}
+    engines: {node: '>= 20.19.0'}
 
   react-aria@3.54.0:
     resolution: {integrity: sha512-i87UGNJbmto2Zz2ZNxWqnU1ajuR33K4FixxaYGl/BbkluBlllj0xRhz4S6F0+N5846NTbONquF0OytIaBeGQJA==}
@@ -9638,6 +9645,8 @@ snapshots:
       - proxy-agent
       - utf-8-validate
       - yauzl
+
+  qr@0.7.2: {}
 
   react-aria@3.54.0(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:

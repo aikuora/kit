@@ -1,0 +1,29 @@
+import * as examples from "./examples.tsx";
+
+# Wordmark
+
+Aikuora's logo, for Aikuora's own products. It comes with Aikuora's theme and not with the rest of
+the package, so your app carries none of it unless you ask for it.
+
+## Usage
+
+```tsx
+import { Wordmark } from "@aikuora/ui/themes/aikuora";
+```
+
+It is one shape, 15 pixels high, in the color of the text around it. A `className` sets another
+height and its width follows.
+
+<Example of={examples.Logo} title="In the theme's ink" />
+
+In your own product, put your logo where this one would go, such as in
+the `Logo` of a <Doc to="/card-layout/">CardLayout</Doc>.
+
+## API
+
+<Api of="Wordmark" />
+
+## Accessibility
+
+The logo is one picture and a screen reader says its `label`, "Aikuora". Inside a link, that is the
+link's name: say where it leads if the name alone does not.

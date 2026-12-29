@@ -39,13 +39,15 @@ part of the theme API.
 
 ## What it holds
 
-- **Primitives:** `Surface`, `Text`, `Stack`, `Hidden` and `ScrollArea`, a region that scrolls with
-  no bar drawn, fading at an edge with more beyond it and keeping its current item in view. Inside
+- **Primitives:** `Surface`, `Text`, `Link`, `Divider`, a rule with words in its middle when it has
+  any, `Stack`, `Hidden` and `ScrollArea`, a region that scrolls with no bar drawn, fading at an edge
+  with more beyond it and keeping its current item in view. Inside
   the package, the pieces every component composes and none draws privately live in
   `src/primitives/` too: the field surface (`field`, with its refused and disabled states, `bare`
   for a field that is a surface's own), the overlay surface (`overlay`), the scrim, the option row
   (`option`), the group label, the caption and a control's label (`label`), the hint or error under
-  a control (`message`), the separator, the segmented group (`segmented`), the focus ring (`focus`),
+  a control (`message`), what a surface says to a secondary button on it, so the button stands out
+  from it (`lift`), the look of a link (`link`), the separator, the segmented group (`segmented`), the focus ring (`focus`),
   the glyphs (`icon`), a status's ink and tint (`status`), the small square or round that holds a
   glyph or letters (`tile`), the thin track and its bar (`track`), what the charts share (`chart`:
   the scales, box, marks, figure, category chart, legends and drawing) and the looks of a pressable
@@ -54,8 +56,8 @@ part of the theme API.
 - **Components, made of parts under one name:** `Button` (`Root`, `Icon`), `Facts` (`Root`, `Item`,
   `Label`, `Value`), `Pill` (`Root`) and `Frame` (`Root`, `Header`, `Logo`, `Content`).
 - **New in 0.2.0, for documentation sites and any page that needs them:** `Field`, a control with its
-  label, its description and why its value was refused (`Root`, `Label`, `Control`, `Description`,
-  `Error`), `Tabs` (`Root`, `List`, `Tab`, `Panel`), `Dialog` (`Root`, `Trigger`, `Popup`, `Title`,
+  label, its description and why its value was refused (`Root`, `Label`, `Control`, `Password`, a control
+  with a button that shows what is typed, `Description`, `Error`), `Tabs` (`Root`, `List`, `Tab`, `Panel`), `Dialog` (`Root`, `Trigger`, `Popup`, `Title`,
   `Description`, `Close`, `Footer`),
   `Menu` (`Root`, `Trigger`, `Popup`, `Item`, `Group`, `GroupLabel`, `RadioGroup`, `RadioItem`,
   `Separator`, `TriggerIcon`), `Command`, a command palette over a `Dialog` (`Root`, `Trigger`,
@@ -98,7 +100,7 @@ part of the theme API.
   progress bar says its figures; drawn outside one, they throw.
   `Button` gains the `danger` variant, drawn in the theme's danger fill (`--ui-danger`), `Dialog`
   gains `placement="side"`, a sheet at the screen's end, with `Header` and `Body`, and a `size="lg"`
-  title, and `Facts` gains `layout="table"`.
+  title, and `Facts` gains `layout="table"` and `layout="row"`.
 - **For a conversation between a person and an agent:** `ChatMessage`, a person's message and
   whether it was never sent (`Root`, `Text`, `Unsent`), `AgentTurn`, all an agent said and asked in
   a turn, under one mark (`Root`, `Mark`, `Content`, `Name`, `Text`), `Working`, a sign that
@@ -108,10 +110,21 @@ part of the theme API.
   rejected and expired, which opens on the question and each value exactly as it would leave, as
   JSON, and folds the request's detail under a closed "Details" (`Root`, `Header`, `Icon`,
   `Status`, `Title`, `Lead`, `Body`, `Value`, `Details`, `Answers`, `Approve`, `Reject`, `Note`).
-- **For an app's settings:** `OneTimeSecret`, a secret shown once, with a button that copies it
-  and says so or that the browser refused (`Root`, `Value`, `Copy`, `Notice`), and `ItemList`,
-  things one to a row, each a mark, a name or an identifier, a detail line and an action, and what
-  to say with no item (`Root`, `Item`, `Mark`, `Content`, `Name`, `Detail`, `Action`, `Empty`).
+- **For an app's settings:** `OneTimeSecret`, a secret or several shown once, with a button that
+  copies them and says so or that the browser refused, and one that saves them as a file (`Root`,
+  `Value`, `Actions`, `Copy`, `Download`, `Notice`), and `ItemList`,
+  things one to a row, each a mark, a name or an identifier, a detail line and an action, or a
+  row to choose, and what to say with no item (`Root`, `Item`, `Choice`, `Mark`, `Content`, `Name`,
+  `Detail`, `Action`, `Empty`).
+- **For the pages where a person signs up and in, and any page that asks for one thing:** `CodeField`,
+  a short code with one place per character, filled whole by a paste or by the browser, inside a
+  `Field` (`Root`), and `QrCode`, a value a phone's camera reads, drawn dark on the theme's light
+  plate (`--ui-qr-plate`) in both modes (`Root`). An app that draws no QR code gets none of `qr`, the
+  library that encodes one, in what it builds. `CardLayout` is the page itself, one card that asks for
+  one thing and is no card on a phone (`Root`, `Card`, `Logo`, `Heading`, `Title`, `Lead`, `Body`,
+  `Section`, `SectionTitle`, `Actions`, `OnPhone`, `Links`, `Footer`). The documentation's Account
+  pages draws five whole pages with them.
+- **From `@aikuora/ui/themes/aikuora` alone:** `Wordmark`, Aikuora's logo, for its own products.
 
 Each part takes `render` to draw another element, and a `className` that wins over its own classes.
 Every interactive part is usable by keyboard and draws a visible focus; every text reaches WCAG AA

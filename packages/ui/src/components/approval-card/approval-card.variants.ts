@@ -1,3 +1,4 @@
+import { lifted } from "../../primitives/lift/index.ts";
 import { tile } from "../../primitives/tile/index.ts";
 import { tv } from "../../utils/cn.ts";
 
@@ -13,6 +14,7 @@ export const approvalCard = tv({
     root: [
       "ak:box-border ak:flex ak:flex-col ak:gap-ui-4 ak:rounded-ui-lg ak:bg-surface-1 ak:p-ui-4",
       "ak:font-ui ak:shadow-ui-1 ak:sm:p-ui-5",
+      lifted,
     ],
     header: [
       "ak:grid ak:grid-cols-[auto_minmax(0,1fr)] ak:items-center ak:gap-x-ui-3 ak:gap-y-ui-1",

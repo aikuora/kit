@@ -1,0 +1,34 @@
+import * as examples from "./examples.tsx";
+
+# QrCode
+
+A value a phone's camera reads, such as the setup of an authenticator app or a web address.
+
+## Usage
+
+`QrCode.Root` takes what the code says as its `value`, and as its `label` what it is for, in words.
+
+<Example of={examples.Setup} title="The setup of an authenticator app" />
+
+Its marks are dark on a light plate in both modes, since not every reader takes a code drawn light
+on dark. The plate is the theme's `--ui-qr-plate` and the marks its `--ui-near-black`: keep them far
+apart if you set your own. The blank margin a reader needs is inside the plate, so the code can sit
+against anything.
+
+It is 168 pixels wide until told otherwise. A long value draws more and smaller marks: give it a
+larger size.
+
+<Example of={examples.Address} title="A web address, larger" />
+
+The value is drawn in the browser and sent nowhere. A code can hold a secret, as an authenticator
+app's setup is, and whoever sees it can copy it.
+
+## API
+
+<Api of="QrCode" />
+
+## Accessibility
+
+The code is one picture, and a screen reader says its label. A person who cannot scan it needs
+another way to what it says: show the same value in words beside it, such as a
+<Doc to="/one-time-secret/">OneTimeSecret</Doc>, or a link.

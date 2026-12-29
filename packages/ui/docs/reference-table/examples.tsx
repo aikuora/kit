@@ -3,7 +3,7 @@ import { Prose, ReferenceTable } from "@aikuora/ui";
 const TOKENS = [
   {
     name: "--ui-accent",
-    value: "oklch(0.68 0.21 40)",
+    value: "oklch(0.88 0.128 115)",
     what: "The color of the one action a page asks for.",
   },
   { name: "--ui-radius-lg", value: "14px", what: "The corners of a surface." },

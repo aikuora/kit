@@ -83,6 +83,15 @@ export function CopyGlyph({ className }: GlyphProps): ReactElement {
   );
 }
 
+/** An arrow down onto a line, for saving a file. */
+export function DownloadGlyph({ className }: GlyphProps): ReactElement {
+  return (
+    <Glyph className={className}>
+      <path d="M8 2.5v7.75M4.75 7 8 10.25 11.25 7M2.75 13.25h10.5" />
+    </Glyph>
+  );
+}
+
 /** A paper plane, for sending a message. */
 export function SendGlyph({ className }: GlyphProps): ReactElement {
   return (

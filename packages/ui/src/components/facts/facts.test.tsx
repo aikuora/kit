@@ -128,3 +128,46 @@ describe("Facts, as a table", () => {
     expectAaContrast(host, label);
   });
 });
+
+describe("Facts, in rows", () => {
+  function account(email = "name@example.com") {
+    return (
+      <Facts.Root layout="row" style={{ width: "300px" }}>
+        <Facts.Item>
+          <Facts.Label>Email</Facts.Label>
+          <Facts.Value>{email}</Facts.Value>
+        </Facts.Item>
+        <Facts.Item>
+          <Facts.Label>Your role</Facts.Label>
+          <Facts.Value>Owner</Facts.Value>
+        </Facts.Item>
+      </Facts.Root>
+    );
+  }
+  const box = (element: Element) => element.getBoundingClientRect();
+
+  it.each([1280, 390])(
+    "sets each name at the start and its value at the end at %ipx",
+    async (width) => {
+      await page.viewport(width, 844);
+      const host = mount(account());
+      const list = box(find(host, "dl"));
+      for (const item of host.querySelectorAll("dl > div")) {
+        const [name, value] = [box(find(item, "dt")), box(find(item, "dd"))];
+        expect(name.left).toBe(list.left);
+        expect(value.right).toBe(list.right);
+        expect(name.top).toBe(value.top);
+      }
+      await page.viewport(1280, 800);
+    },
+  );
+
+  it("breaks a value that does not fit beside its name, and keeps it whole", () => {
+    const host = mount(account(`${"a".repeat(60)}@example.com`));
+    const list = box(find(host, "dl"));
+    const [name, value] = [box(find(host, "dt")), box(find(host, "dd"))];
+    expect(value.left).toBeGreaterThanOrEqual(name.right);
+    expect(value.right).toBe(list.right);
+    expect(value.height).toBeGreaterThan(name.height);
+  });
+});

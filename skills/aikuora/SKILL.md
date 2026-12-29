@@ -31,6 +31,9 @@ The first line lists the pages. The second prints one. Neither needs the network
 | Write an agent, or choose its model | `aikuora docs agents` |
 | Connect an app: sign a person in, show a write that waits | `aikuora docs app` |
 
+- `aikuora docs project`, `agents` and `app` appear only once their packages are installed: the first two
+  after `aikuora init` and `pnpm install` in `aikuora/`, `app` after `pnpm add @aikuora/client` in the app's
+  folder, such as `apps/web`.
 - Read the page before you write the code it describes.
 - If the page and your memory disagree, the page is right.
 - If an option, a name or a field is on no page, it does not exist. Do not invent it.

@@ -105,6 +105,7 @@ If you approve it, it goes to a stand-in system, never to records.example.
 Approve this call? [y/N] n
 Rejected: nothing is sent.
 tool failed: rejected {"tool":"save"}
+agent: {"code":"rejected","parameters":{"tool":"save"}}
 turn ended: answered
 ```
 

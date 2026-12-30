@@ -27,6 +27,8 @@ overrides:
   # versions jco 1.43.0 asks for.
   tar: 8.2.3
   minimatch: 11.0.30
+  # The version without the advisory of the one orval 8.53.0 asks for exactly.
+  orval>js-yaml: 4.3.3
 packageExtensions:
   # dependency-cruiser reads TypeScript's imports through the TypeScript compiler's API, which 7.0
   # lacks and 7.1 brings back; until then it parses with its own TypeScript 6, while the type check

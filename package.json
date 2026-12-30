@@ -11,6 +11,6 @@
     "dependency-cruiser": "18.9.1",
     "playwright": "1.66.0",
     "typescript": "7.0.2",
-    "vite-plus": "1.10.0"
+    "vite-plus": "1.12.0"
   }
 }

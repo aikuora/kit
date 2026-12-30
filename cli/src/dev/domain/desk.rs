@@ -85,7 +85,7 @@ impl Question {
             Self::Calls { list, out, .. } if approved => {
                 let count = list.calls.len();
                 let sent = count.saturating_sub(out.len());
-                format!("Approved: {sent} of {count} are sent, one after another.\n")
+                format!("Approved: it sends {sent} of {count}, one after another.\n")
             }
             Self::Calls { list, .. } => {
                 let count = list.calls.len();
@@ -352,7 +352,11 @@ mod tests {
         desk.ask(calls("list:real_system", &[]));
         assert!(desk.prompt().unwrap().starts_with("Approve 2 of these 3 "));
         let without = Box::new(calls("list:real_system", &["write-2"]));
-        assert!(without.decided(true).starts_with("Approved: 2 of 3 "));
+        assert!(
+            without
+                .decided(true)
+                .starts_with("Approved: it sends 2 of 3, ")
+        );
         assert_eq!(desk.read("y"), Order::Decide(without, true));
         assert_eq!(desk.prompt(), None);
     }

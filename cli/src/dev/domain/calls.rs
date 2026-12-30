@@ -22,12 +22,20 @@ impl Calls {
             .collect()
     }
 
-    /// The call or the list of `approval` was approved; the session whose run goes on: what it holds leaves
-    /// at once, even while another list of the same script waits.
+    /// The session `approval` waits in.
+    pub fn session(&self, approval: &str) -> Option<String> {
+        self.of(approval).map(|(session, _)| session)
+    }
+
+    /// The call or the list of `approval` was approved; the session whose run goes on, once no other list
+    /// of the same script waits.
     pub fn approved(&mut self, approval: &str) -> Option<String> {
-        let of = |event: &Event| names(event).is_some_and(|(_, id)| id == approval);
-        let at = self.waiting.iter().position(|(_, event)| of(event))?;
-        Some(self.waiting.remove(at).0)
+        let (session, call) = self.of(approval)?;
+        self.waiting
+            .retain(|(_, event)| names(event).is_none_or(|(_, id)| id != approval));
+        let mut left = self.waiting.iter();
+        let waits = left.any(|each| is_of(each, &session, &call));
+        (!waits).then_some(session)
     }
 
     /// The call or the list of `approval` was rejected, which ends the tool or the script that asked; its
@@ -117,6 +125,18 @@ mod tests {
             [waits("apart", "tool"), waits("other", "script")]
         );
         assert_eq!(calls.rejected("second"), None);
+    }
+
+    #[test]
+    fn a_script_goes_on_once_its_last_list_is_approved() {
+        let mut calls = Calls::default();
+        for (approval, call) in [("first", "script"), ("second", "script"), ("apart", "tool")] {
+            calls.wait("one", &waits(approval, call));
+        }
+        assert_eq!(calls.session("second").as_deref(), Some("one"));
+        assert_eq!(calls.approved("first"), None);
+        assert_eq!(calls.approved("second").as_deref(), Some("one"));
+        assert_eq!(calls.all(), [waits("apart", "tool")]);
     }
 
     #[test]

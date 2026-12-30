@@ -257,8 +257,14 @@ impl<'a> Run<'a> {
             let Event::ToolWaiting { approval_id, .. } = &event else {
                 continue;
             };
-            if seen < Some(seq) || !self.pending(approval_id).await? {
+            if seen < Some(seq) {
                 continue;
+            }
+            // One that could not be read is asked about as if it waited: its answer says when it does not.
+            match self.pending(approval_id).await {
+                Ok(false) => continue,
+                Ok(true) => {}
+                Err(error) => self.say_failure(Err(error)),
             }
             self.front.tell(&News::Step {
                 session: session.clone(),

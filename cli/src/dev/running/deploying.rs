@@ -106,6 +106,7 @@ impl Run<'_> {
         if routes == self.local.state.routes
             || self.refused.as_ref() == Some(&routes)
             || self.following.running()
+            || self.calling().await
         {
             return Ok(());
         }
@@ -121,6 +122,22 @@ impl Run<'_> {
         // Where a call goes was said when it was asked about, and may have just changed.
         self.ask_calls_again();
         Ok(())
+    }
+
+    /// Whether a call a person approved may still be leaving, which outlives the turn that asked for it
+    /// when a no to another list ended its script. One that cannot be known is taken to be.
+    async fn calling(&mut self) -> bool {
+        let mut sessions = std::mem::take(&mut self.local.state.leaving);
+        // What waits in an app may have been approved there since it was last read.
+        sessions.extend(self.following.open());
+        let operator = self.reached.operator();
+        for session in sessions {
+            let calling = operator.calling(&self.reached.project, &session).await;
+            if calling.unwrap_or(true) {
+                self.local.state.leaving.insert(session);
+            }
+        }
+        !self.local.state.leaving.is_empty()
     }
 
     /// Deploys the project when it was saved, and otherwise connects what was added, or what a run

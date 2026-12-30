@@ -1,7 +1,7 @@
 //! The local engine: how its Compose project is named, the ports it keeps, and every setting its
 //! Compose file reads.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use schemars::JsonSchema;
@@ -48,6 +48,9 @@ pub struct State {
     /// The approvals each app's session waits for, whose answer was not shown yet.
     #[serde(default)]
     pub waits: BTreeMap<String, Vec<String>>,
+    /// The sessions where a person approved calls, which may go on leaving after their turn ended.
+    #[serde(default)]
+    pub leaving: BTreeSet<String>,
 }
 
 /// A session of the terminal's own.

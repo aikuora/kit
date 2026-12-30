@@ -7,6 +7,7 @@ use crate::talk::{Event, Kept};
 
 /// An approval nobody has answered yet, and still can.
 const PENDING: &str = "pending";
+const APPROVED: &str = "approved";
 
 impl Run<'_> {
     /// Reads what the project's sessions kept since the last time.
@@ -74,6 +75,8 @@ impl Run<'_> {
             if stands.as_deref() == Some(PENDING) {
                 waiting.push(approval.clone());
             } else if let Some(stands) = stands {
+                let left = (stands == APPROVED).then(|| session.to_owned());
+                self.local.state.leaving.extend(left);
                 self.front.tell(&News::Approval {
                     session: session.to_owned(),
                     approval: approval.clone(),

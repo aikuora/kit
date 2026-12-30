@@ -111,7 +111,10 @@ impl List {
             let (number, of, total) = (self.number, self.of, self.total_count);
             format!("waits: list {number} of {of}, with {count} of {total} calls (host {host})\n")
         } else {
-            format!("waits: one list of {count} calls (host {host})\n")
+            format!(
+                "waits: one list of {count} call{} (host {host})\n",
+                if count == 1 { "" } else { "s" }
+            )
         };
         if !self.description.is_empty() {
             let _ = writeln!(words, "       {}", set_in(&self.description));

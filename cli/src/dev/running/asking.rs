@@ -155,19 +155,25 @@ impl Run<'_> {
         reply: &Reply,
         approved: bool,
     ) -> anyhow::Result<()> {
+        // Kept before anything leaves, so the next start knows it too.
+        if approved && let Some(session) = self.waiting.session(approval) {
+            self.local.state.leaving.insert(session);
+            self.local.remember()?;
+        }
         if let Err(error) = self.talking.answer(approval, reply).await {
             self.ask_calls_again();
             return Err(error.into());
         }
-        let ended = if approved {
+        let (session, settled) = if approved {
             let session = self.waiting.approved(approval);
-            session.map(|session| (session, vec![approval.to_owned()]))
+            (session, vec![approval.to_owned()])
         } else {
-            self.waiting.rejected(approval)
+            let (session, approvals) = self.waiting.rejected(approval).unzip();
+            (session, approvals.unwrap_or_default())
         };
-        if let Some((session, approvals)) = ended {
-            let questions = self.desk.settle(&approvals);
-            self.settled(questions);
+        let questions = self.desk.settle(&settled);
+        self.settled(questions);
+        if let Some(session) = session {
             self.following.go_on(&session);
         }
         Ok(())

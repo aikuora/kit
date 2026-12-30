@@ -38,9 +38,12 @@ pub fn prompt(list: &List, out: &[String]) -> String {
     let count = list.calls.len();
     let left = count.saturating_sub(out.len());
     if out.is_empty() {
-        return format!(
-            "Approve these {count} calls? A number, such as 2 or 5-7, takes calls out. [y/N] "
-        );
+        let these = if count == 1 {
+            "this call".to_owned()
+        } else {
+            format!("these {count} calls")
+        };
+        return format!("Approve {these}? A number, such as 2 or 5-7, takes calls out. [y/N] ");
     }
     let without = spans(list, out);
     if left == 0 {

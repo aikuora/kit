@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { BASE, serve } from "./serve.ts";
 import type { Served } from "./serve.ts";
+import { visit } from "./visit.ts";
 
 const SITE = join(import.meta.dirname, "..", "dist", "client");
 const PAGES = [
@@ -127,9 +128,7 @@ async function open(
       problems.push(`${response.status()}: ${response.url()}`);
     }
   });
-  await page.goto(`${served.origin}${BASE}${path}`, { waitUntil: "networkidle" });
-  // A color a scan reads must have arrived, so none is read in the middle of a transition.
-  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+  await visit(page, `${served.origin}${BASE}${path}`);
   return { page, problems };
 }
 
@@ -180,7 +179,8 @@ describe("the pages on a phone", () => {
     "draws /ui/%s within the screen's width, its wide blocks scrolling inside",
     async (slug) => {
       const { page } = await open(slug === "" ? "" : `${slug}/`, { width: 390, height: 844 });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+      // A chart takes the width it has once the page is alive, a frame or more later.
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
       // The last first: an example drawn inside another's preview leaves the page with it.
       for (const tab of (await page.getByRole("tab", { name: "Code" }).all()).reverse()) {
         await tab.click();
@@ -257,13 +257,20 @@ describe("an example's tabs", () => {
   });
 });
 
+/** Opens the search with the keyboard, types `words` and takes the first result, which holds them. */
+async function searchFor(page: Page, words: string): Promise<void> {
+  await page.keyboard.press("Control+k");
+  // The field takes the focus a frame after it shows, and a key pressed before is not for it.
+  await page.locator("[role=combobox]:focus").waitFor();
+  await page.keyboard.type(words);
+  await page.locator("[role=option][data-highlighted]", { hasText: words }).waitFor();
+  await page.keyboard.press("Enter");
+}
+
 describe("the search and the page's index", () => {
   it("finds a section with Ctrl+K and visits it, the index marking it", async () => {
     const { page } = await open("");
-    await page.keyboard.press("Control+k");
-    await page.getByRole("combobox", { name: "Search the documentation" }).waitFor();
-    await page.keyboard.type("overriding");
-    await page.keyboard.press("Enter");
+    await searchFor(page, "overriding");
     await expect.poll(() => page.locator("h1").textContent()).toBe("Theming");
     const index = page.getByRole("navigation", { name: "On this page" });
     await expect
@@ -274,10 +281,7 @@ describe("the search and the page's index", () => {
 
   it("lands a section taken with Enter on its heading, drawn with no ring, never on a link", async () => {
     const { page } = await open("");
-    await page.keyboard.press("Control+k");
-    await page.getByRole("combobox", { name: "Search the documentation" }).waitFor();
-    await page.keyboard.type("the section in view");
-    await page.keyboard.press("Enter");
+    await searchFor(page, "the section in view");
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.id))
       .toBe("the-section-in-view");
@@ -287,10 +291,7 @@ describe("the search and the page's index", () => {
 
   it("lands a page taken with Enter on its title, never on the first link of the pages' list", async () => {
     const { page } = await open("");
-    await page.keyboard.press("Control+k");
-    await page.getByRole("combobox", { name: "Search the documentation" }).waitFor();
-    await page.keyboard.type("toc");
-    await page.keyboard.press("Enter");
+    await searchFor(page, "toc");
     await expect.poll(() => page.evaluate(() => document.activeElement?.textContent)).toBe("Toc");
     expect(await page.evaluate(landed)).toEqual({ tag: "H1", inNav: false, outline: "none" });
     await page.close();
@@ -332,7 +333,7 @@ describe("the pages' list", () => {
         top: nav.hasAttribute("data-overflow-top"),
         bottom: nav.hasAttribute("data-overflow-bottom"),
       }));
-    expect(await read()).toEqual({
+    await expect.poll(read).toEqual({
       bar: 0,
       width: "none",
       scrolls: true,
@@ -505,7 +506,8 @@ describe("the accessibility scan, over every popup an example opens", () => {
         for (const theme of THEMES) {
           await choose(page, theme);
           await page.locator(LIVE).nth(example).getByRole("button").first().click();
-          await page.getByRole(role).waitFor();
+          // Past its first frame, in which it is drawn unseen and a scan would skip its words.
+          await page.locator(`[role=${role}]:not([data-starting-style])`).waitFor();
           const result = await scan(page).include(`[role=${role}]`).analyze();
           violations.push(...found(result, `${slug} ${theme}, ${mode}`));
           await page.keyboard.press("Escape");

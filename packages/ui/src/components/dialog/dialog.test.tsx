@@ -41,7 +41,7 @@ describe("Dialog", () => {
     expect(document.getElementById(box.getAttribute("aria-describedby")!)?.textContent).toBe(
       "The effect will not run.",
     );
-    expect(box.contains(document.activeElement)).toBe(true);
+    await expect.poll(() => box.contains(document.activeElement)).toBe(true);
   });
 
   it("closes on Escape and gives the focus back to its trigger", async () => {

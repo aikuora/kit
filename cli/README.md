@@ -17,7 +17,7 @@ the packages the project has installed.
 
 | Command | What it does |
 |---|---|
-| `aikuora init [<folder>]` | Creates `aikuora/`, with the template's `apps/` and `systems/` when it has them, in the current folder, or in the folder, which it makes if missing, from the default template, `starter`, which has `aikuora/` and `systems/`; refuses when any of the folders it would create exists; prints each file created and the next commands |
+| `aikuora init [<folder>]` | Creates `aikuora/`, with the template's `apps/` and `systems/` when it has them, in the current folder, or in the folder, which it makes if missing, from the default template, `starter`, which has the three; refuses when any of the folders it would create exists; prints each file created and the next commands |
 | `aikuora init --template` (`-T`) | Lists the templates, one line each with its name and the feature its `package.json` `description` names, to pick one with the arrow keys at a terminal; elsewhere it only prints the list and writes nothing |
 | `aikuora init -T <name>` | Copies that template without asking |
 | `aikuora login --operator <address>` | Keeps the operator credential, from standard input or a hidden prompt at a terminal, in the system's keychain for that platform, and makes that platform the one later commands use |

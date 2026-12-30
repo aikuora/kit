@@ -24,6 +24,8 @@ const BLOCK = /^```(sh|text)\n([\s\S]*?)^```$/gm;
 const ANSWER = /^(.*\[y\/N\] )(\w)$/;
 const MESSAGE = /^> (.+)$/;
 const RUN = "aikuora dev";
+/** The line that says where the app of `apps/web` is. */
+const APP = /^apps\/web runs: open (\S+)$/;
 const root = resolve(import.meta.dirname, "../..");
 
 /** Types what a transcript types, and waits for each line it shows. */
@@ -44,7 +46,7 @@ async function follow(session: Session, transcript: string): Promise<void> {
 
 /** Puts this commit's starter in `cwd`, since `init` copies the one of `main`. */
 function copyStarter(cwd: string): void {
-  for (const folder of ["aikuora", "systems"]) {
+  for (const folder of ["aikuora", "apps", "systems"]) {
     cpSync(join(root, "examples/starter", folder), join(cwd, folder), { recursive: true });
   }
 }
@@ -104,6 +106,17 @@ async function count(session: Session): Promise<void> {
   }
 }
 
+/** Asks for each screen `start` types in the starter's app, which draws it in the place of its text. A
+ * `txt` block is typed there, and a `text` one is of the terminal. */
+async function look(session: Session): Promise<void> {
+  const typed = [...own("cli/docs/start.md").matchAll(/^\/show .+$/gm)].map(([line]) => line);
+  const address = await session.line(APP, INSTALLED_MS);
+  await withPage(address, async (page) => {
+    await page.see(typed[0] ?? "", "table", ["Lamp", "Chair"]);
+    await page.see(typed[1] ?? "", "article", ["49.90", "Lima"]);
+  });
+}
+
 /** Follows every page, in one project. */
 async function guide(desk: Desk): Promise<void> {
   const { cwd, session } = await start(desk);
@@ -111,6 +124,8 @@ async function guide(desk: Desk): Promise<void> {
   process.stdout.write("start: followed\n");
   await count(session);
   process.stdout.write(`scripts: ${QUESTIONS.length} exact answers\n`);
+  await look(session);
+  process.stdout.write("the starter's app: drew a table and a sale\n");
 
   // The stand-in forgets what it received when it stops. A run stops before its project changes whole, so no save is deployed with half of the files.
   await session.stop();
@@ -139,7 +154,7 @@ async function guide(desk: Desk): Promise<void> {
     process.stdout.write("project and agents: followed\n");
 
     const third = { title: "Review", day: "Monday" };
-    const address = await again.line(/^apps\/web runs: open (\S+)$/, INSTALLED_MS);
+    const address = await again.line(APP, INSTALLED_MS);
     await withPage(address, async (page) => {
       await page.ask(`/add_event ${JSON.stringify(third)}`, Object.values(third));
       expectWrites(await desk.received(cwd), [second]);

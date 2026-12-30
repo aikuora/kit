@@ -160,12 +160,17 @@ tasks:
       - 'pnpm-lock.yaml'
     outputs: ['examples/notes/apps/web/dist/**/*']
 
-  # The examples' test systems, with Vitest through Vite+. Their tests are in tools/examples, since
-  # the system a builder copies depends on nothing but Node.
+  # The examples' test systems, with Vitest through Vite+, and the starter's web app. Their tests are in
+  # tools/examples, since what a builder copies brings no tests; the app draws with the client that
+  # `typecheck` builds.
   notes-system-test:
     command: 'pnpm exec vp test run tools/examples/'
+    deps: ['~:typecheck']
     inputs:
       - 'examples/*/systems/**/*'
+      - 'examples/starter/apps/**/*'
+      - 'sdks/typescript/client/src/**/*'
+      - 'sdks/typescript/client/docs/app.md'
       - 'tools/examples/**/*'
       - 'vite.config.ts'
       - 'pnpm-lock.yaml'

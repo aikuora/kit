@@ -48,6 +48,19 @@ export class Page {
     }, "showed the write that waits, with its values and a button that approves it");
   }
 
+  /** Writes `message` to the agent, and waits until the page has one `kind` of element more, which shows
+   * each of `values`. */
+  async see(message: string, kind: string, values: readonly string[]): Promise<void> {
+    const drawn = this.#tab.locator(kind);
+    const before = await drawn.count();
+    await this.#tab.getByRole("textbox").fill(message);
+    await this.#tab.getByRole("button", { name: "Send" }).click();
+    await until(async () => {
+      if ((await drawn.count()) !== before + 1) return false;
+      return shows(await drawn.last().innerText(), message, values);
+    }, `drew ${kind} with its values`);
+  }
+
   async approve(): Promise<void> {
     await this.#approval.click();
   }

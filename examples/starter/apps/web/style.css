@@ -1,0 +1,90 @@
+/* The look of the app is yours: the engine and `@aikuora/client` choose no style. */
+:root {
+  color-scheme: light dark;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+main {
+  max-width: 48rem;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+ol {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+li {
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+}
+.person,
+.app {
+  white-space: pre-wrap;
+}
+.person {
+  justify-self: end;
+  padding: 0.5rem 1rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.app {
+  opacity: 0.75;
+  font-size: 0.875rem;
+}
+table {
+  border-collapse: collapse;
+}
+caption,
+figcaption {
+  text-align: start;
+  font-weight: 600;
+}
+th,
+td {
+  padding: 0.25rem 1rem 0.25rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  text-align: start;
+  overflow-wrap: normal;
+}
+figure {
+  margin: 0;
+}
+dl > div {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+}
+dd {
+  margin: 0;
+}
+.sale,
+.write {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+  max-width: 24rem;
+  padding: 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 0.75rem;
+}
+.sale small {
+  grid-column: 1 / -1;
+}
+.write {
+  display: block;
+}
+.write button + button {
+  margin-inline-start: 0.5rem;
+}
+input {
+  min-width: 16rem;
+}
+input,
+button {
+  padding: 0.5rem;
+  font: inherit;
+}

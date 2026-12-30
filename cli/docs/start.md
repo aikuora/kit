@@ -30,20 +30,22 @@ cd records
 aikuora init
 ```
 
-You get two folders. `aikuora/` holds a small project that works:
+You get three folders. `aikuora/` holds a small project that works:
 
 | File | What it says |
 |---|---|
 | `connectors/records.ts`, `connectors/sales.ts` | Which systems may be called, and with which calls |
 | `tools/save.ts` | What the agent can do: save a text as a record |
 | `tools/list-sales.ts` | What the agent can read: a shop's sales, by month |
+| `components/sale.ts` | A part of your app that the agent may show: one sale |
 | `agents/assistant.ts` | The agent: its model, and what it is told |
 | `index.ts` | The list of what the project has |
 
 It also leaves `AGENTS.md`, which tells a coding agent to read this guide.
 
 The systems are `records.example` and `sales.example`. They do not exist, so nothing you do here can
-reach a real one. The other folder, `systems/sales/`, is a small server with 500 made-up sales.
+reach a real one. `systems/sales/` is a small server with 500 made-up sales. `apps/web/` is a small web
+app, where a person talks to the agent.
 
 ## 2. Run it
 
@@ -137,7 +139,30 @@ turn ended: answered
 The script read every sale of March. The model got only the answer, 79. Reading waits for no one, and a
 write inside a script waits for you, as in step 3.
 
-## 5. Change something
+## 5. See it in your own app
+
+`aikuora dev` also runs the web app in `apps/web/`. It prints `apps/web runs: open …`, with its
+address. Open it, and choose **Sign in**. You talk to the same agent there, as a person who uses your app.
+
+An agent can answer with a table or with a part of your app, and not only with words. A real model does
+it by itself. The test model does not, so write it in the page's box:
+
+```txt
+/show {"content": [{"kind": "collection", "title": "Sales", "columns": ["product", "units"], "rows": [["Lamp", 2], ["Chair", 5]]}]}
+```
+
+And one sale, which the app draws in its own way:
+
+```txt
+/show {"content": [{"kind": "component", "name": "sale", "data": {"id": 7, "day": "2026-03-02", "product": "Lamp", "city": "Lima", "units": 2, "cents": 4990}}]}
+```
+
+Under each one, the test model says `{"shown":true}`, which is what the engine told it.
+
+`apps/web/page.ts` says how each one looks. Nothing an agent sends can change that look, or run code in
+the page.
+
+## 6. Change something
 
 Leave `aikuora dev` running. Open `aikuora/tools/save.ts` in your editor, change its `description`,
 and save the file. `aikuora dev` deploys it at once. If the change lets a tool do more than before, it

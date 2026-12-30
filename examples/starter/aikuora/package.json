@@ -1,15 +1,15 @@
 {
   "name": "starter",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "description": "An agent saves a record, once you approve it, and adds up 500 sales with a script.",
+  "description": "An agent saves a record, once you approve it, adds up 500 sales with a script, and shows them in an app of your own.",
   "main": "index.ts",
   "engines": {
     "node": ">=22.12.0"
   },
   "dependencies": {
-    "@aikuora/sdk": ">=0.2.0 <1.0.0",
+    "@aikuora/sdk": ">=0.3.0 <1.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

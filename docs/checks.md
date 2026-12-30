@@ -13,7 +13,7 @@ on what its row says.
 | `client-test` | a failing test of `@aikuora/client`, with Vitest, on the platform API's client `typecheck` generates |
 | `notes-web-test` | a failing test of the notes example's web app, its server's against stand-ins of the provider and the platform, and its pages', with Vitest, on the `@aikuora/client` `typecheck` builds |
 | `notes-web-build` | a build of the notes web app's pages that fails |
-| `notes-system-test` | a failing test of the notes' or the starter's test system, started with Node alone and asked over HTTP, with Vitest. The tests are in `tools/examples`, since a builder's copy of a system has no dependency |
+| `notes-system-test` | a failing test of the notes' or the starter's test system, started with Node alone and asked over HTTP, or of the page of the starter's web app, on the `@aikuora/client` `typecheck` builds, with Vitest. The tests are in `tools/examples`, since a builder's copy of a system has no dependency |
 | `ui:typecheck`, `sites:typecheck`, `ui-docs:typecheck` | a TypeScript type error in `@aikuora/ui`, in `@aikuora/sites` or in the documentation of `@aikuora/ui`; the last two are checked against the packages they import as built from the same commit |
 | `ui:build` | `@aikuora/ui` that does not build |
 | `ui:test` | a failing test of `@aikuora/ui`, which draws its components in Chromium and reads what the browser computes |
@@ -45,7 +45,7 @@ on what its row says.
 | `engine-test` | a failing test of `engine.sh contracts` |
 | `release-test` | a failing test of `install.sh` or `agents.sh`, in `tools/release`, with Vitest, in a throwaway home and with `stand-in/curl` answering instead of GitHub |
 | `packages-test` | a failing test of the Node checks in `tools/packages`, of what follows the guide in `tools/guide`, or of the example in `tools/application`, on a stand-in of the command, with Vitest |
-| `guide` | a page of the guide that does not do what it says: each line of `start` typed on a real engine, ten questions over the starter's 500 sales answered exactly by scripts, then the files of `project`, `agents` and `app`, each up to an approved write, the last in Chromium, with the command and the packages of the same commit (`tools/guide/follow.ts`). It needs Docker, the network and Chromium (`pnpm exec playwright install chromium`). It runs in pull requests and not in `check` |
+| `guide` | a page of the guide that does not do what it says: each line of `start` typed on a real engine, ten questions over the starter's 500 sales answered exactly by scripts, a table and a sale drawn by the starter's app, then the files of `project`, `agents` and `app`, each up to an approved write, the last in Chromium, with the command and the packages of the same commit (`tools/guide/follow.ts`). It needs Docker, the network and Chromium (`pnpm exec playwright install chromium`). It runs in pull requests and not in `check` |
 | `contracts` | a copy in `contracts/engine/` that differs by one byte from the file of the same name in the engine's `contracts/external/` at the commit `tools/engine/engine.sh` pins, or a copy of a file that commit lacks; `compose.yaml` is compared with its `deploy/dev/compose.yaml`, and `images.json`, which the engine's release publishes and `engine.sh released` copies, with nothing; `engine:fetch` first clones that commit into `target/engine`, from the network the first time |
 
 Every check judges the files git tracks or would track, so it skips what `.gitignore` leaves out:

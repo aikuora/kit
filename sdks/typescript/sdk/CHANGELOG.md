@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/aikuora/kit/compare/sdk-v0.2.0...sdk-v0.3.0) (2026-12-30)
+
+
+### Features
+
+* draw an agent's tables, records and own components ([#57](https://github.com/aikuora/kit/issues/57)) ([2562803](https://github.com/aikuora/kit/commit/25628036f4802367cbf76938bd872c42665f7ad2))
+
 ## [0.2.0](https://github.com/aikuora/kit/compare/sdk-v0.1.1...sdk-v0.2.0) (2026-12-30)
 
 

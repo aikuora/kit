@@ -138,7 +138,7 @@ turn ended: answered
 - **Each tool is a function,** with the same name. The last line of the script is its result.
 - **A script can do no more than the agent.** It has no files, no network and no other tools.
 - **A write still waits for a person.** The script stops there, and goes on after the approval. If the
-  person rejects it, the script ends.
+  person rejects it, or answers too late, the script ends. What it sent before that stays sent.
 - **A script is never hidden.** The person who asked can read it. `aikuora trace` shows which tools it
   called.
 
@@ -166,13 +166,14 @@ providers with one name are refused.
 
 ## When something fails
 
-The first two stop the deploy. `script_failed`, `diverged` and `not_offered` go back to the model. The
-others end the agent's turn. `…` stands for a name of yours.
+The first three stop the deploy. The codes of a script and `not_offered` go back to the model. The others
+end the agent's turn. `…` stands for a name of yours.
 
 | What you read | What to do |
 |---|---|
 | `the agent … offers the tool …, which the manifest does not declare` | Add the tool to the project's `tools` |
 | `the model provider … is declared twice` | Declare it once, and import it |
+| `… and its tool … is a word Python reserves` | A script cannot call that tool: Python keeps its name, such as `import`. Give the tool another name |
 | `key_missing` | The provider has no key. Ask a person to enter it |
 | `key_revoked` | Someone removed the key. Ask a person to enter a new one |
 | `provider_failed` with `key_refused` | The key is wrong. Ask a person to enter it again |
@@ -182,7 +183,8 @@ others end the agent's turn. `…` stands for a name of yours.
 | `too_many_answers` | The model went on calling tools, 16 answers in a row. Say in `instructions` when to stop |
 | `too_many_tool_calls` | One answer asked for more than 16 calls, so none ran. Ask in `instructions` for fewer at a time |
 | `script_failed` | The script has a mistake, or passed a limit. The model reads why, and can write another |
-| `diverged` | The script did something else after an approval than before it. Ask again |
+| `diverged` | The script did something else after an approval than before it. Look at what it already sent, then ask again |
+| `engine_changed` | The script waited while the engine was updated, and cannot go on. Look at what it already sent, then ask again |
 | `not_offered` | The model asked for a tool this agent does not have. Add it to the agent's `tools` |
 
 ## Every other name for agents

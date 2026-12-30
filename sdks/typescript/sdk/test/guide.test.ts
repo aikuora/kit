@@ -70,6 +70,9 @@ const ENGINE = new Set([
   "not_offered",
   "script_failed",
   "diverged",
+  "engine_changed",
+  " and its tool ",
+  " is a word Python reserves",
   "run_script",
 ]);
 

@@ -1,6 +1,6 @@
 //! A released version, `MAJOR.MINOR.PATCH`, and the ranges of it the examples write. No semver
-//! library is agreed for Rust, so only the forms the examples use are read: a caret range and an
-//! exact version. Any other form is left to the registry.
+//! library is agreed for Rust, so only the forms the examples use are read: a caret range, of a
+//! whole version or of its first number or two, and an exact version. Any other form is left to the registry.
 
 use std::fmt;
 
@@ -45,6 +45,11 @@ impl Version {
         numbers.next().is_none().then_some(version)
     }
 
+    /// The range of every version of this one's major number.
+    pub fn whole_major(self) -> String {
+        format!("^{}", self.major)
+    }
+
     pub fn is_pre_major(self) -> bool {
         self.major == 0
     }
@@ -75,12 +80,26 @@ impl fmt::Display for Version {
     }
 }
 
-/// Whether `version` satisfies `range`, as npm reads a caret range `^X.Y.Z` or an exact version;
-/// `None` for any other form, which this check does not read.
+/// Whether `version` satisfies `range`, as npm reads a caret range, `^X.Y.Z`, `^X.Y` or `^X`, or an
+/// exact version; `None` for any other form, which this check does not read.
 pub fn satisfies(range: &str, version: Version) -> Option<bool> {
-    match range.strip_prefix('^') {
-        Some(base) => Version::parse(base).map(|base| within_caret(base, version)),
-        None => Version::parse(range).map(|exact| exact == version),
+    let Some(base) = range.strip_prefix('^') else {
+        return Version::parse(range).map(|exact| exact == version);
+    };
+    if let Some(base) = Version::parse(base) {
+        return Some(within_caret(base, version));
+    }
+    match base.split_once('.') {
+        None => number(base).map(|major| version.major == major),
+        Some((major, minor)) => {
+            let (major, minor) = (number(major)?, number(minor)?);
+            let minor_met = if major == 0 {
+                version.minor == minor
+            } else {
+                version.minor >= minor
+            };
+            Some(version.major == major && minor_met)
+        }
     }
 }
 
@@ -164,6 +183,25 @@ mod tests {
     }
 
     #[test]
+    fn a_caret_on_a_major_alone_allows_all_of_it() {
+        assert_eq!(satisfies("^0", version("0.1.1")), Some(true));
+        assert_eq!(satisfies("^0", version("0.2.0")), Some(true));
+        assert_eq!(satisfies("^0", version("1.0.0")), Some(false));
+        assert_eq!(satisfies("^1", version("0.2.0")), Some(false));
+    }
+
+    #[test]
+    fn a_caret_on_two_numbers_is_one_from_their_first_patch() {
+        assert_eq!(satisfies("^0.1", version("0.1.4")), Some(true));
+        assert_eq!(satisfies("^0.1", version("0.2.0")), Some(false));
+        assert_eq!(satisfies("^0.0", version("0.0.7")), Some(true));
+        assert_eq!(satisfies("^0.0", version("0.1.0")), Some(false));
+        assert_eq!(satisfies("^1.2", version("1.3.0")), Some(true));
+        assert_eq!(satisfies("^1.0", version("1.3.0")), Some(true));
+        assert_eq!(satisfies("^1.2", version("1.1.0")), Some(false));
+    }
+
+    #[test]
     fn an_exact_version_allows_only_itself() {
         assert_eq!(satisfies("0.2.0", version("0.2.0")), Some(true));
         assert_eq!(satisfies("0.2.0", version("0.2.1")), Some(false));
@@ -174,7 +212,6 @@ mod tests {
         for range in [
             "~0.2.0",
             ">=0.1.0",
-            "^0.2",
             "0.x",
             "*",
             "workspace:*",

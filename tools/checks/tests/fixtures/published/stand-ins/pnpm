@@ -7,7 +7,7 @@ if [ "$#" -ne 4 ] || [ "$1" != view ] || [ "$3" != version ] || [ "$4" != --json
   exit 2
 fi
 case "$2" in
-  "@aikuora/sdk@^0.1.0") echo '"0.1.0"' ;;
+  "@aikuora/sdk@^0.1.0" | "@aikuora/sdk@^0") echo '"0.1.0"' ;;
   "@aikuora/sdk@>=0.0.9") printf '[\n  "0.0.9",\n  "0.1.0"\n]\n' ;;
   "@aikuora/client@"*)
     echo '{"error":{"code":"ERR_PNPM_FETCH_404","message":"GET https://registry.npmjs.org/@aikuora%2fclient: Not Found - 404"}}'

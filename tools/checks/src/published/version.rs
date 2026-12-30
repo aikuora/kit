@@ -1,6 +1,6 @@
 //! A released version, `MAJOR.MINOR.PATCH`, and the ranges of it the examples write. No semver
-//! library is agreed for Rust, so only the forms the examples use are read: a caret range and an
-//! exact version. Any other form is left to the registry.
+//! library is agreed for Rust, so only the forms the examples use are read: a caret range, of a
+//! whole version or of a major number alone, and an exact version. Any other form is left to the registry.
 
 use std::fmt;
 
@@ -75,11 +75,14 @@ impl fmt::Display for Version {
     }
 }
 
-/// Whether `version` satisfies `range`, as npm reads a caret range `^X.Y.Z` or an exact version;
-/// `None` for any other form, which this check does not read.
+/// Whether `version` satisfies `range`, as npm reads a caret range `^X.Y.Z`, one of a major number
+/// alone `^X`, which allows all of it, or an exact version; `None` for any other form, which this
+/// check does not read.
 pub fn satisfies(range: &str, version: Version) -> Option<bool> {
     match range.strip_prefix('^') {
-        Some(base) => Version::parse(base).map(|base| within_caret(base, version)),
+        Some(base) => Version::parse(base)
+            .map(|base| within_caret(base, version))
+            .or_else(|| number(base).map(|major| major == version.major)),
         None => Version::parse(range).map(|exact| exact == version),
     }
 }
@@ -161,6 +164,14 @@ mod tests {
         assert_eq!(satisfies("^1.2.3", version("1.9.0")), Some(true));
         assert_eq!(satisfies("^1.2.3", version("1.2.2")), Some(false));
         assert_eq!(satisfies("^1.2.3", version("2.0.0")), Some(false));
+    }
+
+    #[test]
+    fn a_caret_on_a_major_alone_allows_all_of_it() {
+        assert_eq!(satisfies("^0", version("0.1.1")), Some(true));
+        assert_eq!(satisfies("^0", version("0.2.0")), Some(true));
+        assert_eq!(satisfies("^0", version("1.0.0")), Some(false));
+        assert_eq!(satisfies("^1", version("0.2.0")), Some(false));
     }
 
     #[test]

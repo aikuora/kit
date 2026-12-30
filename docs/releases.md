@@ -160,9 +160,9 @@ from every commit here that touches the package's folder. A package never releas
 starts at `0.0.0` with `initial-version` set to `0.1.0`, which release-please gives the first
 release of a package at 0.0.0: the command line does, as both SDKs did.
 
-The examples name the SDKs' first versions: both name `@aikuora/sdk` `^0.1.0`, and the notes
-example's web app `@aikuora/client` `^0.1.0`. A fresh copy of either installs once they are
-published (`published` in [checks.md](checks.md) says how the next release is worked out).
+The examples name `^0` of both SDKs, so a release never leaves them behind: a fresh copy installs the
+newest version published, before a release and after it (`published` in [checks.md](checks.md) says how
+the next release is worked out).
 
 ### How `@aikuora/ui` continues from 0.3.0
 

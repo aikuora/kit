@@ -211,8 +211,8 @@ tasks:
     inputs: ['cli/**/*.rs', '@group(checks)']
 
   # Every example's own version, and a range of each of `@aikuora/sdk` and `@aikuora/client` its
-  # project or one of its apps names that a published version or the package's next release
-  # satisfies, so a builder's copy installs once that release is published. It may ask the registry,
+  # project or one of its apps names that the package's next release satisfies, or a published
+  # version when none is coming, so a builder's copy installs once that release is published. It may ask the registry,
   # so it may need the network, and works each next release out as release-please will, from git's
   # whole history and tags: it fails on a shallow clone, and a clone without a package's tags is
   # judged as before its first tag, from every commit that touches it.

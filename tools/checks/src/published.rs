@@ -1,6 +1,8 @@
 //! Every example has a version of its own, and its project and each of its apps name a range of
-//! each package it uses, `@aikuora/sdk` or `@aikuora/client`, that a published version or the
-//! package's next release satisfies, so a builder's copy installs once that release is published.
+//! each package it uses, `@aikuora/sdk` or `@aikuora/client`, that the package's next release
+//! satisfies, or a published version when none is coming, so a builder's copy installs once that
+//! release is published, and with it. A range the next release leaves behind would give a builder
+//! old packages beside the new pages, and would first fail in the release pull request.
 //! The registry answers through pnpm, so the check may need the network; git answers for the next
 //! release.
 
@@ -133,8 +135,11 @@ fn judge_range(
         None if part == Part::Project && name == SDK => {
             format!("names no range of {SDK} in `dependencies`")
         }
-        Some(range) if !installs(name, range, next)? => unsatisfied(name, range, next),
-        _ => return Ok(None),
+        Some(range) => match unmet(name, range, next)? {
+            Some(message) => message,
+            None => return Ok(None),
+        },
+        None => return Ok(None),
     };
     Ok(Some(Violation::new(path, 0, RULE, message)))
 }
@@ -153,21 +158,27 @@ fn is_version(text: &str) -> bool {
     Version::parse(core).is_some()
 }
 
-/// The package's next release is judged first, with no network; a range in a form this check does
-/// not read is left to the registry, which also judges a range the next release misses.
-fn installs(package: &str, range: &str, next: Option<Version>) -> Result<bool, CheckError> {
-    if next.and_then(|next| version::satisfies(range, next)) == Some(true) {
-        return Ok(true);
+/// Why `range` will not do, if it will not. The package's next release is judged first, with no
+/// network; a range in a form this check does not read is left to the registry, which also says
+/// whether one the next release misses installs today.
+fn unmet(package: &str, range: &str, next: Option<Version>) -> Result<Option<String>, CheckError> {
+    let coming = next.and_then(|next| version::satisfies(range, next).map(|met| (next, met)));
+    if matches!(coming, Some((_, true))) {
+        return Ok(None);
     }
-    is_published(package, range)
-}
-
-fn unsatisfied(package: &str, range: &str, next: Option<Version>) -> String {
-    let next = next.map_or_else(
-        || "and no release of it is coming".to_owned(),
-        |next| format!("nor does its next release, {next}"),
-    );
-    format!("no published version of {package} satisfies `{range}`, {next}")
+    let published = is_published(package, range)?;
+    Ok(match (published, coming, next) {
+        (true, None | Some((_, true)), _) => None,
+        (true, Some((next, false)), _) => Some(format!(
+            "`{range}` leaves out the next release of {package}, {next}: name a range that takes it too, such as `^0`"
+        )),
+        (false, _, Some(next)) => Some(format!(
+            "no published version of {package} satisfies `{range}`, nor does its next release, {next}"
+        )),
+        (false, _, None) => Some(format!(
+            "no published version of {package} satisfies `{range}`, and no release of it is coming"
+        )),
+    })
 }
 
 fn is_published(package: &str, range: &str) -> Result<bool, CheckError> {

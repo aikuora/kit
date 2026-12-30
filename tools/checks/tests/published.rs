@@ -1,7 +1,7 @@
 //! The examples' published ranges: each example has its own version, and its project and apps
 //! name ranges of `@aikuora/sdk` and `@aikuora/client` that a published version, asked of a
 //! stand-in registry where 0.0.9 and 0.1.0 of the SDK are published and the client never was, or
-//! the package's next release satisfies, worked out from a git history each test writes with the
+//! the package's next release satisfies, and that take that release, worked out from a git history each test writes with the
 //! repository's own `release-please-config.json`.
 
 mod common;
@@ -113,6 +113,38 @@ fn fails_when_the_next_release_misses_the_range() -> Result<()> {
         &[(SDK_FILE, "fix: a bug of the SDK")],
         "nor does its next release, 0.1.1",
     )
+}
+
+#[test]
+fn fails_when_the_next_release_leaves_a_published_range_behind() -> Result<()> {
+    assert_fails_after(
+        CHECK,
+        NEXT_RELEASE,
+        &Expected {
+            rule: CHECK,
+            path: Some(EXAMPLE),
+            line: None,
+            mentions: Some("`^0.1.0` leaves out the next release of @aikuora/sdk, 0.2.0"),
+        },
+        |root| {
+            rename_range(root, "^0.1.0")?;
+            released(root)?;
+            commit(root, SDK_FILE, "feat: a feature of the SDK")
+        },
+    )
+}
+
+#[test]
+fn passes_before_and_after_a_release_on_a_range_of_every_zero_version() -> Result<()> {
+    assert_passes_after(CHECK, NEXT_RELEASE, |root| {
+        rename_range(root, "^0")?;
+        released(root)
+    })?;
+    assert_passes_after(CHECK, NEXT_RELEASE, |root| {
+        rename_range(root, "^0")?;
+        released(root)?;
+        commit(root, SDK_FILE, "feat: a feature of the SDK")
+    })
 }
 
 #[test]
@@ -303,6 +335,15 @@ fn fails_after_commits(commits: &[(&str, &str)], mentions: &'static str) -> Resu
             Ok(())
         },
     )
+}
+
+/// The fixture's example, written for `range` instead of `^0.2.0`.
+fn rename_range(root: &Path, range: &str) -> Result<()> {
+    let path = root.join(EXAMPLE);
+    let text = fs::read_to_string(&path)?;
+    ensure!(text.contains("^0.2.0"), "{EXAMPLE} names no ^0.2.0");
+    fs::write(&path, text.replace("^0.2.0", range))?;
+    Ok(())
 }
 
 /// The check judges nothing: it exits 2 and says why, as with a registry it cannot reach.

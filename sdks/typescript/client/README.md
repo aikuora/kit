@@ -3,8 +3,8 @@
 `@aikuora/client`, the package a builder's app talks to a project's agents with, as the end user it
 signed in: it trades that person's ID token for a platform token, asks for tool calls, reads and
 answers the approvals of their writes, and sends messages to an agent and reads its answers as the
-model writes them. Its `@aikuora/client/react` draws, with the app's own components, what the
-platform shows a person to answer. It serves flow 1, an end user's governed write. It needs neither
+model writes them. Its `@aikuora/client/react` draws, with the app's own components, an
+agent's answers and what the platform shows a person to answer. It serves flow 1, an end user's governed write. It needs neither
 Vite nor zod, which only a project's code needs, with `@aikuora/sdk`.
 
 ```sh
@@ -85,21 +85,41 @@ the durable `answer` holds the whole text. When an `attempt_dropped` event names
 app drops the pieces it showed for that step. Leaving the loop, or aborting `signal`, closes the
 connection.
 
-An `answer` may be a screen the agent showed. Its `text` is then the whole screen as text, and `tree`,
-beside it, has the A2UI 1.0 message that draws it. So an app that only updates this package shows what
-it showed before; a `tree` this version cannot read is left out and the text stays. `tree_refused` says
-that a screen of the agent's was refused, which no app gets.
+### Screens
 
-**react** offers `<Screen answer components kinds>`, which draws an answer: its tree in the place of its
-text, or its text when it has no tree. A collection is a `table`, a record a `figure` with a `dl`, and a
-part of the project's own is drawn with the app's component of its name in `components`, which gets its
-`data`, or as a record when the app has none. `kinds` replaces how each of `text`, `value`, `group`,
-`record` and `collection` is drawn. It reads the message with code of its own (`message.ts`) and only
-the part of A2UI the engine sends: one part or one field it does not know, or a whole number past 2^53,
-whose digits JavaScript would change, makes it draw the text instead, so nothing is ever left out in
-silence. Every datum is drawn as text, nothing can be pressed, and nothing has a style.
+A screen is an answer made of tables, records and parts of the app, and not only of words. It comes as an
+`answer` event:
 
-It also offers `<Tree tree components onAct>`, which draws an interface tree, `{id, version,
+- `text` is the whole screen as text. It is always there.
+- `tree` is the same screen, for an app that draws it. Its `message` follows A2UI 1.0, a public format
+  that describes an interface as data.
+
+An app that only updates this package reads `text`, as before. A `tree` that this version cannot read is left
+out, and its text stays. The event `tree_refused` says that the engine refused a screen, which no app gets.
+
+**react** draws an answer with `<Screen answer components kinds>`. It puts the tree in the place of the text,
+and draws the text when there is no tree. What it draws by default has no style:
+
+| Part of a screen | What it is drawn as |
+|---|---|
+| `text` | A paragraph |
+| `value` | A name and its datum in a `dl`, with the values beside it |
+| `group` | A `section` |
+| `record` | A `figure` |
+| `collection` | A `table` |
+| A part of the project's own | The app's component of that name in `components`, which gets the part's `data`. A record, when the app has none |
+
+`kinds` replaces how one of the first five is drawn. What always holds:
+
+- Every datum is drawn as text, never as markup.
+- Nothing on a screen can be pressed.
+- Nothing is left out in silence. The text is drawn instead when the message has a part or a field that this
+  version does not know.
+- The same happens with a whole number past 2^53, whose digits JavaScript would change.
+
+### Trees of approvals
+
+**react** also offers `<Tree tree components onAct>`, which draws an interface tree, `{id, version,
 root}`, such as the exact effect of a write that waits for its person. Each node has an id, may have
 children, and is of one kind: `effect` (the tool, its connector and host, the method, the path, and
 whether it writes), `fact` (its name, where it travels, `in`, and its value, any JSON value), `text`

@@ -44,11 +44,12 @@ and optionally `reasoning` (`low`, `medium` or `high`) and `output`, the most to
 (8,192 when left out). **agent** takes a name, a description, its instructions, its model and the
 tools it offers, each as the declared object, and optionally `scripts`, whether its model may write
 Python scripts that call those tools (it may not when left out), so a reference to anything
-undeclared, or to a name, does not type-check; and `components`, the parts of the app's it may show.
-**component** takes a name, what it is for, and its data as a `z.object`, written as the JSON Schema the
-engine checks: as it reaches the app, so a field with a default is always there, and without the
-patterns of `zod`'s own that look ahead, which the engine refuses, where the format beside them says
-the same. **project** lists the tools and the agents; a connector is deployed when a
+undeclared, or to a name, does not type-check. Its `components` are the parts of the app that it may show.
+**component** declares one of those parts. It takes a name, what the part is for, and its data as a
+`z.object`. The manifest writes the data as the JSON Schema that the engine checks. The schema describes
+the data as the app gets it, so a field with a default is always there. The engine refuses a pattern that
+looks ahead. `zod` writes some beside a format that says the same, and the manifest keeps only the format.
+**project** lists the tools and the agents; a connector is deployed when a
 listed tool uses it, a model or a component when a listed agent has it, and a provider when such a model runs
 on it. The manifest writes each tool's input as JSON Schema (Draft 2020-12), with `toJSONSchema`
 from `zod/mini`, as the model writes it, so a field with a default may be left out; it refuses two

@@ -332,12 +332,10 @@ fn waiting(tree: &Tree) -> String {
     text
 }
 
-/// How `what`, a tool or a script, ended.
+/// How a tool or a script ended, which `event` tells.
 fn result(event: &Event, ended: &Ended) -> String {
-    let what = match event {
-        Event::ScriptEnded(_) => "script",
-        _ => "tool",
-    };
+    let script = matches!(event, Event::ScriptEnded(_));
+    let what = if script { "script" } else { "tool" };
     let state = &ended.state;
     match (&ended.output, &ended.error) {
         (_, Some(error)) => format!("{what} {state}{}\n", failure(error)),

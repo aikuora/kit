@@ -7,7 +7,7 @@
     "dev": "node server.ts"
   },
   "dependencies": {
-    "@aikuora/client": ">=0.2.0 <1.0.0",
+    "@aikuora/client": ">=0.3.0 <1.0.0",
     "oauth4webapi": "3.8.9",
     "react": "19.3.1",
     "react-dom": "19.3.1"

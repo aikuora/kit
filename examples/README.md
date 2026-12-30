@@ -28,8 +28,8 @@ An example is never tagged, released or published. Its `aikuora/package.json` ca
 raised when the example, one of its apps or its test system gains or loses something. Each `package.json`, the
 `aikuora/` folder's and each app's, names the range it is written for of each package it uses:
 `@aikuora/sdk` `^0` in both, and `@aikuora/client` `^0` in the notes web app. `^0` takes every version before 1.0.0, so a fresh
-copy installs the newest one published, before a release and after it. `^0.1.0` would stay on 0.1 once 0.2.0 is out, and
-`^0.2.0` would install nothing until then. Until a release is published, a copy gets the packages as they were before it, so
+copy always installs, before a release and after it. For a day after a release pnpm may still give the version before. `^0.1.0` would stay on 0.1 once 0.2.0 is out, and
+`^0.2.0` would install nothing until then. Until then a copy gets the packages as they were before the release, so
 an example must still start with them. A builder's lockfile keeps the version they started with; without one, an install may
 take a later 0.x that changes how something is written. `published` in [docs/checks.md](../docs/checks.md) refuses a range
 that leaves the next release out. In this

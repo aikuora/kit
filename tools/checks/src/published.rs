@@ -170,7 +170,8 @@ fn unmet(package: &str, range: &str, next: Option<Version>) -> Result<Option<Str
     Ok(match (published, coming, next) {
         (true, None | Some((_, true)), _) => None,
         (true, Some((next, false)), _) => Some(format!(
-            "`{range}` leaves out the next release of {package}, {next}: name a range that takes it too, such as `^0`"
+            "`{range}` leaves out the next release of {package}, {next}: name a range that takes it too, such as `{}`",
+            next.whole_major()
         )),
         (false, _, Some(next)) => Some(format!(
             "no published version of {package} satisfies `{range}`, nor does its next release, {next}"

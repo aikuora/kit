@@ -222,6 +222,9 @@ tasks:
     inputs:
       - 'examples/*/aikuora/package.json'
       - 'examples/*/apps/*/package.json'
+      # A commit here makes the next release, which a range may leave out.
+      - 'sdks/typescript/{sdk,client}/**/*'
+      - '!sdks/typescript/*/src/generated/**/*'
       - 'release-please-config.json'
       - '.release-please-manifest.json'
       - '@group(checks)'

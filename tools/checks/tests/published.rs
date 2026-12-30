@@ -124,7 +124,9 @@ fn fails_when_the_next_release_leaves_a_published_range_behind() -> Result<()> {
             rule: CHECK,
             path: Some(EXAMPLE),
             line: None,
-            mentions: Some("`^0.1.0` leaves out the next release of @aikuora/sdk, 0.2.0"),
+            mentions: Some(
+                "`^0.1.0` leaves out the next release of @aikuora/sdk, 0.2.0: name a range that takes it too, such as `^0`",
+            ),
         },
         |root| {
             rename_range(root, "^0.1.0")?;

@@ -1,12 +1,14 @@
 //! What a run does with the project's code: deploys it at the start and on every save, connects what
 //! it declares, and shows what it may newly do.
 
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use super::super::adapters::files::files;
 use super::super::adapters::manifest::declared;
+use super::super::adapters::pnpm_builder::PnpmBuilder;
 use super::super::domain::{
-    Asked, ConnectorGoes, Declared, Deploy, News, Question, Routes, TEST_KEY, blamed, tail,
+    Asked, ConnectorGoes, Declared, Deploy, Files, News, Question, Routes, TEST_KEY, blamed, tail,
 };
 use super::Run;
 use crate::deploy::{self, BUNDLE, Change, PlatformApi, Pnpm, Sleep};
@@ -23,7 +25,10 @@ impl Run<'_> {
         self.front.tell(&News::Deploy(Deploy::Started));
         // Taken before the build reads them, so what is saved from now on is deployed after it.
         self.watch.deployed(files(&self.local.project));
-        let deployed = self.build().await;
+        let installed = OnceLock::new();
+        let deployed = self.build(&installed).await;
+        self.watch
+            .installed(installed.into_inner().unwrap_or_default());
         let deployed = deployed.unwrap_or_else(|failed| (failed, None));
         self.front.tell(&News::Deploy(deployed.0));
         let Some(declared) = deployed.1 else {
@@ -37,10 +42,16 @@ impl Run<'_> {
     }
 
     /// Builds the project and sends it to the engine; how that ended, with what the version declares
-    /// when it runs.
-    async fn build(&self) -> Result<(Deploy, Option<Declared>), Deploy> {
+    /// when it runs. What its install wrote goes to `installed`.
+    async fn build(
+        &self,
+        installed: &OnceLock<Files>,
+    ) -> Result<(Deploy, Option<Declared>), Deploy> {
         let ports = deploy::Ports {
-            builder: Pnpm::new("pnpm").quiet(self.local.transcript_path()),
+            builder: PnpmBuilder {
+                pnpm: Pnpm::new("pnpm").quiet(self.local.transcript_path()),
+                installed,
+            },
             platform: PlatformApi::new(self.reached.platform.clone()),
             files: LocalFiles,
             pause: Sleep(BUILD_POLL),

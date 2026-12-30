@@ -168,11 +168,12 @@ The first start makes a project governed by the local issuer's one person, `deve
 signs in with no password, and adds the terminal as an app of the project. A start that was cut
 short goes on where it stopped. Each start then deploys. The bundle's own manifest, read with
 Node, names its agents and connectors. What the version may newly do is then shown and asked
-about: `y` approves, anything but `y`, `yes`, `n`, `no` or nothing asks again, and `/approve` shows it
-again after a no. A few times a second it compares the project's files with those last deployed, by
-their size and time, and deploys them once they stop changing; its apps, its test systems, the
-lockfile and what starts with a dot are no part of that. A version that does not build changes
-nothing.
+about: `y` approves, anything but `y`, `yes`, `n`, `no` or nothing asks again, and `/approve` shows
+it again after a no. A few times a second it compares the project's files with those last deployed,
+by their size and time, and deploys them once they stop changing; its apps, its test systems, the
+lockfile and what starts with a dot are no part of that. What its own install writes in
+`pnpm-workspace.yaml`, as when pnpm takes a package of less than a day, deploys nothing; what a
+person writes there does. A version that does not build changes nothing.
 
 Nothing leaves this machine until the developer sets a key. A connector's calls go where `--connect`
 says; else, once its key is set, to the host it declares; else to the project's own test system for

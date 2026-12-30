@@ -1,5 +1,5 @@
 //! `aikuora dev --stdio` before its engine is up, with a `docker` that never answers: a program that
-//! stops it, that is gone or that never reads is obeyed at once.
+//! stops it, that is gone or that never reads is obeyed at once, and is told why it cannot start.
 #![cfg(unix)]
 
 use std::io::{Read, Write};
@@ -84,6 +84,22 @@ fn a_run_stops_while_docker_does_not_answer() -> Result<()> {
     assert_eq!(said[2]["id"], 2);
     assert!(said[2].get("result").is_some(), "{said:?}");
     assert_eq!(said.len(), 3);
+    Ok(())
+}
+
+#[test]
+fn a_program_that_speaks_no_version_and_is_gone_is_told_first() -> Result<()> {
+    let folder = Folder::of("version")?;
+    // It would be lost only when the run ends before its last message is written.
+    for _ in 0..20 {
+        let mut child = run(&folder.0)?;
+        let mut input = child.stdin.take().context("no pipe")?;
+        writeln!(input, "{}", START.replace("[1]", "[2]"))?;
+        drop(input);
+        let said = child.wait_with_output()?.stdout;
+        let said: Value = serde_json::from_slice(&said)?;
+        assert_eq!(said["error"]["code"], -32001);
+    }
     Ok(())
 }
 

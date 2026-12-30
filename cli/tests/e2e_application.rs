@@ -301,8 +301,9 @@ fn a_save_that_does_not_build_names_its_file(project: &Project, run: &mut Run) -
 /// Once its key is entered, a connector's calls go to its real host, the one that waits too; what the engine printed until
 /// then.
 fn a_key_is_entered(project: &Project, run: &mut Run) -> Result<String> {
-    // A key in the place of the name is not said back.
+    // A key in the place of a name is not said back.
     run.refused("key", &json!({"name": KEY, "key": KEY}), -32000)?;
+    run.refused("say", &json!({"text": "hello", "agent": KEY}), -32000)?;
     let shown = run.write("more")?;
     let before = run.read;
     let goes = run.result("key", &json!({"name": "notes", "key": KEY}))?;

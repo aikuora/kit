@@ -49,6 +49,8 @@ pub async fn dev_for_application(
 ) -> anyhow::Result<()> {
     let mut front = Front::application();
     if !front.agreed().await {
+        // Why they did not agree may not be written yet.
+        front.end(&Ok(()));
         return Ok(());
     }
     let checked = tokio::select! {

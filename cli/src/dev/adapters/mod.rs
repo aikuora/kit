@@ -7,6 +7,7 @@ pub mod issuer;
 pub mod manifest;
 pub mod operator;
 pub mod outbox;
+pub mod pnpm_builder;
 pub mod programs;
 pub mod terminal;
 pub mod transcript;

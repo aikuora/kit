@@ -33,26 +33,30 @@ pub fn turned(list: &List, out: &[String], places: Vec<usize>) -> Vec<String> {
     calls.map(|(_, listed)| listed.id.clone()).collect()
 }
 
-/// The question of `list`, which says how many calls would leave and which would not.
+/// The question of `list`, which says how many calls would leave and which would not, and which list it
+/// is when others were shown after it.
 pub fn prompt(list: &List, out: &[String]) -> String {
     let count = list.calls.len();
     let left = count.saturating_sub(out.len());
+    let mut these = if count == 1 {
+        "this call".to_owned()
+    } else {
+        format!("these {count} calls")
+    };
+    if list.of > 1 {
+        these = format!("{these} of list {} of {}", list.number, list.of);
+    }
     if out.is_empty() {
-        let these = if count == 1 {
-            "this call".to_owned()
-        } else {
-            format!("these {count} calls")
-        };
         return format!("Approve {these}? A number, such as 2 or 5-7, takes calls out. [y/N] ");
     }
-    let without = spans(list, out);
     if left == 0 {
         return format!(
-            "Every call is out, so none is sent. A number puts one back; Enter rejects them all ({without} out). "
+            "None of {these} is left, so nothing is sent. A number puts one back; Enter rejects. "
         );
     }
+    let without = spans(list, out);
     format!(
-        "Approve {left} of these {count} calls, without {without}? A number takes one out or puts it back. [y/N] "
+        "Approve {left} of {these}, without {without}? A number takes one out or puts it back. [y/N] "
     )
 }
 
@@ -148,8 +152,11 @@ mod tests {
         let out = turned(&list, &out, vec![6, 1, 1]);
         assert_eq!(out, ids(&[1, 2, 5, 7]));
         let all = turned(&list, &[], (1..=7).collect());
-        assert!(prompt(&list, &all).starts_with("Every call is out"));
+        assert!(prompt(&list, &all).starts_with("None of these 7 calls is left, "));
         assert!(prompt(&list, &[]).starts_with("Approve these 7 calls? "));
+        let mut second = list;
+        (second.number, second.of) = (2, 3);
+        assert!(prompt(&second, &[]).starts_with("Approve these 7 calls of list 2 of 3? "));
     }
 
     #[test]

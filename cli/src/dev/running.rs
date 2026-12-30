@@ -172,6 +172,8 @@ struct Run<'a> {
     left: BTreeSet<String>,
     /// The last thing that failed while reading sessions, so it is said once.
     failing: Option<String>,
+    /// Why what may still be leaving could not be known, told once.
+    untraced: Option<String>,
     /// The keys that are being entered, each with the request it answers, one after another.
     keys: JoinSet<(Id, anyhow::Result<String>)>,
     entering: Arc<Mutex<()>>,
@@ -198,6 +200,7 @@ impl<'a> Run<'a> {
             agent: None,
             left: BTreeSet::new(),
             failing: None,
+            untraced: None,
             keys: JoinSet::new(),
             entering: Arc::default(),
         }

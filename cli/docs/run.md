@@ -86,8 +86,8 @@ Approve 2 of these 3 calls, without 2? A number takes one out or puts it back. [
 - `n`, or only Enter, rejects them all, and the script ends.
 
 When the calls do not fit in one list, there are several, such as `list 1 of 3`. Each one has its own
-question. The calls of a list leave as soon as you approve it, even while another list waits. Reject one,
-and the lists that still wait are cancelled too.
+question, which says its number. The calls of a list leave as soon as you approve it, even while another
+list waits. Reject one, and the lists that still wait are cancelled too.
 
 **Only a person should answer.** With no terminal, or when a coding agent says it started the run, the
 question waits and nothing is sent.

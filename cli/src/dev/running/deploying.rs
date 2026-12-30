@@ -125,19 +125,39 @@ impl Run<'_> {
     }
 
     /// Whether a call a person approved may still be leaving, which outlives the turn that asked for it
-    /// when a no to another list ended its script. One that cannot be known is taken to be.
+    /// when a no to another list ended its script. While that cannot be known, it is taken to be, and why
+    /// is told once.
     async fn calling(&mut self) -> bool {
-        let mut sessions = std::mem::take(&mut self.local.state.leaving);
-        // What waits in an app may have been approved there since it was last read.
-        sessions.extend(self.following.open());
+        let read = self.read_leaving().await.map_err(|error| error.to_string());
+        let untraced = read.err();
+        if let Some(reason) = &untraced
+            && self.untraced != untraced
+        {
+            let reason = reason.clone();
+            self.front.tell(&News::Trouble { reason });
+        }
+        let calling = untraced.is_some() || !self.local.state.leaving.is_empty();
+        self.untraced = untraced;
+        calling
+    }
+
+    /// Leaves in `leaving` only the sessions with a call that runs or is about to. It looks too at those
+    /// that waited in an app, and those the feed named since it was last read, as during a build: a person
+    /// may have approved there.
+    async fn read_leaving(&mut self) -> anyhow::Result<()> {
         let operator = self.reached.operator();
-        for session in sessions {
-            let calling = operator.calling(&self.reached.project, &session).await;
-            if calling.unwrap_or(true) {
-                self.local.state.leaving.insert(session);
+        let project = &self.reached.project;
+        let state = &mut self.local.state;
+        let (named, _) = operator.named(project, state.feed).await?;
+        state.leaving.extend(named);
+        state.leaving.extend(state.waits.keys().cloned());
+        state.leaving.extend(self.following.open());
+        for session in state.leaving.clone() {
+            if !operator.calling(project, &session).await? {
+                state.leaving.remove(&session);
             }
         }
-        !self.local.state.leaving.is_empty()
+        Ok(())
     }
 
     /// Deploys the project when it was saved, and otherwise connects what was added, or what a run

@@ -149,6 +149,31 @@ mod tests {
 
     use super::*;
 
+    const OPERATION: &str = include_str!("../../../../contracts/engine/operation.openapi.json");
+
+    /// A field with another name would read as absent, so as if nothing were leaving.
+    #[test]
+    fn a_trace_is_read_as_the_contract_writes_it() {
+        let document: serde_json::Value = serde_json::from_str(OPERATION).unwrap();
+        let example = &document["components"]["schemas"]["SessionTrace"]["examples"][0];
+        let text = example.to_string();
+        let trace = |text: &str| serde_json::from_str::<TraceBody>(text).unwrap();
+        assert!(!trace(&text).calling());
+        let step = &example["turns"][0]["steps"][0];
+        assert_eq!(step["run_state"], "succeeded");
+        assert_eq!(step["calls"][0]["state"], "succeeded");
+        for (from, to) in [
+            (r#""run_state":"succeeded""#, r#""run_state":"queued""#),
+            (
+                r#","state":"succeeded","tool":"list_notes""#,
+                r#","state":"running","tool":"list_notes""#,
+            ),
+        ] {
+            assert!(text.contains(from), "{text}");
+            assert!(trace(&text.replace(from, to)).calling(), "{to}");
+        }
+    }
+
     #[test]
     fn a_call_that_leaves_after_its_script_ended_is_still_seen() {
         let trace = |run_state: &str, calls: Option<[&str; 2]>| -> TraceBody {

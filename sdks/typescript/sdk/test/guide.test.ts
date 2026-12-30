@@ -68,6 +68,12 @@ const ENGINE = new Set([
   "too_many_answers",
   "too_many_tool_calls",
   "not_offered",
+  "script_failed",
+  "diverged",
+  "engine_changed",
+  " and its tool ",
+  " is a word Python reserves",
+  "run_script",
 ]);
 
 const folders: string[] = [];
@@ -136,7 +142,9 @@ describe("the examples", () => {
         },
       ],
       tools: [{ name: "add_event" }, { name: "list_events" }],
-      agents: [{ name: "planner", model: "standard", tools: ["add_event", "list_events"] }],
+      agents: [
+        { name: "planner", model: "standard", tools: ["add_event", "list_events"], scripts: true },
+      ],
     });
   });
 

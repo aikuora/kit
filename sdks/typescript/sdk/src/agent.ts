@@ -17,6 +17,8 @@ export interface AgentDeclaration {
   readonly instructions: string;
   readonly model: Model;
   readonly tools: readonly Tool[];
+  /** Whether the model may write Python scripts that call those tools; it may not by default. */
+  readonly scripts?: boolean;
 }
 
 /** A declared agent, ready to be listed in a project. */
@@ -26,6 +28,7 @@ export interface Agent {
   readonly instructions: string;
   readonly model: Model;
   readonly tools: readonly Tool[];
+  readonly scripts: boolean | undefined;
 }
 
 /** Declares an agent. Its fields are read only when the platform asks for the manifest. */
@@ -45,6 +48,9 @@ export function agent(declaration: AgentDeclaration): Agent {
     },
     get tools() {
       return declaration.tools;
+    },
+    get scripts() {
+      return declaration.scripts;
     },
   });
 }
@@ -80,8 +86,9 @@ export function agentsManifest(
       }
       return offered.name;
     });
-    const manifest = { name: each.name, description: each.description };
-    return { ...manifest, instructions: each.instructions, model: used.name, tools };
+    const { name, description, instructions, scripts } = each;
+    const manifest = { name, description, instructions, model: used.name, tools };
+    return scripts === undefined ? manifest : { ...manifest, scripts };
   });
   return {
     providers: providers.map((each) => ({ name: each.name, kind: each.kind })),

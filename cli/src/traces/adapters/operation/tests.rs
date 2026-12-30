@@ -88,7 +88,10 @@ async fn the_sessions_and_a_trace_read_what_the_contract_answers() {
     let id = SessionId::parse(SESSION).unwrap();
     let trace = api.trace(&operator, PROJECT, &id).await.unwrap();
     assert_eq!(trace.session.id, SESSION);
-    assert_eq!(trace.turns[0].steps[0].tool.as_deref(), Some("add_note"));
+    let script = &trace.turns[0].steps[0];
+    assert_eq!(script.tool.as_deref(), Some("run_script"));
+    let calls = script.calls.as_deref().unwrap_or_default();
+    assert_eq!(calls[0].tool, "list_notes");
 }
 
 #[tokio::test]

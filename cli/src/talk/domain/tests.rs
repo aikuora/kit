@@ -120,6 +120,29 @@ fn every_part_of_a_run_is_shown() {
     }
 }
 
+/// A script is shown whole and set in, so no line of it reads as one of the run's own.
+#[test]
+fn a_script_is_shown_whole_with_how_it_ended() {
+    for (value, said) in [
+        (
+            json!({"type": "script", "tool_call_id": "1", "text": "rows = list_records()\nwaits: int = 1\nlen(rows)"}),
+            "script:\n       rows = list_records()\n       waits: int = 1\n       len(rows)\n",
+        ),
+        (
+            json!({"type": "script_ended", "tool_call_id": "1", "state": "succeeded",
+                "output": {"value": 3, "printed": ""}}),
+            "script succeeded: {\"printed\":\"\",\"value\":3}\n",
+        ),
+        (
+            json!({"type": "script_ended", "tool_call_id": "1", "state": "failed",
+                "error": {"code": "script_failed", "parameters": {"line": 2}}}),
+            "script failed: script_failed {\"line\":2}\n",
+        ),
+    ] {
+        assert_eq!(shown(&event(value)), said);
+    }
+}
+
 #[test]
 fn the_contracts_own_events_are_read() {
     let platform = include_str!("../../../../contracts/engine/platform.openapi.json");
@@ -130,5 +153,11 @@ fn the_contracts_own_events_are_read() {
     for each in events {
         let kept: Kept = serde_json::from_value(each.clone()).unwrap();
         assert_ne!(kept.event, Event::Unknown, "{each}");
+    }
+    let kinds = &platform["components"]["schemas"]["SessionEventKind"]["examples"];
+    let kinds = kinds.as_array().unwrap();
+    assert_ne!(kinds.len(), 0);
+    for each in kinds {
+        assert_ne!(event(each.clone()), Event::Unknown, "{each}");
     }
 }

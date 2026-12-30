@@ -74,8 +74,9 @@ contract, or over 1 MiB, an `UnexpectedAnswer`, on every route. `stream(session,
 }?)` is an async iterator over the session's stream from after the event `after`: each live piece of
 text (`type: "text"`, with the session step whose attempt wrote it) and each durable event (`type:
 "event"`, `{seq, turn, at, event}`), each checked to be of a kind the platform API names with every
-field that kind requires, a `tool_waiting` with the interface tree its approval is shown in, each
-node of it of a kind the platform API names with its fields; any other is left out. When the
+field that kind requires, among them `script`, a script the agent wrote with its whole text, and
+`script_ended`, how it ended with its output or its error, a `tool_waiting` with the interface tree
+its approval is shown in, each node of it of a kind the platform API names with its fields; any other is left out. When the
 connection drops or the platform ends it, it connects again after 1 second (`reconnectMs`), doubling
 up to 30 seconds while it fails, with `Last-Event-ID` set to the last event it gave, and never gives
 an event at or before that one again; a refusal on reconnecting other than 408 or 429, such as a

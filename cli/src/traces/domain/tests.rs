@@ -35,6 +35,7 @@ fn model_step() -> TraceStep {
         tool: None,
         run_state: None,
         error_code: None,
+        calls: None,
     }
 }
 
@@ -52,6 +53,7 @@ fn tool_step() -> TraceStep {
         tool: Some("add_note".to_owned()),
         run_state: Some("waiting".to_owned()),
         error_code: None,
+        calls: None,
     }
 }
 
@@ -115,6 +117,38 @@ fn a_trace_shows_each_step_with_its_tokens_in_their_order_and_no_content() {
          t1/a1/1 model answered, started 2026-12-21T10:00:01Z, 1830 ms; provider anthropic (anthropic); model claude-opus-5-5; tokens input 812, output 64, cache_read 700, reasoning 20; finish tool_calls\n  \
          t1/a1/c1 tool waiting, started 2026-12-21T10:00:03Z, not ended; tool add_note; run waiting\n"
     );
+}
+
+#[test]
+fn a_script_shows_each_tool_it_called_below_it() {
+    let call = |tool: &str, state: &str, duration_ms| ScriptCall {
+        tool: tool.to_owned(),
+        state: state.to_owned(),
+        start: "2026-12-21T10:00:04Z".to_owned(),
+        duration_ms,
+    };
+    let mut script = tool_step();
+    script.tool = Some("run_script".to_owned());
+    script.calls = Some(vec![
+        call("list_notes", "succeeded", Some(95)),
+        call("add_note", "waiting", None),
+    ]);
+    let trace = SessionTrace {
+        session: summary(
+            "2c9d4e1f-7a3b-4c5d-8e6f-1a2b3c4d5e6f",
+            "assistant",
+            "waiting",
+        ),
+        turns: vec![TurnTrace {
+            turn: 1,
+            steps: vec![script],
+        }],
+    };
+    let text = traced(&trace);
+    let below = "tool run_script; run waiting\n    \
+         called list_notes: succeeded, started 2026-12-21T10:00:04Z, 95 ms\n    \
+         called add_note: waiting, started 2026-12-21T10:00:04Z, not ended\n";
+    assert!(text.ends_with(below), "{text}");
 }
 
 #[test]

@@ -1,9 +1,9 @@
 {
-  "version": "0.2.1",
+  "version": "0.3.0",
   "images": {
     "conductor": {
       "image": "ghcr.io/aikuora/engine-conductor",
-      "digest": "sha256:cabe3670d6528b13881262e1951c6c42aa0c3fbeae25286f7fae0f5d8d772aad",
+      "digest": "sha256:7884db58362541fc71c9b681e44f7e6dc252e37a159c8249870c7a4ecfd01cf6",
       "platforms": [
         "linux/amd64",
         "linux/arm64"
@@ -12,7 +12,7 @@
     },
     "vault": {
       "image": "ghcr.io/aikuora/engine-vault",
-      "digest": "sha256:40d8fd79575960076bc3225823cd78622c53aac4400b8dcda03aa815624023b7",
+      "digest": "sha256:bc81660f8535321944e8007d4030bd24fe4420a307dc94635217e0d8e51f6af0",
       "platforms": [
         "linux/amd64",
         "linux/arm64"
@@ -21,7 +21,7 @@
     },
     "egress": {
       "image": "ghcr.io/aikuora/engine-egress",
-      "digest": "sha256:2096db5d28a1881ff3a1ba765b3ef3971a909de9b8635bd49842df00a3eb9df2",
+      "digest": "sha256:2c4d2b2cedbbb3478e76d3fa17c50618b3240e29848f6877611b5f67b4ad4c3b",
       "platforms": [
         "linux/amd64",
         "linux/arm64"
@@ -30,7 +30,7 @@
     },
     "sandbox": {
       "image": "ghcr.io/aikuora/engine-sandbox",
-      "digest": "sha256:b5e01ee2d3fd101d84a4bd6f83e46145cd950208bda606829fe3518e62872a9f",
+      "digest": "sha256:1cae96e9cc7296724b7460dff7e15d19853881aa554bbd51418b59e368aabbd8",
       "platforms": [
         "linux/amd64",
         "linux/arm64"
@@ -39,7 +39,7 @@
     },
     "model": {
       "image": "ghcr.io/aikuora/engine-dev-model",
-      "digest": "sha256:1a2791d67b13546ec8a4c19d14a4b55deaecff0f8903d26bc8a3b97c382b200e",
+      "digest": "sha256:23fc44bdd84454b3fa0aeaf7580d5576fce48b1036655db61fb59876a3c6e381",
       "platforms": [
         "linux/amd64",
         "linux/arm64"
@@ -48,7 +48,7 @@
     },
     "issuer": {
       "image": "ghcr.io/aikuora/engine-dev-issuer",
-      "digest": "sha256:3fcad0e9d750912c71198a6a510403b64f77dc51908aa1230b0185245b156ba0",
+      "digest": "sha256:5513b70fafcf7240455bfa5b20598c41e29a9fc46c3e3aa09f355d79ede343cd",
       "platforms": [
         "linux/amd64",
         "linux/arm64"
@@ -57,7 +57,7 @@
     },
     "keys": {
       "image": "ghcr.io/aikuora/engine-dev-keys",
-      "digest": "sha256:f93df82299fa8624963a3c45d94c52a03cf53a9868dd8e2e8df1a5ea89f71134",
+      "digest": "sha256:e8b8c484cfd3837fdc55bcb16bad62018aa0770fc02d24c740826e92d4c56afc",
       "platforms": [
         "linux/amd64",
         "linux/arm64"
@@ -66,7 +66,7 @@
     },
     "standin": {
       "image": "ghcr.io/aikuora/engine-dev-standin",
-      "digest": "sha256:b2ce29f37854e4735f96474cc2c896b9a9b8b1d9e7c6cdc271d496042958454b",
+      "digest": "sha256:89c27799ae671ccdbe0942fb9082fb14e86bf82321ac56259be697b82668c12b",
       "platforms": [
         "linux/amd64",
         "linux/arm64"

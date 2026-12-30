@@ -90,7 +90,11 @@ impl Run<'_> {
     /// answered in the app.
     fn show(&mut self, session: &str, kept: &Kept) {
         let text = shown(&kept.event);
-        if matches!(kept.event, Event::ToolResult { .. }) && self.waiting.settled(session) {
+        let ended = matches!(
+            kept.event,
+            Event::ToolResult { .. } | Event::ScriptEnded { .. }
+        );
+        if ended && self.waiting.settled(session) {
             self.ask_calls_again();
         }
         if self.session() != Some(session) {

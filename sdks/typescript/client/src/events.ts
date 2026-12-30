@@ -36,7 +36,7 @@ export function oneOf<T extends string>(
 
 // Every value of each enumeration, so a value the contract adds fails to type-check here until
 // it is read.
-const STATES: { readonly [S in Of<"tool_result">["state"]]: true } = {
+const STATES: { readonly [S in Of<"tool_result" | "script_ended">["state"]]: true } = {
   succeeded: true,
   failed: true,
 };
@@ -120,8 +120,11 @@ function isFailure(value: unknown): value is ToolFailure {
   return isFields(value) && typeof value.code === "string" && Object.hasOwn(value, "parameters");
 }
 
-/** A tool's result, its `error` and `output` kept only when it has them. */
-function toolResult(fields: Fields): Of<"tool_result"> | undefined {
+/** How a call or a script ended, its `error` and `output` kept only when it has them. */
+function ended<K extends "tool_result" | "script_ended">(
+  type: K,
+  fields: Fields,
+): (Omit<Of<"tool_result">, "type"> & { type: K }) | undefined {
   const { tool_call_id, state, error, output } = fields;
   if (typeof tool_call_id !== "string" || !oneOf(STATES, state)) {
     return undefined;
@@ -130,7 +133,7 @@ function toolResult(fields: Fields): Of<"tool_result"> | undefined {
     return undefined;
   }
   return {
-    type: "tool_result",
+    type,
     tool_call_id,
     state,
     ...(error === undefined ? {} : { error }),
@@ -177,7 +180,12 @@ const KINDS: { readonly [K in Kind]: (fields: Fields) => Of<K> | undefined } = {
       ? { type: "tool_waiting", tool_call_id, approval_id, tree: shown }
       : undefined;
   },
-  tool_result: toolResult,
+  tool_result: (fields) => ended("tool_result", fields),
+  script: ({ tool_call_id, text }) =>
+    typeof tool_call_id === "string" && typeof text === "string"
+      ? { type: "script", tool_call_id, text }
+      : undefined,
+  script_ended: (fields) => ended("script_ended", fields),
   turn_ended: turnEnded,
 };
 

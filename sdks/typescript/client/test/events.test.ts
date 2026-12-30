@@ -70,6 +70,13 @@ const KINDS = {
     state: "failed",
     error: { code: "no_grant", parameters: { tool: "add_note" } },
   },
+  script: { type: "script", tool_call_id: "t1/a1/c2", text: 'len(list_notes(folder="home"))' },
+  script_ended: {
+    type: "script_ended",
+    tool_call_id: "t1/a1/c2",
+    state: "succeeded",
+    output: { value: 3, printed: "" },
+  },
   turn_ended: { type: "turn_ended", reason: "provider_failed", code: "rate_limited" },
 } satisfies { [K in SessionEventKind["type"]]: Extract<SessionEventKind, { type: K }> };
 
@@ -81,6 +88,8 @@ const REQUIRED: { [K in keyof typeof KINDS]: keyof (typeof KINDS)[K] } = {
   tool_call: "input",
   tool_waiting: "approval_id",
   tool_result: "state",
+  script: "text",
+  script_ended: "state",
   turn_ended: "reason",
 };
 
@@ -125,11 +134,13 @@ describe("the stream's durable events", () => {
       kept(1, { type: "tool_result", tool_call_id: "t1/a1/c1", state: "succeeded", output: null }),
       kept(2, { type: "tool_result", tool_call_id: "t1/a1/c2", state: "failed", error: null }),
       kept(3, { type: "turn_ended", reason: "answered", code: null }),
+      kept(4, { type: "script_ended", tool_call_id: "t1/a1/c3", state: "failed", error: null }),
     ]);
     expect(given.map((each) => each.type === "event" && each.event.event)).toStrictEqual([
       { type: "tool_result", tool_call_id: "t1/a1/c1", state: "succeeded", output: null },
       { type: "tool_result", tool_call_id: "t1/a1/c2", state: "failed", error: null },
       { type: "turn_ended", reason: "answered", code: null },
+      { type: "script_ended", tool_call_id: "t1/a1/c3", state: "failed", error: null },
     ]);
   });
 
@@ -156,9 +167,11 @@ describe("the stream's durable events", () => {
       kept(3, { ...KINDS.tool_result, error: { code: "no_grant" } }),
       kept(4, { ...KINDS.turn_ended, reason: "bored" }),
       kept(5, { ...KINDS.turn_ended, code: 7 }),
-      kept(6, KINDS.message),
+      kept(6, { ...KINDS.script, text: ["len(notes)"] }),
+      kept(7, { ...KINDS.script_ended, state: "waiting" }),
+      kept(8, KINDS.message),
     ]);
-    expect(shown(given)).toEqual(["6 message"]);
+    expect(shown(given)).toEqual(["8 message"]);
   });
 
   test("leaves out a tool_waiting whose tree lacks a field or holds a node of a kind it does not know", async () => {

@@ -128,7 +128,7 @@ describe("DocsLayout", () => {
     await userEvent.click(
       host.querySelector("nav[aria-label='Documentation'] a[href='/theming/']") as HTMLElement,
     );
-    expect(host.querySelector("main h1")?.textContent).toBe("Theming page");
+    await expect.poll(() => host.querySelector("main h1")?.textContent).toBe("Theming page");
     expect(host.querySelector("[data-ui-theme]")?.getAttribute("data-ui-mode")).toBe("light");
   });
 
@@ -174,7 +174,7 @@ describe("DocsLayout", () => {
     await userEvent.click(
       host.querySelector("nav[aria-label='Documentation'] a[href='/theming/']") as HTMLElement,
     );
-    expect(host.querySelector("main h1")?.textContent).toBe("Theming page");
+    await expect.poll(() => host.querySelector("main h1")?.textContent).toBe("Theming page");
     await expect.poll(() => button.getAttribute("aria-expanded")).toBe("false");
   });
 
@@ -201,7 +201,7 @@ describe("the search", () => {
     before.focus();
     await userEvent.keyboard("{Control>}k{/Control}");
     await expect.poll(dialog).not.toBeNull();
-    expect(document.activeElement?.getAttribute("role")).toBe("combobox");
+    await expect.poll(() => document.activeElement?.getAttribute("role")).toBe("combobox");
     const options = () =>
       [...document.querySelectorAll("[role=option]")].map((node) => node.textContent);
     expect(options()).toEqual(["Start", "Theming"]);
@@ -330,6 +330,7 @@ describe("the examples' theme and accent", () => {
     [...host.querySelectorAll<HTMLElement>("header button")].find((node) =>
       node.textContent?.startsWith("Theme and accent"),
     )!;
+  const menu = () => document.querySelector("[role=menu]");
   const item = (name: string) =>
     [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")].find(
       (node) => node.textContent === name,
@@ -345,12 +346,14 @@ describe("the examples' theme and accent", () => {
   it("is chosen from the header's menu, applies to the examples, and is kept for the next visit", async () => {
     let host = await drawAt("/");
     await userEvent.click(trigger(host));
-    await expect.poll(() => document.querySelector("[role=menu]")).not.toBeNull();
+    await expect.poll(menu).not.toBeNull();
     await userEvent.click(item("Neutral"));
     await expect
       .poll(() => host.querySelector("output")?.getAttribute("data-theme"))
       .toBe("neutral");
+    await expect.poll(menu).toBeNull();
     await userEvent.click(trigger(host));
+    await expect.poll(menu).not.toBeNull();
     await userEvent.click(item("Cobalt blue"));
     await expect.poll(() => host.querySelector("output")?.textContent).toBe("oklch(0.56 0.2 262)");
     expect(JSON.parse(localStorage.getItem("aikuora-docs-preview") ?? "null")).toEqual({

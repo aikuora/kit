@@ -8,6 +8,8 @@ import tailwind from "@tailwindcss/vite";
 import type { Plugin } from "vite-plus";
 import { playwright } from "vite-plus/test/browser-playwright";
 
+import { WAITS } from "./src/testing/waits.ts";
+
 // Only the stylesheet leaves this build; tsc writes the package's code.
 const stylesheetOnly: Plugin = {
   name: "stylesheet-only",
@@ -58,6 +60,7 @@ export default {
     ],
   },
   test: {
+    ...WAITS,
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/testing/setup.ts"],
     browser: {

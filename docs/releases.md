@@ -43,8 +43,12 @@ refuses a version whose provenance names a repository other than its `package.js
 `repository`, so each package's names this one, `git+https://github.com/aikuora/kit.git`, with
 the package's folder as its `directory`.
 
-If the suite fails, nothing is published and the Release stays a draft; the fix ships as the next
-version.
+If the suite fails, nothing is published and the Release stays a draft. When the cause is in the
+repository, the fix ships as the next version. When it is not, such as a download that failed, no
+code changes: `gh run rerun <run> --failed`, once, runs the failed jobs again on the same tag and
+commit, and publishes that same version if they pass. More than a day later, run them all, without
+`--failed`, since what a run built is kept for one day. A test that fails and then passes with
+nothing changed is itself what to fix.
 
 ## The command line
 

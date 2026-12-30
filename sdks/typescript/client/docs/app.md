@@ -500,6 +500,52 @@ export function Approval({ tree, onAnswer }: Props) {
 If the tree has a part this version does not know, `Tree` draws nothing. So a person never approves
 something they saw only in part.
 
+## Show a table instead of its text
+
+An agent can answer with a table, a record, or a part of your app. Such an answer has a `tree` beside
+its `text`. **The text is always the whole answer,** so an app that shows only the text, as the one
+above does, misses nothing.
+
+If your page uses React, `Screen` draws the tree in place of the text.
+
+```tsx
+// answer.tsx
+import { Screen } from "@aikuora/client/react";
+import type { ScreenAnswer, ScreenComponents } from "@aikuora/client/react";
+
+interface CalendarEvent {
+  readonly title: string;
+  readonly day: string;
+}
+
+/** Your own parts, by the name your project gives each one. */
+const components: ScreenComponents = {
+  calendar_event: ({ data }: { readonly data: CalendarEvent }) => (
+    <article>
+      <h2>{data.title}</h2>
+      <p>{data.day}</p>
+    </article>
+  ),
+};
+
+/** One answer of the agent. Pass it the `answer` event as it came. */
+export function Answer({ answer }: { readonly answer: ScreenAnswer }) {
+  return <Screen answer={answer} components={components} />;
+}
+```
+
+- **Use it for every answer.** One with no tree is drawn as its text. So is one with something this
+  version does not know. A person never sees half a table.
+- **Show one or the other,** never `text` and `Screen` together, or the person reads it twice.
+- **`components`** has your own parts. The page about agents says how a project declares one. A part you
+  leave out is drawn as a record.
+- **`kinds`** changes how the rest looks: `text`, `value`, `group`, `record` and `collection`. Each one
+  you leave out is plain HTML with no style.
+- **Every value is text.** If your part uses one as a link, check first that it starts with `https:`.
+
+The tree comes whole, in the `answer` event. It never comes in the live `text` pieces. If the agent's
+screen was wrong, the app gets `tree_refused` instead, and the agent tries again.
+
 ## Other things the client does
 
 **Sign a person out.** Call `revoke` with one of their tokens. All their tokens stop working.
@@ -532,7 +578,7 @@ You rarely need these. They are here so you do not have to guess.
 | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `Client`, `ClientOptions`, `TokenSource`                                                           | The types of the client, of its options and of what gives it a token                                                |
 | `App`, `ExchangeOptions`, `RevokeOptions`, `PlatformToken`, `TokenError`                           | The types around `exchange` and `revoke`                                                                            |
-| `Sent`, `Streamed`, `StreamOptions`, `LiveText`, `SessionEvent`, `SessionEventKind`, `ToolFailure` | The types of what `send` and `stream` take and give                                                                 |
+| `Sent`, `Streamed`, `StreamOptions`, `LiveText`, `SessionEvent`, `SessionEventKind`, `ToolFailure`, `AnswerTree` | The types of what `send` and `stream` take and give                                                                 |
 | `Approvals`, `Approval`, `ApprovalState`                                                           | The types around approvals                                                                                          |
 | `ToolCalls`, `ToolCall`, `ToolCallAccepted`, `ToolCallRequestInput`, `ToolCallState`               | The types around tools you call yourself                                                                            |
 | `InterfaceTree`, `TreeNode`, `TreeAction`, `TreeTravel`                                            | The types of the tree of a write                                                                                    |
@@ -540,3 +586,4 @@ You rarely need these. They are here so you do not have to guess.
 | `RECONNECT_MS`, `ANSWER_LIMIT_BYTES`, `TURN_UNDER_WAY`                                             | How long a stream waits to connect again, the largest answer the client reads, and the status behind `TurnUnderWay` |
 | `TreeComponents`, `TreeProps`, `NodeProps`, `FactProps`, `ActionProps`                             | In `@aikuora/client/react`: the types of what `Tree` takes, and of what it gives your components                    |
 | `EffectNode`, `FactNode`, `TextNode`, `ActionNode`                                                 | In `@aikuora/client/react`: the type of each part of a tree                                                         |
+| `ScreenProps`, `ScreenAnswer`, `ScreenComponents`, `ScreenKinds`, `ScreenTextProps`, `ScreenValueProps`, `ScreenHolderProps`, `ScreenCollectionProps`, `ScreenValue` | In `@aikuora/client/react`: the types of what `Screen` takes, and of what it gives your `kinds` |

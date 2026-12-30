@@ -143,6 +143,25 @@ fn a_script_is_shown_whole_with_how_it_ended() {
     }
 }
 
+/// A screen is shown as its text, whole, and goes on to a program with the tree that draws it.
+#[test]
+fn a_screen_is_shown_as_its_text_and_kept_with_its_tree() {
+    let screen = json!({"type": "answer", "text": "Notes (1)\n1. text: hello", "finish": "tool_calls",
+        "tree": {"id": "5f0c7a3e-2b1d-4e8f-9a6c-3d2e1f0a9b8c", "version": 1, "tool_call_id": "1",
+            "message": {"version": "1.0", "createSurface": {"components": []}}}});
+    let read = event(screen.clone());
+    assert_eq!(shown(&read), "agent: Notes (1)\n       1. text: hello\n");
+    assert_eq!(serde_json::to_value(&read).unwrap(), screen);
+    let words = json!({"type": "answer", "text": "Hello", "finish": "stop"});
+    assert_eq!(serde_json::to_value(event(words.clone())).unwrap(), words);
+    let refused = event(json!({"type": "tree_refused", "tool_call_id": "1",
+        "error": {"code": "tree_refused", "parameters": {"why": "it is empty"}}}));
+    assert_eq!(
+        shown(&refused),
+        "screen refused: tree_refused {\"why\":\"it is empty\"}\n"
+    );
+}
+
 #[test]
 fn the_contracts_own_events_are_read() {
     let platform = include_str!("../../../../contracts/engine/platform.openapi.json");

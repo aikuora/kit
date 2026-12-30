@@ -24,8 +24,14 @@ pub struct Kept {
 pub enum Event {
     /// What the person wrote.
     Message { text: String },
-    /// A whole answer of the model, and why it ended.
-    Answer { text: String, finish: String },
+    /// A whole answer of the model, and why it ended. One that is a screen has the tree that draws it
+    /// beside its text, which is always all of it.
+    Answer {
+        text: String,
+        finish: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tree: Option<Shown>,
+    },
     /// The model is asked again, since this attempt was lost.
     AttemptDropped { session_step: String },
     /// A tool the model chose, with its whole input.
@@ -55,6 +61,13 @@ pub enum Event {
     },
     /// How a script ended, in place of a tool's result.
     ScriptEnded(Ended),
+    /// A screen of the model's that was refused, and why; no app gets it.
+    TreeRefused {
+        #[serde(default)]
+        #[schemars(required)]
+        tool_call_id: String,
+        error: Failure,
+    },
     /// The turn ended, for this reason, with the provider's code when it failed for one.
     TurnEnded {
         reason: String,
@@ -64,6 +77,16 @@ pub enum Event {
     /// An event this version of `aikuora` does not know.
     #[serde(other)]
     Unknown,
+}
+
+/// The screen an answer is, as an app draws it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Shown {
+    pub id: String,
+    pub version: u32,
+    /// The A2UI 1.0 message that draws it, as the engine wrote it.
+    pub message: Map<String, Value>,
+    pub tool_call_id: String,
 }
 
 /// How a tool's or a script's run ended, with its output or its error.
@@ -262,15 +285,15 @@ fn set_in(text: &str) -> String {
 pub fn shown(event: &Event) -> String {
     match event {
         Event::Message { text } => format!("you: {}\n", set_in(text)),
-        Event::Answer { text, finish } => answer(text, finish),
+        Event::Answer { text, finish, .. } => answer(text, finish),
         Event::AttemptDropped { session_step } => {
             format!("model: attempt {session_step} was dropped; asking again\n")
         }
         Event::ToolCall { tool, input, .. } => format!("tool: {tool} {input}\n"),
         Event::ToolWaiting { tree, .. } => waiting(tree),
-        Event::ToolResult(ended) => result("tool", ended),
+        Event::ToolResult(ended) | Event::ScriptEnded(ended) => result(event, ended),
         Event::Script { text, .. } => format!("script:\n       {}\n", set_in(text)),
-        Event::ScriptEnded(ended) => result("script", ended),
+        Event::TreeRefused { error, .. } => format!("screen refused{}\n", failure(error)),
         Event::TurnEnded { reason, code } => turn_ended(reason, code.as_deref()),
         Event::Unknown => "an event this version of aikuora cannot show; update aikuora\n".into(),
     }
@@ -310,17 +333,25 @@ fn waiting(tree: &Tree) -> String {
 }
 
 /// How `what`, a tool or a script, ended.
-fn result(what: &str, ended: &Ended) -> String {
+fn result(event: &Event, ended: &Ended) -> String {
+    let what = match event {
+        Event::ScriptEnded(_) => "script",
+        _ => "tool",
+    };
     let state = &ended.state;
     match (&ended.output, &ended.error) {
-        (_, Some(failure)) if is_empty(&failure.parameters) => {
-            format!("{what} {state}: {}\n", failure.code)
-        }
-        (_, Some(failure)) => {
-            format!("{what} {state}: {} {}\n", failure.code, failure.parameters)
-        }
+        (_, Some(error)) => format!("{what} {state}{}\n", failure(error)),
         (Some(output), None) => format!("{what} {state}: {output}\n"),
         (None, None) => format!("{what} {state}\n"),
+    }
+}
+
+/// Why something failed: its code, and what the platform kept of it, if anything.
+fn failure(Failure { code, parameters }: &Failure) -> String {
+    if is_empty(parameters) {
+        format!(": {code}")
+    } else {
+        format!(": {code} {parameters}")
     }
 }
 

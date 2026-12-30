@@ -74,6 +74,11 @@ const ENGINE = new Set([
   " and its tool ",
   " is a word Python reserves",
   "run_script",
+  "the component ",
+  "a part of its data does not say its ",
+  "an object in its data does not say ",
+  "tree_refused",
+  "show",
 ]);
 
 const folders: string[] = [];

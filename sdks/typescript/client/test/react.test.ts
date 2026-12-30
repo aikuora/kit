@@ -118,5 +118,6 @@ test("React is needed only by the React entry, so an app that draws no tree inst
     .filter((file) =>
       /from "react(-dom)?(\/[^"]*)?"/.test(readFileSync(`${source}${file}`, "utf8")),
     );
-  expect(importers).toEqual(["react.ts"]);
+  expect(importers.toSorted()).toEqual(["react.ts", "screen.ts"]);
+  expect(readFileSync(`${source}index.ts`, "utf8")).not.toMatch(/from "\.\/(react|screen)\.ts"/);
 });

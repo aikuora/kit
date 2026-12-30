@@ -7,7 +7,7 @@ use super::super::news::tests::every;
 use super::*;
 
 /// The version of these messages. Its major is the one `initialize` agrees on.
-const VERSION: &str = "1.0.0";
+const VERSION: &str = "1.1.0";
 const FILE: &str = "command.schema.json";
 /// Set to write the schema instead of comparing it.
 const UPDATE: &str = "UPDATE_CONTRACTS";

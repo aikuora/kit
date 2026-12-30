@@ -2,6 +2,8 @@
 
 export { agent } from "./agent.ts";
 export type { Agent, AgentDeclaration } from "./agent.ts";
+export { component } from "./component.ts";
+export type { Component, ComponentDeclaration } from "./component.ts";
 export { connector } from "./connector.ts";
 export type {
   Connector,

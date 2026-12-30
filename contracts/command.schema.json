@@ -13,7 +13,7 @@
       "$ref": "#/$defs/Response"
     }
   ],
-  "x-version": "1.0.0",
+  "x-version": "1.1.0",
   "$defs": {
     "Agent": {
       "type": "object",
@@ -714,7 +714,7 @@
           ]
         },
         {
-          "description": "A whole answer of the model, and why it ended.",
+          "description": "A whole answer of the model, and why it ended. One that is a screen has the tree that draws it\nbeside its text, which is always all of it.",
           "type": "object",
           "properties": {
             "finish": {
@@ -722,6 +722,16 @@
             },
             "text": {
               "type": "string"
+            },
+            "tree": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Shown"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "type": {
               "type": "string",
@@ -846,6 +856,27 @@
           "$ref": "#/$defs/Ended",
           "required": [
             "type"
+          ]
+        },
+        {
+          "description": "A screen of the model's that was refused, and why; no app gets it.",
+          "type": "object",
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/Failure"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "default": ""
+            },
+            "type": {
+              "type": "string",
+              "const": "tree_refused"
+            }
+          },
+          "required": [
+            "type",
+            "error"
           ]
         },
         {
@@ -1882,6 +1913,34 @@
         "name",
         "in",
         "new"
+      ]
+    },
+    "Shown": {
+      "description": "The screen an answer is, as an app draws it.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "message": {
+          "description": "The A2UI 1.0 message that draws it, as the engine wrote it.",
+          "type": "object",
+          "additionalProperties": true
+        },
+        "tool_call_id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "message",
+        "tool_call_id"
       ]
     },
     "Tool": {

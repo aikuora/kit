@@ -21,7 +21,7 @@ const Sales = z.array(
 export const listSales = tool({
   name: "list_sales",
   description:
-    "Lists the sales of one month of 2026, from 1 to 6: each one's id, day (YYYY-MM-DD), product, city, units, and price of them all in cents",
+    "Lists the sales of one month of 2026, from 1 to 6. Returns an object whose `sales` is the list of rows. Each row has `id`, `day` (YYYY-MM-DD), `product`, `city`, `units`, and `cents`, the price of all its units, in cents",
   input: z.object({ month: z.number() }),
   uses: [sales.list],
   run: ({ month }, call) => {

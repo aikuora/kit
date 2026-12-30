@@ -30,18 +30,20 @@ cd records
 aikuora init
 ```
 
-You get a folder named `aikuora/`. It holds a small project that works:
+You get two folders. `aikuora/` holds a small project that works:
 
 | File | What it says |
 |---|---|
-| `connectors/records.ts` | Which system may be called, and with which calls |
+| `connectors/records.ts`, `connectors/sales.ts` | Which systems may be called, and with which calls |
 | `tools/save.ts` | What the agent can do: save a text as a record |
+| `tools/list-sales.ts` | What the agent can read: a shop's sales, by month |
 | `agents/assistant.ts` | The agent: its model, and what it is told |
 | `index.ts` | The list of what the project has |
 
 It also leaves `AGENTS.md`, which tells a coding agent to read this guide.
 
-The system is `records.example`. It does not exist, so nothing you do here can reach a real one.
+The systems are `records.example` and `sales.example`. They do not exist, so nothing you do here can
+reach a real one. The other folder, `systems/sales/`, is a small server with 500 made-up sales.
 
 ## 2. Run it
 
@@ -62,12 +64,19 @@ Version 1 runs. Until you approve this, it may not:
     The call: POST /records, with text in the body (records.create)
     It needs no key here.
 
+  The tool list_sales wants to read from sales.example.
+    It will send: nothing but the call itself
+    The call: GET /sales (sales.list)
+    It needs no key here.
+
 On this machine, calls to records go to a stand-in system, never to records.example.
+On this machine, calls to sales go to the test system sales, never to sales.example.
 Approve these changes? [y/N] y
 Approved: version 1 may do this.
 ```
 
-Type `y`. You have not sent anything yet. You only said that this tool may **ask** to send a record.
+Type `y`. You have not sent anything yet. You only said that one tool may **ask** to send a record, and
+that the other may read the sales.
 
 **A stand-in system** is a small server that comes with `aikuora dev`. It answers yes to every call, so
 you can try a write with no harm.
@@ -111,7 +120,24 @@ turn ended: answered
 
 That is what Aikuora is for: an agent does the work, and a person decides each write.
 
-## 4. Change something
+## 4. Count many rows
+
+This agent may also write **scripts**: small Python programs that call its tools and add up what they
+give. A real model writes them by itself. The test model does not, so write one for it:
+
+```text
+> /run_script {"script": "len(list_sales(month=3)['sales'])"}
+script:
+       len(list_sales(month=3)['sales'])
+script succeeded: {"printed":"","value":79}
+agent: {"printed":"","value":79}
+turn ended: answered
+```
+
+The script read every sale of March. The model got only the answer, 79. Reading waits for no one, and a
+write inside a script waits for you, as in step 3.
+
+## 5. Change something
 
 Leave `aikuora dev` running. Open `aikuora/tools/save.ts` in your editor, change its `description`,
 and save the file. `aikuora dev` deploys it at once. If the change lets a tool do more than before, it

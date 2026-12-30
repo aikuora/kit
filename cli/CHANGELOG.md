@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/aikuora/kit/compare/cli-v0.3.0...cli-v0.4.0) (2026-12-30)
+
+
+### Features
+
+* let an agent write scripts that call its tools ([#49](https://github.com/aikuora/kit/issues/49)) ([74d4eb9](https://github.com/aikuora/kit/commit/74d4eb92b33b4cc2d6e5869b66dc75926b1f662e))
+* start with an agent that adds up 500 sales ([#51](https://github.com/aikuora/kit/issues/51)) ([c5c74c6](https://github.com/aikuora/kit/commit/c5c74c65c83fb6c028aeeb1ef0f2b4a0b458f485))
+
 ## [0.3.0](https://github.com/aikuora/kit/compare/cli-v0.2.0...cli-v0.3.0) (2026-12-29)
 
 

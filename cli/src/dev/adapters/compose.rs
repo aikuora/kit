@@ -75,6 +75,7 @@ pub async fn available() -> Result<(), ComposeError> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
+        .kill_on_drop(true)
         .status()
         .await
         .is_ok_and(|status| status.success());
@@ -82,6 +83,7 @@ pub async fn available() -> Result<(), ComposeError> {
         .args(["compose", "version", "--short"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
+        .kill_on_drop(true)
         .output()
         .await;
     match version {

@@ -6,6 +6,7 @@ pub mod folder;
 pub mod issuer;
 pub mod manifest;
 pub mod operator;
+pub mod outbox;
 pub mod programs;
 pub mod terminal;
 pub mod transcript;

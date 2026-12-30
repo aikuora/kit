@@ -49,7 +49,7 @@ Within a version, messages only grow. Ignore a notification, a state or a field 
 
 `key` can take a minute: a run that goes on ends first.
 
-When your program ends, the command's input ends, and the engine stops too.
+When your program ends, the command's input ends, and the engine stops too. It also stops if your program leaves 64 MiB of messages unread.
 
 ## What your program is told
 
@@ -67,7 +67,7 @@ When your program ends, the command's input ends, and the engine stops too.
 | `approval` | A write that waited in an app was answered there |
 | `conversation` | A real model answers now, so the next message starts a new conversation |
 | `program` | An app or a test system is `ready` at its `address`, `ended` or `failed` |
-| `printed` | What an app or a test system printed, piece by piece |
+| `printed` | What an app, a test system or `docker`, on the first download, printed, piece by piece |
 | `key_needed` | A key has to be entered again |
 | `trouble` | Something else failed, and the run goes on |
 
@@ -75,6 +75,8 @@ When your program ends, the command's input ends, and the engine stops too.
 
 Show a question whole, and send `answer` only when the person chose. Show three things: what is sent, to
 which host, and where it goes from here, which is in `goes`.
+If a write that waits would go somewhere else, as after a key is set, it is asked again with a new `id`,
+and `settled` names the old one. An answer to the old one is refused.
 
 Only a person answers and enters keys. If a coding agent started the command, `initialize` answers with
 `agent`, and `answer` and `key` are refused with the code `-32003`. The question goes on waiting.

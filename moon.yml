@@ -216,7 +216,9 @@ tasks:
   breaking:
     command: 'target/tools/bin/checks breaking .'
     deps: ['~:build-checks']
-    inputs: ['contracts/command.schema.json', '@group(checks)']
+    # Its answer depends on where `main` is, which no input holds.
+    options:
+      cache: false
 
   # Writes that contract again from the types of `cli`, which the tests hold it against.
   command-schema:

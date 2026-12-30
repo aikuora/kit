@@ -298,16 +298,23 @@ fn a_save_that_does_not_build_names_its_file(project: &Project, run: &mut Run) -
     Ok(())
 }
 
-/// Once its key is entered, a connector's calls go to its real host; what the engine printed until
+/// Once its key is entered, a connector's calls go to its real host, the one that waits too; what the engine printed until
 /// then.
 fn a_key_is_entered(project: &Project, run: &mut Run) -> Result<String> {
     // A key in the place of the name is not said back.
     run.refused("key", &json!({"name": KEY, "key": KEY}), -32000)?;
+    let shown = run.write("more")?;
+    let before = run.read;
     let goes = run.result("key", &json!({"name": "notes", "key": KEY}))?;
     assert_eq!(goes["goes"], "its real address");
-    run.result("say", &json!({"text": r#"/add_note {"text":"more"}"#}))?;
+    // The write that waits is asked again, before or after that result.
+    run.read = before;
     let question = run.told("question", &json!({"kind": "call"}))?;
     assert_eq!(question["goes"]["to"], "real_system");
+    run.told("settled", &json!({"question": shown}))?;
+    // A yes to what was on screen before does not send it to the real system.
+    let answer = json!({"question": shown, "approve": true});
+    run.refused("answer", &answer, -32004)?;
     let answer = json!({"question": question["id"], "approve": true});
     run.result("answer", &answer)?;
     assert_eq!(run.event("tool_result")?["state"], "failed");

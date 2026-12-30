@@ -12,6 +12,8 @@ const APPS: &str = "apps";
 const SYSTEMS: &str = "systems";
 /// How many pieces of what a program printed are told at once.
 const PIECES_AT_ONCE: usize = 16;
+/// How many are told once it stopped, when there is no next time.
+const PIECES_AT_THE_END: usize = 128;
 
 #[derive(Default)]
 pub struct Programs {
@@ -77,7 +79,7 @@ impl Programs {
         for program in &mut self.running {
             let change = program.change();
             if front.is_application() {
-                tell_printed(program, front);
+                tell_printed(program, front, PIECES_AT_ONCE);
             }
             let state = match change {
                 Some(Change::Ready) => ProgramState::Ready {
@@ -96,8 +98,10 @@ impl Programs {
     pub async fn stop(&mut self, front: &mut Front) {
         for program in &mut self.running {
             program.stop().await;
-            if front.is_application() {
-                tell_printed(program, front);
+            if front.is_application() && !tell_printed(program, front, PIECES_AT_THE_END) {
+                let (name, output) = (&program.name, program.output.display());
+                let reason = format!("{name} printed more than was told: all of it is in {output}");
+                front.tell(&News::Trouble { reason });
             }
         }
     }
@@ -113,16 +117,16 @@ fn say(front: &mut Front, name: &str, started: anyhow::Result<()>) {
     }
 }
 
-/// Tells what `program` printed since the last time, in pieces. One that prints without end has the
-/// rest told the next time.
-fn tell_printed(program: &mut Program, front: &mut Front) {
-    for _ in 0..PIECES_AT_ONCE {
+/// Tells what `program` printed since the last time, in at most `pieces`; whether that was all.
+fn tell_printed(program: &mut Program, front: &mut Front, pieces: usize) -> bool {
+    for _ in 0..pieces {
         let Some(text) = program.printed() else {
-            return;
+            return true;
         };
         let program = program.name.clone();
         front.tell(&News::Printed { program, text });
     }
+    false
 }
 
 /// The port the program `name` keeps between starts.

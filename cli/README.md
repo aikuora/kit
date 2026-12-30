@@ -293,9 +293,9 @@ the version `initialize` agrees on; [`breaking`](../docs/checks.md) lets it only
   issuer asks for no password, so any program of this machine can act there as the developer, a set
   key's use included, as `keys set` says. `dev` itself performs an approval only after a yes a
   person types at its question in a terminal, for the very changes or call shown, or that the program
-  started with `--stdio` sends for that question's id, and refuses both under a coding agent's mark. That prevents
-  accidents and is no wall: another program of this machine that signs in as the developer can
-  approve too. A folder that is moved leaves its engine, and any key in it, behind: run `aikuora dev
+  started with `--stdio` sends for that question's id, which changes with where the call goes. It
+  refuses both under a coding agent's mark. That prevents accidents and is no wall: another program
+  of this machine that signs in as the developer can approve too. A folder that is moved leaves its engine, and any key in it, behind: run `aikuora dev
   --reset` before moving it.
 
 - **The privileges of the local engine:** of its containers, only `sandbox`'s gets `SYS_ADMIN` and
@@ -358,8 +358,9 @@ the wire types against the documents' examples; the API adapters against a stand
 the pnpm adapter with a stand-in program. `moon run repo:e2e` runs `tests/e2e_deploy.rs` against the
 engine at the commit `tools/engine/engine.sh` pins, and `tests/e2e_dev.rs`, which plays a developer
 with `aikuora dev` in a pseudo-terminal on the engine's images of that commit, as its header says, and
-`tests/e2e_application.rs`, which runs it through `--stdio` as a program does. For the first, the engine is started in Docker by `tests/stack.rs` under a
-Compose project of its own, removed when the test ends: `aikuora login --operator` with the
+`tests/e2e_application.rs`, which runs it through `--stdio` as a program does. `tests/program.rs` stops
+that mode with no engine, while Docker does not answer or nobody reads it. For the first, the engine
+is started in Docker by `tests/stack.rs` under a Compose project of its own, removed when the test ends: `aikuora login --operator` with the
 credential the engine printed, `aikuora projects create` trusting the engine's Dex with the
 platform's client secret there on standard input, which `conductor` marks stored, `vault` holds
 sealed and neither database holds in clear, three deploys of the end-to-end project in

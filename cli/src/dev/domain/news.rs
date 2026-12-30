@@ -157,8 +157,11 @@ pub enum Asked {
     },
     /// One write, which leaves once if it is approved.
     Call {
-        /// The id of its approval, which the session's event also names.
+        /// Asked again with another place to go, it has another id: an answer holds only for the place
+        /// that was shown.
         id: String,
+        /// The id of its approval, which the session's event also names.
+        approval: String,
         connector: String,
         /// The host it goes to in an environment that is not local.
         host: String,

@@ -90,14 +90,14 @@ impl Run<'_> {
         Ok(news)
     }
 
-    /// Shows one event, and asks about a call that waits in the terminal's own session; an app's is
+    /// Shows one event, and asks about a call that waits in a session of this run's own; an app's is
     /// answered in the app.
     fn show(&mut self, session: &str, kept: &Kept) {
         let ended = matches!(kept.event, Event::ToolResult(_) | Event::ScriptEnded(_));
         if ended && self.waiting.settled(session) {
             self.ask_calls_again();
         }
-        let own = self.session() == Some(session);
+        let own = self.session() == Some(session) || self.left.contains(session);
         self.front.tell(&News::Step {
             session: session.to_owned(),
             own,

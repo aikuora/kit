@@ -265,7 +265,10 @@ async fn main() -> ExitCode {
     let outcome = run(arguments, &matches).await;
     match outcome {
         Ok(commands::Done { text, success }) => {
-            let _ = std::io::stdout().lock().write_all(text.as_bytes());
+            // With nothing to say, it does not wait for a program that never read what it was told.
+            if !text.is_empty() {
+                let _ = std::io::stdout().lock().write_all(text.as_bytes());
+            }
             if success {
                 ExitCode::SUCCESS
             } else {

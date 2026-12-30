@@ -132,6 +132,19 @@ pub enum Destination {
     RealSystem,
 }
 
+impl Goes {
+    /// The id of the question whether the call of `approval` may go there.
+    pub fn question(&self, approval: &str) -> String {
+        let to = match self.to {
+            Destination::StandIn => "stand_in",
+            Destination::TestSystem => "test_system",
+            Destination::OwnServer => "own_server",
+            Destination::RealSystem => "real_system",
+        };
+        format!("{approval}:{to}")
+    }
+}
+
 /// What decides where a connector's calls go.
 #[derive(Debug, Default)]
 pub struct Beside {

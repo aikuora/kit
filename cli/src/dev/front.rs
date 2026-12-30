@@ -2,7 +2,7 @@
 
 use std::fs::File;
 
-use super::adapters::application::{self, Application};
+use super::adapters::application::Application;
 use super::adapters::terminal::Terminal;
 use super::adapters::transcript::Transcript;
 use super::domain::{Answer, Done, Id, News, Refusal, Request};
@@ -95,7 +95,7 @@ impl Front {
     pub fn tell(&mut self, news: &News) {
         let words = news.words();
         match &mut self.who {
-            Who::Application(_) => application::tell(news),
+            Who::Application(application) => application.tell(news),
             // What was typed is on the screen already, and what has no words is not seen there.
             Who::Terminal(terminal) if words.is_empty() || terminal.echoes() && typed(news) => {
                 return;

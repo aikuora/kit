@@ -1,4 +1,7 @@
+use std::collections::BTreeSet;
+
 use schema::{Schemas, contracts};
+use serde_json::Map;
 
 use super::super::news::tests::every;
 use super::*;
@@ -61,6 +64,36 @@ fn the_version_agreed_on_is_the_schemas_major() {
     assert_eq!(VERSIONS.last().map(u32::to_string).as_deref(), Some(major));
 }
 
+fn published() -> Value {
+    let text = std::fs::read_to_string(contracts().join(FILE)).unwrap();
+    serde_json::from_str(&text).unwrap()
+}
+
+/// A new request, or a new param of one, is added here once someone made sure that it gives nothing to
+/// an engine that is not this machine's: no request names a platform, a project or an address.
+#[test]
+fn what_a_program_may_ask_is_only_this() {
+    let published = published();
+    let requests = published["$defs"]["RequestMessage"]["oneOf"].as_array();
+    let asked = requests.unwrap().iter().map(|request| {
+        let properties = &request["properties"];
+        let params = properties["params"]["properties"].as_object();
+        let params = params.into_iter().flat_map(Map::keys).map(String::as_str);
+        let method = properties["method"]["const"].as_str().unwrap();
+        (method, params.collect::<BTreeSet<_>>())
+    });
+    let expected = [
+        ("initialize", vec!["versions"]),
+        ("say", vec!["agent", "text"]),
+        ("answer", vec!["approve", "question"]),
+        ("key", vec!["key", "name"]),
+        ("offer", vec![]),
+        ("stop", vec![]),
+    ];
+    let expected = expected.map(|(method, params)| (method, params.into_iter().collect()));
+    assert_eq!(asked.collect::<Vec<_>>(), expected);
+}
+
 fn broken(message: &Value) -> Vec<String> {
     let file = contracts().join(FILE);
     Schemas::default().validate(&file, "#", message).unwrap()
@@ -88,8 +121,7 @@ fn everything_told_fits_the_schema_with_its_method_and_params() {
         methods.push(message["method"].as_str().unwrap().to_owned());
     }
     methods.dedup();
-    let published = std::fs::read_to_string(contracts().join(FILE)).unwrap();
-    let published: Value = serde_json::from_str(&published).unwrap();
+    let published = published();
     let kinds = published["$defs"]["Notice"]["oneOf"].as_array().unwrap();
     for kind in kinds {
         let method = kind["properties"]["method"]["const"].as_str().unwrap();

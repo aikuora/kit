@@ -23,6 +23,11 @@ path = "tests/e2e_deploy.rs"
 name = "e2e_dev"
 path = "tests/e2e_dev.rs"
 
+# The same mode with no engine.
+[[test]]
+name = "program"
+path = "tests/program.rs"
+
 # The local run's, for a program that runs it.
 [[test]]
 name = "e2e_application"

@@ -37,14 +37,17 @@ impl Run<'_> {
                 self.front.tell(&News::Held { approval });
                 return;
             };
+            let id = goes.question(&approval);
             self.front.tell(&News::Question(Asked::Call {
-                id: approval.clone(),
+                id: id.clone(),
+                approval: approval.clone(),
                 connector: effect.connector.clone(),
                 host: effect.host.clone(),
                 call: effect.call.clone(),
                 goes,
             }));
             self.ask(Question::Call {
+                id,
                 approval,
                 tree: Box::new(tree.clone()),
                 effect,
@@ -80,6 +83,7 @@ impl Run<'_> {
                 approval,
                 tree,
                 effect,
+                ..
             } => {
                 let answered = self.talking.answer(approval, (tree, effect), approved);
                 if let Err(error) = answered.await {

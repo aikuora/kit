@@ -6,7 +6,7 @@ mod deploying;
 mod reading;
 mod serving;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -51,9 +51,17 @@ pub async fn dev_for_application(
     if !front.agreed().await {
         return Ok(());
     }
-    let ended = match check(project).await {
-        Ok(()) => whole(project, given, &mut front).await,
-        Err(error) => Err(error),
+    let checked = tokio::select! {
+        checked = check(project) => Some(checked),
+        () = front.stopped() => None,
+    };
+    let ended = match checked {
+        Some(Ok(())) => whole(project, given, &mut front).await,
+        Some(Err(error)) => Err(error),
+        None => {
+            front.tell(&News::Engine(EngineState::Stopped));
+            Ok(())
+        }
     };
     if let Err(error) = &ended {
         let reason = error.to_string();
@@ -156,6 +164,9 @@ struct Run<'a> {
     /// The agent messages go to. The terminal's own session with it is opened by the first message
     /// and goes on at the next start.
     agent: Option<String>,
+    /// The sessions left for another one with an agent that a program named, still this run's own: what
+    /// waits in them is asked about too.
+    left: BTreeSet<String>,
     /// The last thing that failed while reading sessions, so it is said once.
     failing: Option<String>,
     /// The keys that are being entered, each with the request it answers, one after another.
@@ -182,6 +193,7 @@ impl<'a> Run<'a> {
             waiting: Calls::default(),
             refused: None,
             agent: None,
+            left: BTreeSet::new(),
             failing: None,
             keys: JoinSet::new(),
             entering: Arc::default(),

@@ -147,6 +147,10 @@
           "description": "One write, which leaves once if it is approved.",
           "type": "object",
           "properties": {
+            "approval": {
+              "description": "The id of its approval, which the session's event also names.",
+              "type": "string"
+            },
             "call": {
               "description": "The call as it leaves: its method, its path with its values, and its body.",
               "type": "string"
@@ -163,7 +167,7 @@
               "type": "string"
             },
             "id": {
-              "description": "The id of its approval, which the session's event also names.",
+              "description": "Asked again with another place to go, it has another id: an answer holds only for the place\nthat was shown.",
               "type": "string"
             },
             "kind": {
@@ -174,6 +178,7 @@
           "required": [
             "kind",
             "id",
+            "approval",
             "connector",
             "host",
             "call",

@@ -13,6 +13,7 @@ pub enum Question {
     Changes(Waiting),
     /// One call that waits to leave.
     Call {
+        id: String,
         approval: String,
         tree: Box<Tree>,
         effect: Effect,
@@ -41,11 +42,11 @@ pub struct Desk {
 }
 
 impl Question {
-    /// What an answer names it by: the version's id, or the approval's.
+    /// What an answer names it by: the version's id, or that of a call and where it goes.
     pub fn id(&self) -> &str {
         match self {
             Self::Changes(waiting) => &waiting.version_id,
-            Self::Call { approval, .. } => approval,
+            Self::Call { id, .. } => id,
         }
     }
 }
@@ -196,6 +197,7 @@ mod tests {
             let tree: Box<Tree> = serde_json::from_value(tree).unwrap();
             let effect = tree.effect().unwrap();
             Question::Call {
+                id: id.to_owned(),
                 approval: id.to_owned(),
                 tree,
                 effect,

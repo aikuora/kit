@@ -152,7 +152,8 @@ fn of_a_deploy() -> Vec<(News, &'static str)> {
 
 fn of_what_waits() -> Vec<(News, &'static str)> {
     let call = Asked::Call {
-        id: "approval-1".to_owned(),
+        id: "approval-1:test_system".to_owned(),
+        approval: "approval-1".to_owned(),
         connector: "records".to_owned(),
         host: "records.example".to_owned(),
         call: r#"POST /records {"text":"one"}"#.to_owned(),

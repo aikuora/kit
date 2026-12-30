@@ -3,7 +3,7 @@
 
 use super::super::adding::{Undeclared, set_key};
 use super::super::domain::{
-    Answer, Answered, Id, Key, Keyed, Offered, Question, Refusal, Request, Said,
+    Answer, Answered, Id, Key, Keyed, News, Offered, Question, Refusal, Request, Said,
 };
 use super::Run;
 
@@ -35,10 +35,25 @@ impl Run<'_> {
 
     async fn say_to(&mut self, text: &str, agent: Option<&str>) -> Result<Answer, Refusal> {
         if let Some(name) = agent {
-            self.talk_to(name)?;
+            self.turn_to(name)?;
         }
         let session = self.say(text).await?;
         Ok(Answer::Said(Said { session }))
+    }
+
+    /// Talks to the agent `name` from now on, in a new session. A name no agent has is not repeated: it
+    /// may be a key in the wrong place.
+    fn turn_to(&mut self, name: &str) -> Result<(), Refusal> {
+        let left = self.session().map(str::to_owned);
+        if self.talk_to(name).is_err() {
+            let agents = self.agents().join(", ");
+            let reason = format!("no agent has this name; there are: {agents}");
+            return Err(Refusal::failed(reason));
+        }
+        self.left.extend(left);
+        let name = Some(name.to_owned());
+        self.front.tell(&News::Agent { name });
+        Ok(())
     }
 
     async fn take_answer(&mut self, id: &str, approved: bool) -> Result<Answer, Refusal> {

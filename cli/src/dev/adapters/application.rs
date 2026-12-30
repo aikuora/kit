@@ -2,9 +2,12 @@
 //! requests, read on a thread of their own since a read of standard input cannot be given up, and
 //! what it is told. Nothing else is ever written to standard output here.
 
-use std::io::{BufRead, Read, Write};
+use std::io::{BufRead, Read};
+use std::sync::Arc;
+use std::time::Duration;
 
 use serde::Serialize;
+use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::mpsc::{Receiver, Sender, channel};
 use tokio::sync::watch;
 
@@ -12,18 +15,22 @@ use super::super::domain::{
     Answer, Exchange, Heard, Id, JsonRpc, News, Notice, Refusal, Request, Response, line,
 };
 use super::agents::coding_agent_here;
+use super::outbox::Outbox;
 
 /// The longest message a program may send, in bytes.
 const MESSAGE_MAX_BYTES: usize = 1024 * 1024;
 /// How many requests may wait while the run is busy.
 const WAITING_REQUESTS: usize = 256;
+/// How long the last messages may take to be read, once the run ended.
+const LAST_READ_WITHIN: Duration = Duration::from_secs(5);
+const ENDED: &str = "the run ended before this was done";
 
 /// What a program asked to end with: `stop`, by its id, or the end of its input.
 type Stop = Option<Id>;
 
 pub struct Application {
     requests: Receiver<Received>,
-    stop: watch::Receiver<Option<Stop>>,
+    line: Line,
     /// The mark of a coding agent in the environment: whoever runs this is no person.
     agent: Option<&'static str>,
     /// The requests taken and not answered yet.
@@ -35,23 +42,57 @@ enum Received {
     Asked(Id, Request),
 }
 
+/// What the run and the reader share: the way to the program, and whether the run was asked to stop.
+#[derive(Clone)]
+struct Line {
+    outbox: Outbox,
+    asked_to_stop: Arc<watch::Sender<Option<Stop>>>,
+}
+
+impl Line {
+    /// Writes one message whole, whoever else is writing. A program that lets too much wait is taken
+    /// for gone, as when its input ends: it would never learn what it was not told.
+    fn send(&self, message: &impl Serialize) {
+        if let Ok(line) = line(message)
+            && !self.outbox.send(line)
+        {
+            self.stop(None);
+        }
+    }
+
+    /// Asks the run to stop; whether nobody had, nor had it ended.
+    fn stop(&self, stop: Stop) -> bool {
+        self.asked_to_stop.send_if_modified(|asked| {
+            let first = asked.is_none();
+            if first {
+                *asked = Some(stop);
+            }
+            first
+        })
+    }
+}
+
 impl Application {
     pub fn open(command: &'static str) -> Self {
         let agent = coding_agent_here();
         let (sender, requests) = channel(WAITING_REQUESTS);
-        let (asked_to_stop, stop) = watch::channel(None);
+        let line = Line {
+            outbox: Outbox::to(std::io::stdout()),
+            asked_to_stop: Arc::new(watch::Sender::new(None)),
+        };
+        let shared = line.clone();
         let exchange = Exchange::new(command, agent);
         std::thread::spawn(move || {
             Reader {
                 exchange,
                 sender,
-                asked_to_stop,
+                line: shared,
             }
             .read();
         });
         Self {
             requests,
-            stop,
+            line,
             agent,
             open: Vec::new(),
         }
@@ -68,7 +109,7 @@ impl Application {
 
     /// Waits until the program asks to stop, or is gone.
     pub fn stopped(&self) -> impl Future<Output = ()> + use<> {
-        let mut stop = self.stop.clone();
+        let mut stop = self.line.asked_to_stop.subscribe();
         async move {
             let _ = stop.wait_for(Option::is_some).await;
         }
@@ -88,42 +129,35 @@ impl Application {
         if let Some(at) = self.open.iter().position(|open| open == id) {
             self.open.remove(at);
         }
-        send(&Response::new(Some(id.clone()), outcome));
+        self.line.send(&Response::new(Some(id.clone()), outcome));
+    }
+
+    /// Tells the program what happened.
+    pub fn tell(&self, news: &News) {
+        self.line.send(&Notice {
+            jsonrpc: JsonRpc::Two,
+            news,
+        });
     }
 
     /// Answers what waits once the run ended: what asked it to stop, with how that went, and
-    /// everything it had no time for.
+    /// everything it had no time for. The reader refuses what comes later.
     pub fn end(&mut self, ended: Result<Answer, Refusal>) {
+        self.requests.close();
         while let Ok(received) = self.requests.try_recv() {
             if let Received::Asked(id, _) = received {
                 self.open.push(id);
             }
         }
         for id in std::mem::take(&mut self.open) {
-            let refusal = Refusal::failed("the run ended before this was done");
-            send(&Response::new(Some(id), Err(refusal)));
+            let refusal = Refusal::failed(ENDED);
+            self.line.send(&Response::new(Some(id), Err(refusal)));
         }
-        let asked = self.stop.borrow().clone().flatten();
-        if let Some(id) = asked {
-            send(&Response::new(Some(id), ended));
+        let asked = self.line.asked_to_stop.send_replace(Some(None));
+        if let Some(Some(id)) = asked {
+            self.line.send(&Response::new(Some(id), ended));
         }
-    }
-}
-
-/// Tells the program what happened.
-pub fn tell(news: &News) {
-    send(&Notice {
-        jsonrpc: JsonRpc::Two,
-        news,
-    });
-}
-
-/// Writes one message whole, whoever else is writing. A program that no longer reads is gone, and the
-/// end of its input says so.
-fn send(message: &impl Serialize) {
-    if let Ok(line) = line(message) {
-        let mut out = std::io::stdout().lock();
-        let _ = out.write_all(line.as_bytes()).and_then(|()| out.flush());
+        self.line.outbox.flush(LAST_READ_WITHIN);
     }
 }
 
@@ -131,7 +165,7 @@ fn send(message: &impl Serialize) {
 struct Reader {
     exchange: Exchange,
     sender: Sender<Received>,
-    asked_to_stop: watch::Sender<Option<Stop>>,
+    line: Line,
 }
 
 impl Reader {
@@ -140,46 +174,37 @@ impl Reader {
         while let Some(message) = next(&mut input) {
             match message {
                 Ok(message) => self.hear(&message),
-                Err(refusal) => send(&Response::new(None, Err(refusal))),
+                Err(refusal) => self.line.send(&Response::new(None, Err(refusal))),
             }
         }
-        self.stop(None);
+        self.line.stop(None);
     }
 
     fn hear(&mut self, message: &[u8]) {
         match self.exchange.hear(message) {
             Heard::Agreed(id, welcome) => {
-                send(&Response::new(Some(id), Ok(Answer::Welcome(welcome))));
+                let welcome = Ok(Answer::Welcome(welcome));
+                self.line.send(&Response::new(Some(id), welcome));
                 let _ = self.sender.blocking_send(Received::Agreed);
             }
             Heard::Asked(id, request) => {
-                if self
-                    .sender
-                    .try_send(Received::Asked(id.clone(), request))
-                    .is_err()
-                {
-                    let refusal = Refusal::failed("too many requests wait: ask again later");
-                    send(&Response::new(Some(id), Err(refusal)));
+                let asked = Received::Asked(id.clone(), request);
+                let reason = match self.sender.try_send(asked) {
+                    Ok(()) => return,
+                    Err(TrySendError::Full(_)) => "too many requests wait: ask again later",
+                    Err(TrySendError::Closed(_)) => ENDED,
+                };
+                let refusal = Refusal::failed(reason);
+                self.line.send(&Response::new(Some(id), Err(refusal)));
+            }
+            Heard::Stop(id) => {
+                if !self.line.stop(Some(id.clone())) {
+                    let refusal = Refusal::failed("the run is stopping already");
+                    self.line.send(&Response::new(Some(id), Err(refusal)));
                 }
             }
-            Heard::Stop(id) => self.stop(Some(id)),
-            Heard::Refused(id, refusal) => send(&Response::new(id, Err(refusal))),
+            Heard::Refused(id, refusal) => self.line.send(&Response::new(id, Err(refusal))),
             Heard::Nothing => {}
-        }
-    }
-
-    /// Asks the run to stop, once.
-    fn stop(&self, id: Stop) {
-        let first = self.asked_to_stop.send_if_modified(|asked| {
-            let first = asked.is_none();
-            if first {
-                *asked = Some(id.clone());
-            }
-            first
-        });
-        if !first && let Some(id) = id {
-            let refusal = Refusal::failed("the run is stopping already");
-            send(&Response::new(Some(id), Err(refusal)));
         }
     }
 }

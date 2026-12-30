@@ -90,6 +90,12 @@ impl Run<'_> {
         Ok(news)
     }
 
+    /// Whether `approval` still waits for its answer.
+    pub(super) async fn pending(&self, approval: &str) -> anyhow::Result<bool> {
+        let stands = self.talking.stands(approval).await?;
+        Ok(stands.as_deref() == Some(PENDING))
+    }
+
     /// Shows one event, and asks about a call that waits in a session of this run's own; an app's is
     /// answered in the app.
     fn show(&mut self, session: &str, kept: &Kept) {

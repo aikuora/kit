@@ -39,6 +39,26 @@ fn goes() -> Goes {
     }
 }
 
+/// A list of these calls, the second of three.
+pub fn calls(calls: Vec<String>) -> Asked {
+    let ids = (1..).map(|place: usize| format!("write-{place}"));
+    let calls = ids.zip(calls).map(|(id, call)| AskedCall { id, call });
+    let calls: Vec<_> = calls.collect();
+    Asked::Calls {
+        id: "list-2:stand_in".to_owned(),
+        approval: "list-2".to_owned(),
+        number: 2,
+        of: 3,
+        count: calls.len(),
+        total_count: 120,
+        description: "Saves a record.".to_owned(),
+        connector: "records".to_owned(),
+        host: "records.example".to_owned(),
+        goes: goes(),
+        calls,
+    }
+}
+
 /// A version's changes beside a grant that no longer applies, so every part of them is there.
 fn changes() -> Asked {
     let waiting = json!({"version_id": "version-2", "version": 2, "manifest_hash": "h",
@@ -89,6 +109,7 @@ pub fn every() -> Vec<(News, String)> {
     let mut every = of_the_engine();
     every.extend(of_a_deploy());
     every.extend(of_what_waits());
+    every.push(of_a_list());
     every.extend(of_sessions());
     every.extend(of_programs());
     let words = |(news, words): (News, &str)| (news, words.to_owned());
@@ -148,6 +169,13 @@ fn of_a_deploy() -> Vec<(News, &'static str)> {
     ]
     .map(|(deploy, words)| (News::Deploy(deploy), words))
     .into()
+}
+
+fn of_a_list() -> (News, &'static str) {
+    (
+        News::Question(calls(vec!["POST /records".to_owned()])),
+        "If you approve them, they go to a stand-in system, never to records.example.\n",
+    )
 }
 
 fn of_what_waits() -> Vec<(News, &'static str)> {

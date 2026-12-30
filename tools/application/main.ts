@@ -4,8 +4,9 @@
 //
 //   node <kit>/tools/application/main.ts [aikuora]
 //
-// A line answers the oldest question when it is `y` or `n`; `/approve` shows the questions again,
-// `/stop` stops the engine, and any other line is a message to the agent.
+// A line answers the oldest question when it is `y` or `n`. When that is a list of calls, the ids after
+// `y`, as in `y write-2`, take those calls out. `/approve` shows the questions again, `/stop` stops the
+// engine, and any other line is a message to the agent.
 
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
@@ -13,7 +14,7 @@ import { createInterface } from "node:readline";
 type Message = {
   id?: number | null;
   method?: string;
-  params?: { id?: string; question?: string };
+  params?: { id?: string; kind?: string; question?: string };
   result?: unknown;
   error?: { message: string };
 };
@@ -21,8 +22,8 @@ type Message = {
 const [command = "aikuora"] = process.argv.slice(2);
 // Its own words, as why it could not start, come out of its standard error.
 const run = spawn(command, ["dev", "--stdio"], { stdio: ["pipe", "pipe", "inherit"] });
-/** The questions that wait for the person, the oldest first. */
-const questions = new Set<string>();
+/** The questions that wait for the person and the kind of each, the oldest first. */
+const questions = new Map<string, string | undefined>();
 let requests = 0;
 
 function ask(method: string, params: object = {}): void {
@@ -31,7 +32,7 @@ function ask(method: string, params: object = {}): void {
 }
 
 function told({ method, params, result, error }: Message): void {
-  if (method === "question" && params?.id !== undefined) questions.add(params.id);
+  if (method === "question" && params?.id !== undefined) questions.set(params.id, params.kind);
   if (method === "settled" && params?.question !== undefined) questions.delete(params.question);
   if (method !== undefined) console.log(method, JSON.stringify(params));
   else if (error !== undefined) console.log("refused:", error.message);
@@ -39,11 +40,13 @@ function told({ method, params, result, error }: Message): void {
 }
 
 function typed(line: string): void {
-  const [question] = questions;
+  const [[question, kind] = []] = questions;
+  const [answer, ...ids] = line.split(" ");
+  const list = kind === "calls";
   if (line === "/stop") ask("stop");
   else if (line === "/approve") ask("offer");
-  else if (question !== undefined && (line === "y" || line === "n"))
-    ask("answer", { question, approve: line === "y" });
+  else if (question !== undefined && (/^[yn]$/.test(line) || (list && answer === "y")))
+    ask("answer", { question, approve: answer === "y", ...(list && { taken_out: ids }) });
   else if (line !== "") ask("say", { text: line });
 }
 

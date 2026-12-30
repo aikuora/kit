@@ -1,8 +1,8 @@
 //! What a run asks a person, a version's changes and each write, and what their answer does.
 
-use super::super::domain::{Asked, News, Question};
+use super::super::domain::{Asked, AskedCall, Goes, News, Question};
 use super::Run;
-use crate::talk::{Event, shown};
+use crate::talk::{Event, List, Reply, shown};
 
 impl Run<'_> {
     /// Asks `question` when a person is there to answer it; it goes on waiting otherwise. A program is
@@ -26,15 +26,17 @@ impl Run<'_> {
     }
 
     pub(super) fn ask_call(&mut self, event: &Event) {
-        if let Event::ToolWaiting {
+        let Event::ToolWaiting {
             approval_id, tree, ..
         } = event
-            && let Some(effect) = tree.effect()
-        {
-            let approval = approval_id.clone();
-            let routes = &self.local.state.routes;
-            let Some(goes) = routes.goes(&effect.connector, &effect.host) else {
-                self.front.tell(&News::Held { approval });
+        else {
+            return;
+        };
+        let approval = approval_id.clone();
+        if let Some(list) = tree.list() {
+            self.ask_list(approval, list);
+        } else if let Some(effect) = tree.effect() {
+            let Some(goes) = self.goes(&approval, (&effect.connector, &effect.host)) else {
                 return;
             };
             let id = goes.question(&approval);
@@ -55,6 +57,47 @@ impl Run<'_> {
         }
     }
 
+    /// Asks once about every call of `list`.
+    fn ask_list(&mut self, approval: String, list: List) {
+        let Some(goes) = self.goes(&approval, (&list.connector, &list.host)) else {
+            return;
+        };
+        let id = goes.question(&approval);
+        let calls = list.calls.iter().map(|listed| AskedCall {
+            id: listed.id.clone(),
+            call: listed.call.clone(),
+        });
+        self.front.tell(&News::Question(Asked::Calls {
+            id: id.clone(),
+            approval: approval.clone(),
+            number: list.number,
+            of: list.of,
+            count: list.calls.len(),
+            total_count: list.total_count,
+            description: list.description.clone(),
+            connector: list.connector.clone(),
+            host: list.host.clone(),
+            goes,
+            calls: calls.collect(),
+        }));
+        self.ask(Question::Calls {
+            id,
+            approval,
+            list: Box::new(list),
+            out: Vec::new(),
+        });
+    }
+
+    /// Where what waits for `approval` goes, shown to go to `host`; when that is not known, it is held.
+    fn goes(&mut self, approval: &str, (connector, host): (&str, &str)) -> Option<Goes> {
+        let goes = self.local.state.routes.goes(connector, host);
+        if goes.is_none() {
+            let approval = approval.to_owned();
+            self.front.tell(&News::Held { approval });
+        }
+        goes
+    }
+
     /// Asks anew about each call that still waits, with where it goes now.
     pub(super) fn ask_calls_again(&mut self) {
         let asked = self.desk.settle_calls();
@@ -71,41 +114,61 @@ impl Run<'_> {
         question: &Question,
         approved: bool,
     ) -> anyhow::Result<()> {
-        let said = match question {
+        match question {
             Question::Changes(waiting) if approved => {
                 self.reached.governance().approve(waiting).await?;
-                format!("Approved: version {} may do this.\n", waiting.version)
             }
-            Question::Changes(_) => {
-                "Not approved: a tool that needs this is refused. /approve asks again.\n".to_owned()
-            }
+            Question::Changes(_) => {}
             Question::Call {
                 approval,
                 tree,
                 effect,
                 ..
             } => {
-                let answered = self.talking.answer(approval, (tree, effect), approved);
-                if let Err(error) = answered.await {
-                    self.ask_calls_again();
-                    return Err(error.into());
-                }
-                if let Some(session) = self.waiting.answered(approval) {
-                    self.following.go_on(&session);
-                }
-                if approved {
-                    "Approved: it is sent.\n".to_owned()
-                } else {
-                    "Rejected: nothing is sent.\n".to_owned()
-                }
+                let reply = effect.reply(tree, approved);
+                self.answer(approval, &reply, approved).await?;
             }
-        };
+            Question::Calls {
+                approval,
+                list,
+                out,
+                ..
+            } => {
+                let reply = list.reply(out, approved);
+                self.answer(approval, &reply, approved).await?;
+            }
+        }
         self.settled([question.id().to_owned()]);
-        self.front.note(&said);
+        self.front.note(&question.decided(approved));
         // The call asked about next was shown before this question, not beside its own.
-        if let Some(effect) = self.desk.call() {
-            let call = format!("waits: {} (host {})\n", effect.call, effect.host);
-            self.front.note(&call);
+        if let Some(calls) = self.desk.calls() {
+            self.front.note(&calls);
+        }
+        Ok(())
+    }
+
+    /// Sends the person's `reply` to `approval`. A no ends the script or the tool that asked, so what else
+    /// of it waited is no longer asked about.
+    async fn answer(
+        &mut self,
+        approval: &str,
+        reply: &Reply,
+        approved: bool,
+    ) -> anyhow::Result<()> {
+        if let Err(error) = self.talking.answer(approval, reply).await {
+            self.ask_calls_again();
+            return Err(error.into());
+        }
+        let ended = if approved {
+            let session = self.waiting.approved(approval);
+            session.map(|session| (session, vec![approval.to_owned()]))
+        } else {
+            self.waiting.rejected(approval)
+        };
+        if let Some((session, approvals)) = ended {
+            let questions = self.desk.settle(&approvals);
+            self.settled(questions);
+            self.following.go_on(&session);
         }
         Ok(())
     }

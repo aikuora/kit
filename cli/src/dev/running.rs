@@ -22,6 +22,7 @@ use super::adapters::folder;
 use super::beside::Programs;
 use super::domain::{
     Calls, Declared, Desk, EngineState, Following, Id, News, Order, Origin, Routes, Talk, Watch,
+    unsettled,
 };
 use super::front::{self, Front};
 use super::starting::{Local, Reached};
@@ -213,7 +214,7 @@ impl<'a> Run<'a> {
                 .is_some_and(|session| self.following.follows(session));
             let question = self.desk.prompt();
             if question.is_some() || !answering {
-                self.front.prompt(question);
+                self.front.prompt(question.as_deref());
             }
             tokio::select! {
                 asked = self.front.asked() => match asked {
@@ -241,19 +242,24 @@ impl<'a> Run<'a> {
         talk.map(|talk| talk.session.as_str())
     }
 
-    /// Asks again about a call that still waits in the terminal's session since an earlier run.
+    /// Asks again about each call, or list of them, that still waits in the terminal's session since an
+    /// earlier run.
     async fn resume(&mut self) -> anyhow::Result<()> {
         let Some(session) = self.session().map(str::to_owned) else {
             return Ok(());
         };
         let kept = self.talking.events(&session, 0).await?;
-        let last = kept.and_then(|mut kept| kept.pop());
+        let kept = kept.unwrap_or_default();
         // As it was left: what is read next is only what came after.
-        self.following.read(&session, last.as_slice());
-        if let Some(Kept { event, seq }) = last
-            && matches!(event, Event::ToolWaiting { .. })
-            && self.local.state.shown.get(&session) >= Some(&seq)
-        {
+        self.following.read(&session, &kept);
+        let seen = self.local.state.shown.get(&session).copied();
+        for Kept { event, seq } in unsettled(kept) {
+            let Event::ToolWaiting { approval_id, .. } = &event else {
+                continue;
+            };
+            if seen < Some(seq) || !self.pending(approval_id).await? {
+                continue;
+            }
             self.front.tell(&News::Step {
                 session: session.clone(),
                 own: true,
@@ -291,11 +297,12 @@ impl<'a> Run<'a> {
                 self.front.note(HELP);
                 Ok(())
             }
-            Order::Unclear => {
-                self.front.note("Answer y or n.\n");
+            Order::Unclear(answer) => {
+                self.front.note(answer);
                 Ok(())
             }
-            Order::Nothing => Ok(()),
+            // The question asked again says what is out.
+            Order::Taken | Order::Nothing => Ok(()),
         }
     }
 

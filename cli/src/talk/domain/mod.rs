@@ -2,6 +2,8 @@
 //! the run did, with nothing left out.
 
 mod bold;
+mod list;
+mod reply;
 
 use std::fmt::Write;
 
@@ -10,6 +12,10 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use bold::unmarked;
+pub use list::List;
+#[cfg(test)]
+pub use list::tests::listed;
+pub use reply::Reply;
 
 /// One event a session kept, and its place among the session's events.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -123,6 +129,19 @@ pub struct Tree {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Node {
+    /// Several calls that wait together, each an effect of its children, answered once.
+    List {
+        #[serde(default)]
+        #[schemars(required)]
+        id: String,
+        /// Which list it is, of how many.
+        number: u32,
+        of: u32,
+        /// How many calls it holds, and how many every list of them holds together.
+        count: u32,
+        total_count: u32,
+        children: Vec<Node>,
+    },
     /// The call that waits, with what it sends in its children.
     Effect {
         #[serde(default)]
@@ -180,13 +199,23 @@ pub struct Effect {
 }
 
 impl Effect {
-    /// The node an answer names.
-    pub fn node(&self, approved: bool) -> &str {
-        if approved {
+    /// The answer to this call as `tree` shows it.
+    pub fn reply(&self, tree: &Tree, approved: bool) -> Reply {
+        let node = if approved {
             &self.approve
         } else {
             &self.reject
+        };
+        Reply {
+            tree_version: tree.version,
+            node: node.clone(),
+            taken_out: None,
         }
+    }
+
+    /// The line it is shown as.
+    pub fn words(&self) -> String {
+        format!("waits: {} (host {})\n", self.call, self.host)
     }
 }
 
@@ -208,20 +237,22 @@ impl Tree {
         if children.contains(&Node::Unknown) {
             return None;
         }
-        let action = |wanted: &str| {
-            children.iter().find_map(|node| match node {
-                Node::Action { action, id } if action == wanted => Some(id.clone()),
-                _ => None,
-            })
-        };
         Some(Effect {
             connector: connector.clone(),
             host: host.clone(),
             call: call(method, path, children),
-            approve: action("approve")?,
-            reject: action("reject")?,
+            approve: action(children, "approve")?,
+            reject: action(children, "reject")?,
         })
     }
+}
+
+/// The id of the node of `children` that answers `wanted`.
+fn action(children: &[Node], wanted: &str) -> Option<String> {
+    children.iter().find_map(|node| match node {
+        Node::Action { action, id } if action == wanted => Some(id.clone()),
+        _ => None,
+    })
 }
 
 /// The call as it leaves: each fact in the path, the query or the body, where it travels.
@@ -318,10 +349,13 @@ fn answer(text: &str, finish: &str) -> String {
 
 /// The exact call a tool waits to make, under the words the platform shows with it.
 fn waiting(tree: &Tree) -> String {
+    if let Some(list) = tree.list() {
+        return list.words();
+    }
     let Some(effect) = tree.effect() else {
         return "a call waits that this version of aikuora cannot show; update aikuora\n".into();
     };
-    let mut text = format!("waits: {} (host {})\n", effect.call, effect.host);
+    let mut text = effect.words();
     if let Node::Effect { children, .. } = &tree.root {
         for node in children {
             if let Node::Text { text: words, .. } = node {

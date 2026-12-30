@@ -203,6 +203,13 @@ is what sends the answers, and the marks alone refuse them. With a pipe or a
 file there, the question is not asked, what waits goes on waiting, and the output says a person must
 answer it by running `aikuora dev` in a terminal, which asks again. No option answers for them.
 
+Calls that wait together, which only a script asks for, are one question: every call in full under its
+number, and one answer. A number typed takes that call out, or puts it back; what was taken out stays
+so when the list is asked about anew. A list with a part this version does not know, with calls to more
+than one host, or with another count than the calls it holds, is not offered at all. A program approves a
+list only with the calls it takes out, even none, so one that does not know lists never approves them. A
+no ends the script, so the other lists of it are no longer asked about.
+
 Each call says where it goes once approved, from the addresses `egress` runs with; one whose host is
 not where they lead, or while that is not known, is not offered until it is. A control character in
 what a model, an app or an external system wrote is shown as its code, so it cannot hide or redraw
@@ -260,8 +267,8 @@ Interface: `Governance`, `Credential`, `Waiting`, `Asking` and `Wants`.
 **talk** uses the platform API as an app does for the person it signed in: it trades their ID token
 for a platform token, again whenever the platform refuses the one it has, opens and continues a
 session, reads its events and answers an approval with a node of the tree it was shown in. A tree with
-a part it does not know is never offered for approval. Interface: `Talking`, `App`, `Event`, `Kept`,
-`Tree`, `Effect` and `shown`.
+a part it does not know is never offered for approval, and the answer to a list of calls says which are taken
+out. Interface: `Talking`, `App`, `Event`, `Kept`, `Tree`, `Effect`, `List`, `Reply` and `shown`.
 
 ## Contracts
 
@@ -293,7 +300,7 @@ the version `initialize` agrees on; [`breaking`](../docs/checks.md) lets it only
   in none of them, only sealed in that engine's credential store, and `--reset` deletes it. Its
   issuer asks for no password, so any program of this machine can act there as the developer, a set
   key's use included, as `keys set` says. `dev` itself performs an approval only after a yes a
-  person types at its question in a terminal, for the very changes or call shown, or that the program
+  person types at its question in a terminal, for the very changes, call or list of calls shown, or that the program
   started with `--stdio` sends for that question's id, which changes with where the call goes. It
   refuses both under a coding agent's mark. That prevents accidents and is no wall: another program
   of this machine that signs in as the developer can approve too. A folder that is moved leaves its engine, and any key in it, behind: run `aikuora dev

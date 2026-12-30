@@ -42,7 +42,7 @@ Within a version, messages only grow. Ignore a notification, a state or a field 
 | Method | Params | What it does | Result |
 |---|---|---|---|
 | `say` | `text`, and `agent` if you want | Sends a message to the agent. With `agent`, it starts a new conversation with that one | `session` |
-| `answer` | `question`, `approve` | Answers a question that waits | `approved` |
+| `answer` | `question`, `approve`, and `taken_out` for a list of calls | Answers a question that waits | `approved` |
 | `key` | `name`, `key` | Sets a real key, as `aikuora keys set` does | `goes`: where its calls go now |
 | `offer` | none | Sends again every question that waits | `questions`: their ids |
 | `stop` | none | Stops the engine and keeps its data | Empty, once it stopped |
@@ -58,7 +58,7 @@ When your program ends, the command's input ends, and the engine stops too. It a
 | `engine` | The engine is `downloading`, `starting`, `running`, `stopping`, `stopped` or `failed` |
 | `deploy` | Your project is `started`, `deployed`, `refused` or `failed`. When it deployed, `declares` has its agents, tools, connectors and models. When it failed, `output` is what the build printed, and `file` is the file to open |
 | `agent` | Who the messages go to |
-| `question` | Something waits for the person. Its `kind` is `changes`, what a version may newly do, or `call`, one write |
+| `question` | Something waits for the person. Its `kind` is `changes`, what a version may newly do, `call`, one write, or `calls`, many writes that are answered once |
 | `settled` | A question no longer waits. Take it off the screen |
 | `clear` | The version runs, and none of its changes waits |
 | `needs_person` | A coding agent started this run, so nobody here can answer |
@@ -78,6 +78,24 @@ which host, and where it goes from here, which is in `goes`.
 If a write that waits would go somewhere else, as after a key is set, it is asked again with a new `id`,
 and `settled` names the old one. An answer to the old one is refused.
 
+**A question of kind `calls` is a list.** `calls` has each call with its `id`, in the order they leave.
+Show them all, let the person take some out, and send the ids of those in `taken_out`:
+
+```text
+> {"jsonrpc":"2.0","id":7,"method":"answer","params":{"question":"…","approve":true,"taken_out":["write-2"]}}
+< {"jsonrpc":"2.0","id":7,"result":{"approved":true}}
+```
+
+- **To approve, always send `taken_out`,** even empty. Without it the answer is refused, and the question
+  goes on waiting. So a program that does not know lists never approves one.
+- To reject, `taken_out` is not needed. None of its calls is sent, and the script that asked for them ends.
+- If every call is taken out, the list is rejected, and `approved` is `false`.
+- `number` and `of` say which list this is, when there are several. `total_count` counts the calls of all of
+  them. Each list is a question of its own, and its calls leave as soon as it is approved. When one is
+  rejected, those that still wait are cancelled, and `settled` names each.
+- If the list is asked again with a new `id`, its calls keep theirs. So you can keep what the person took
+  out.
+
 Only a person answers and enters keys. If a coding agent started the command, `initialize` answers with
 `agent`, and `answer` and `key` are refused with the code `-32003`. The question goes on waiting.
 
@@ -86,7 +104,8 @@ A key travels only in its request. Do not write it in a log or in a file of your
 ## A whole program
 
 [`tools/application/main.ts`](https://github.com/aikuora/kit/blob/main/tools/application/main.ts) is one,
-in 60 lines of Node. It prints each notification, and sends what you type.
+in 65 lines of Node. It prints each notification, and sends what you type. For a list of calls,
+`y write-2` approves it without that call.
 
 ## When something fails
 

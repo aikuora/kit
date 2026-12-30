@@ -170,6 +170,39 @@ pub enum Asked {
         /// Where it goes on this machine.
         goes: Goes,
     },
+    /// Several writes answered once. Each leaves once if they are approved, but those the answer takes
+    /// out, and an answer that approves says which, even none.
+    Calls {
+        /// Asked again with another place to go, it has another id, and each of its calls the same: an
+        /// answer holds only for the place that was shown.
+        id: String,
+        /// The id of the approval of the list, which the session's event also names.
+        approval: String,
+        /// Which list it is, of how many that wait together.
+        number: u32,
+        of: u32,
+        /// How many calls it holds, and how many every list of them holds together.
+        count: usize,
+        total_count: u32,
+        /// What the project says that the tool does.
+        description: String,
+        connector: String,
+        /// The host they go to in an environment that is not local.
+        host: String,
+        /// Where they go on this machine.
+        goes: Goes,
+        /// Each call, in the order they leave.
+        calls: Vec<AskedCall>,
+    },
+}
+
+/// One write of several that are answered once.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct AskedCall {
+    /// What an answer takes it out by.
+    pub id: String,
+    /// The call as it leaves: its method, its path with its values, and its body.
+    pub call: String,
 }
 
 /// Where a connector's calls go on this machine.
@@ -283,6 +316,9 @@ impl Asked {
                 )
             }
             Self::Call { goes, .. } => format!("If you approve it, it goes {}.\n", goes.words),
+            Self::Calls { goes, .. } => {
+                format!("If you approve them, they go {}.\n", goes.words)
+            }
         }
     }
 }

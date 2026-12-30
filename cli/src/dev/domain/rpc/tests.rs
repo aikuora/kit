@@ -3,11 +3,11 @@ use std::collections::BTreeSet;
 use schema::{Schemas, contracts};
 use serde_json::Map;
 
-use super::super::news::tests::every;
+use super::super::news::tests::{calls, every};
 use super::*;
 
 /// The version of these messages. Its major is the one `initialize` agrees on.
-const VERSION: &str = "1.1.0";
+const VERSION: &str = "1.2.0";
 const FILE: &str = "command.schema.json";
 /// Set to write the schema instead of comparing it.
 const UPDATE: &str = "UPDATE_CONTRACTS";
@@ -85,7 +85,7 @@ fn what_a_program_may_ask_is_only_this() {
     let expected = [
         ("initialize", vec!["versions"]),
         ("say", vec!["agent", "text"]),
-        ("answer", vec!["approve", "question"]),
+        ("answer", vec!["approve", "question", "taken_out"]),
         ("key", vec!["key", "name"]),
         ("offer", vec![]),
         ("stop", vec![]),
@@ -170,9 +170,10 @@ fn each_request_is_understood_and_fits_the_schema() {
         name: "openai".to_owned(),
         key: Key(MADE_UP.to_owned()),
     };
-    let answer = Request::Answer {
+    let answer = |taken_out: Option<&str>| Request::Answer {
         question: "approval-1".to_owned(),
         approve: true,
+        taken_out: taken_out.map(|id| vec![id.to_owned()]),
     };
     for (message, meant) in [
         (
@@ -188,7 +189,14 @@ fn each_request_is_understood_and_fits_the_schema() {
                 "answer",
                 &json!({"question": "approval-1", "approve": true}),
             ),
-            Heard::Asked(id(), answer),
+            Heard::Asked(id(), answer(None)),
+        ),
+        (
+            ask(
+                "answer",
+                &json!({"question": "approval-1", "approve": true, "taken_out": ["write-2"]}),
+            ),
+            Heard::Asked(id(), answer(Some("write-2"))),
         ),
         (
             ask("key", &json!({"name": "openai", "key": MADE_UP})),
@@ -336,6 +344,25 @@ fn every_result_fits_the_schema() {
         let message = written(&Response::new(Some(Id::Number(1)), Ok(answer)));
         assert_eq!(message["result"], result);
     }
+}
+
+/// The engine closes a list at 384 KiB of tree. Text of only quotes and backslashes is the one that grows
+/// most: twice, since each call goes as text inside JSON.
+#[test]
+fn the_longest_list_fits_in_a_message() {
+    const LIST_MAX_BYTES: usize = 384 * 1024;
+    const MESSAGE_MAX_BYTES: usize = 1024 * 1024;
+    let each = r#""\"#.repeat(LIST_MAX_BYTES / 50 / 4);
+    let body = json!({"text": each}).to_string();
+    assert!(body.len() * 50 > LIST_MAX_BYTES * 9 / 10);
+    let news = News::Question(calls(vec![format!("POST /records {body}"); 50]));
+    let notice = Notice {
+        jsonrpc: JsonRpc::Two,
+        news: &news,
+    };
+    let message = written(&notice);
+    assert_eq!(message["params"]["calls"].as_array().unwrap().len(), 50);
+    assert!(line(&notice).unwrap().len() < MESSAGE_MAX_BYTES);
 }
 
 #[test]

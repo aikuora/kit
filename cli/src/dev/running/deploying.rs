@@ -1,12 +1,13 @@
 //! What a run does with the project's code: deploys it at the start and on every save, connects what
 //! it declares, and shows what it may newly do.
 
-use std::fmt::Write;
 use std::time::Duration;
 
 use super::super::adapters::files::files;
 use super::super::adapters::manifest::declared;
-use super::super::domain::{Declared, Question, Routes, TEST_KEY};
+use super::super::domain::{
+    Asked, ConnectorGoes, Declared, Deploy, News, Question, Routes, TEST_KEY, blamed, tail,
+};
 use super::Run;
 use crate::deploy::{self, BUNDLE, Change, PlatformApi, Pnpm, Sleep};
 use crate::govern::Asking;
@@ -19,9 +20,25 @@ impl Run<'_> {
     /// Builds and deploys the project, points each connector at what answers it here, enters a test
     /// key where one is missing, and asks for approval of what the version may newly do.
     pub(super) async fn deploy(&mut self) -> anyhow::Result<()> {
-        self.terminal.write("Deploying...\n");
+        self.front.tell(&News::Deploy(Deploy::Started));
         // Taken before the build reads them, so what is saved from now on is deployed after it.
         self.watch.deployed(files(&self.local.project));
+        let deployed = self.build().await;
+        let deployed = deployed.unwrap_or_else(|failed| (failed, None));
+        self.front.tell(&News::Deploy(deployed.0));
+        let Some(declared) = deployed.1 else {
+            return Ok(());
+        };
+        self.connect(&declared).await?;
+        self.enter_keys().await?;
+        self.meet(&declared);
+        self.declared = Some(declared);
+        self.offer().await
+    }
+
+    /// Builds the project and sends it to the engine; how that ended, with what the version declares
+    /// when it runs.
+    async fn build(&self) -> Result<(Deploy, Option<Declared>), Deploy> {
         let ports = deploy::Ports {
             builder: Pnpm::new("pnpm").quiet(self.local.transcript_path()),
             platform: PlatformApi::new(self.reached.platform.clone()),
@@ -36,19 +53,36 @@ impl Run<'_> {
         // A version builds in `sandbox`: without it, the wait for the build would never end.
         let compose = self.local.compose();
         let version = tokio::select! {
-            deployed = deploy::deploy(&ports, &target) => deployed?,
-            ended = compose.sandbox_ended() => return Err(ended.into()),
+            deployed = deploy::deploy(&ports, &target) => {
+                deployed.map_err(|error| self.failed(&error, error.output()))?
+            }
+            ended = compose.sandbox_ended() => return Err(self.failed(&ended, "")),
         };
-        if !deploy::runs(&version) {
-            self.terminal.write(&deploy::answer(&version));
-            return Ok(());
+        let number = version.number;
+        if let Some(reason) = deploy::refusal(&version) {
+            let (version, reason) = (number, reason.to_owned());
+            return Ok((Deploy::Refused { version, reason }, None));
         }
-        let declared = declared(&self.local.project.join(BUNDLE)).await?;
-        self.connect(&declared).await?;
-        self.enter_keys().await?;
-        self.meet(&declared);
-        self.declared = Some(declared);
-        self.offer().await
+        let declares = declared(&self.local.project.join(BUNDLE))
+            .await
+            .map_err(|error| self.failed(&error, ""))?;
+        let deployed = Deploy::Deployed {
+            version: number,
+            declares: declares.clone(),
+        };
+        Ok((deployed, Some(declares)))
+    }
+
+    /// A deploy that made no version, with what the build printed and the file it blames.
+    fn failed(&self, error: &impl ToString, output: &str) -> Deploy {
+        let project = &self.local.project;
+        let name = project.file_name().unwrap_or_default().to_string_lossy();
+        let place = (&*project.to_string_lossy(), &*name);
+        Deploy::Failed {
+            reason: error.to_string(),
+            output: tail(output).to_owned(),
+            file: blamed(output, place, |path| project.join(path).is_file()),
+        }
     }
 
     /// Sends each connector's and model provider's calls to what answers them on this machine, or to
@@ -98,10 +132,10 @@ impl Run<'_> {
         for credential in governance.missing().await? {
             let name = credential.keyed_as();
             if keyed.contains(name) {
-                self.terminal.write(&format!(
-                    "{} needs its key again: aikuora keys set {name}\n",
-                    credential.name()
-                ));
+                self.front.tell(&News::KeyNeeded {
+                    name: credential.name().to_owned(),
+                    key: name.to_owned(),
+                });
             } else {
                 governance.enter(&credential, TEST_KEY).await?;
             }
@@ -123,45 +157,42 @@ impl Run<'_> {
         if resumed.is_none() {
             self.local.state.talk = None;
         }
-        let text = match &self.agent {
-            Some(agent) => {
-                format!("Messages go to the agent {agent}. /help says what else to type.\n")
-            }
-            None => "This version declares no agent to talk to.\n".to_owned(),
-        };
-        self.terminal.write(&text);
+        let name = self.agent.clone();
+        self.front.tell(&News::Agent { name });
     }
 
     /// Shows what waits for approval, and asks.
     pub(super) async fn offer(&mut self) -> anyhow::Result<()> {
         let (waiting, grants) = self.reached.governance().waiting().await?;
-        let number = waiting.version;
+        let version = waiting.version;
         if waiting.changes.is_empty() {
-            self.terminal.write(&format!(
-                "Version {number} runs. Nothing waits for your approval.\n"
-            ));
+            // A terminal goes on asking about the version before, which the platform then refuses.
+            if self.front.is_application() {
+                let settled = self.desk.settle_changes();
+                self.settled(settled);
+            }
+            self.front.tell(&News::Clear { version });
             return Ok(());
         }
-        let mut text = format!("Version {number} runs. Until you approve this, it may not:\n");
         let asking = Asking {
             waiting: &waiting,
             grants: &grants,
             keyed: &self.local.keyed_now()?,
         };
-        text.push_str(&asking.text());
-        text.push('\n');
-        for change in &waiting.changes {
-            if let Change::Connector { name, host, .. } = change {
-                let _ = match self.local.state.routes.said(name, host) {
-                    Some(said) => writeln!(text, "On this machine, calls to {name} go {said}."),
-                    None => writeln!(
-                        text,
-                        "Where calls to {name} go is not settled yet: each one says it when it is asked about."
-                    ),
-                };
-            }
-        }
-        self.terminal.write(&text);
+        let routes = &self.local.state.routes;
+        let connectors = waiting.changes.iter().filter_map(|change| match change {
+            Change::Connector { name, host, .. } => Some(ConnectorGoes {
+                connector: name.clone(),
+                goes: routes.goes(name, host),
+            }),
+            _ => None,
+        });
+        self.front.tell(&News::Question(Asked::Changes {
+            id: waiting.version_id.clone(),
+            version,
+            wants: asking.wants(),
+            goes: connectors.collect(),
+        }));
         self.ask(Question::Changes(waiting));
         Ok(())
     }

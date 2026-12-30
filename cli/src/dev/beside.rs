@@ -3,13 +3,15 @@
 
 use super::adapters::compose;
 use super::adapters::folder::two_ports;
-use super::adapters::programs::{News, Program, Start, found};
-use super::adapters::terminal::Terminal;
-use super::domain::{Origin, TEST_KEY, first_port};
+use super::adapters::programs::{Change, Program, Start, found};
+use super::domain::{News, Origin, ProgramState, TEST_KEY, first_port};
+use super::front::Front;
 use super::starting::{Local, Reached};
 
 const APPS: &str = "apps";
 const SYSTEMS: &str = "systems";
+/// How many pieces of what a program printed are told at once.
+const PIECES_AT_ONCE: usize = 16;
 
 #[derive(Default)]
 pub struct Programs {
@@ -18,15 +20,15 @@ pub struct Programs {
 
 impl Programs {
     /// Starts the project's test systems and apps. One that cannot start is said and the run goes on.
-    pub async fn start(&mut self, local: &mut Local, reached: &Reached, terminal: &mut Terminal) {
+    pub async fn start(&mut self, local: &mut Local, reached: &Reached, front: &mut Front) {
         let host = compose::this_machine().await;
         for name in found(&local.project_root().join(SYSTEMS)) {
             let started = self.system(local, &name, &host);
-            say(terminal, &format!("{SYSTEMS}/{name}"), started);
+            say(front, &format!("{SYSTEMS}/{name}"), started);
         }
         for name in found(&local.project_root().join(APPS)) {
             let started = self.app(local, reached, &name).await;
-            say(terminal, &format!("{APPS}/{name}"), started);
+            say(front, &format!("{APPS}/{name}"), started);
         }
     }
 
@@ -69,33 +71,57 @@ impl Programs {
         Ok(())
     }
 
-    /// Says which programs became ready or ended since the last time.
-    pub fn tell(&mut self, terminal: &mut Terminal) {
+    /// Tells which programs became ready or ended since the last time, and to a program that runs
+    /// this one, what they printed: a person has it in its file.
+    pub fn tell(&mut self, front: &mut Front) {
         for program in &mut self.running {
-            let (name, address) = (&program.name.clone(), &program.address.clone());
-            match program.news() {
-                Some(News::Ready) if name.starts_with(APPS) => {
-                    terminal.write(&format!("{name} runs: open {address}\n"));
-                }
-                Some(News::Ended) => terminal.write(&format!(
-                    "{name} ended. What it printed is in {}\n",
-                    program.output.display()
-                )),
-                _ => {}
+            let change = program.change();
+            if front.is_application() {
+                tell_printed(program, front);
             }
+            let state = match change {
+                Some(Change::Ready) => ProgramState::Ready {
+                    address: program.address.clone(),
+                },
+                Some(Change::Ended) => ProgramState::Ended {
+                    output: program.output.display().to_string(),
+                },
+                None => continue,
+            };
+            let name = program.name.clone();
+            front.tell(&News::Program { name, state });
         }
     }
 
-    pub async fn stop(&mut self) {
+    pub async fn stop(&mut self, front: &mut Front) {
         for program in &mut self.running {
             program.stop().await;
+            if front.is_application() {
+                tell_printed(program, front);
+            }
         }
     }
 }
 
-fn say(terminal: &mut Terminal, name: &str, started: anyhow::Result<()>) {
+fn say(front: &mut Front, name: &str, started: anyhow::Result<()>) {
     if let Err(error) = started {
-        terminal.write(&format!("{name} did not start: {error}\n"));
+        let state = ProgramState::Failed {
+            reason: error.to_string(),
+        };
+        let name = name.to_owned();
+        front.tell(&News::Program { name, state });
+    }
+}
+
+/// Tells what `program` printed since the last time, in pieces. One that prints without end has the
+/// rest told the next time.
+fn tell_printed(program: &mut Program, front: &mut Front) {
+    for _ in 0..PIECES_AT_ONCE {
+        let Some(text) = program.printed() else {
+            return;
+        };
+        let program = program.name.clone();
+        front.tell(&News::Printed { program, text });
     }
 }
 

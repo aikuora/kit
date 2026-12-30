@@ -30,7 +30,8 @@ fn text(tools: &[(&str, &str)], changes: &Value, grants: &Value) -> String {
         grants: &serde_json::from_value::<Vec<Grant>>(grants.clone()).unwrap(),
         keyed: &BTreeSet::new(),
     }
-    .text()
+    .wants()
+    .words()
 }
 
 const SAVE: [(&str, &str); 1] = [("save", "records.create")];
@@ -110,7 +111,7 @@ fn a_set_key_is_said() {
         grants: &[],
         keyed: &["records".to_owned()].into(),
     };
-    let text = asking.text();
+    let text = asking.wants().words();
     assert!(
         text.contains("It uses the key you set for records."),
         "{text}"

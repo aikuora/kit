@@ -73,6 +73,9 @@ question waits and nothing is sent.
 This prevents accidents. It is not a wall: a program on your machine can open a terminal of its own, hide
 what it is, or sign in as you. Do not set a real key while an agent works alone.
 
+A program, such as an application with windows, can take the terminal's place: `aikuora docs application`
+says how.
+
 ## Work with a coding agent
 
 You keep `aikuora dev` open in a terminal of yours. The agent edits the files. Each save deploys, and

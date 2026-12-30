@@ -3,7 +3,9 @@ import { describe, expect, it } from "vite-plus/test";
 import { judgeSkill } from "./skill.ts";
 
 const PATH = "skills/aikuora/SKILL.md";
-const PAGES = ["start", "run", "project", "agents", "app"].map((page) => `aikuora docs ${page}`);
+const PAGES = ["start", "run", "application", "project", "agents", "app"].map(
+  (page) => `aikuora docs ${page}`,
+);
 const SOUND = `---
 name: aikuora
 description: Builds on Aikuora
@@ -57,7 +59,7 @@ describe("judgeSkill", () => {
     expect(judgeSkill(PATH, `${SOUND}\n\`\`\`ts\n1;\n\`\`\`\n`)).toEqual([
       {
         path: PATH,
-        line: 18,
+        line: 19,
         rule: "skill",
         message: "a block of code that is not shell",
       },

@@ -1,11 +1,10 @@
 //! What a run shows of the project's sessions, whoever started them: every event each one kept, and
 //! for a call that waited in an app, what the person answered there.
 
+use super::super::domain::News;
 use super::Run;
-use crate::talk::{Event, Kept, shown};
+use crate::talk::{Event, Kept};
 
-/// How much of a session's id names it on screen.
-const SHORT_ID: usize = 8;
 /// An approval nobody has answered yet, and still can.
 const PENDING: &str = "pending";
 
@@ -17,7 +16,8 @@ impl Run<'_> {
         if failing != self.failing
             && let Some(error) = &failing
         {
-            self.terminal.write(&format!("{error}\n"));
+            let reason = error.clone();
+            self.front.tell(&News::Trouble { reason });
         }
         self.failing = failing;
     }
@@ -74,7 +74,11 @@ impl Run<'_> {
             if stands.as_deref() == Some(PENDING) {
                 waiting.push(approval.clone());
             } else if let Some(stands) = stands {
-                self.show_app(session, &format!("approval: {stands}\n"));
+                self.front.tell(&News::Approval {
+                    session: session.to_owned(),
+                    approval: approval.clone(),
+                    state: stands,
+                });
             }
         }
         let news = waiting.len() < waits.len();
@@ -89,37 +93,27 @@ impl Run<'_> {
     /// Shows one event, and asks about a call that waits in the terminal's own session; an app's is
     /// answered in the app.
     fn show(&mut self, session: &str, kept: &Kept) {
-        let text = shown(&kept.event);
-        let ended = matches!(
-            kept.event,
-            Event::ToolResult { .. } | Event::ScriptEnded { .. }
-        );
+        let ended = matches!(kept.event, Event::ToolResult(_) | Event::ScriptEnded(_));
         if ended && self.waiting.settled(session) {
             self.ask_calls_again();
         }
-        if self.session() != Some(session) {
-            self.show_app(session, &text);
+        let own = self.session() == Some(session);
+        self.front.tell(&News::Step {
+            session: session.to_owned(),
+            own,
+            seq: kept.seq,
+            event: kept.event.clone(),
+        });
+        if !own {
             if let Event::ToolWaiting { approval_id, .. } = &kept.event {
                 let waits = self.local.state.waits.entry(session.to_owned());
                 waits.or_default().push(approval_id.clone());
             }
             return;
         }
-        // What was typed is on the screen already.
-        if !(self.terminal.echoes() && matches!(kept.event, Event::Message { .. })) {
-            self.terminal.write(&text);
-        }
         if matches!(kept.event, Event::ToolWaiting { .. }) {
             self.waiting.wait(session, &kept.event);
             self.ask_call(&kept.event);
-        }
-    }
-
-    /// Shows `text` as a session of an app's.
-    fn show_app(&mut self, session: &str, text: &str) {
-        let id = session.get(..SHORT_ID).unwrap_or(session);
-        for line in text.lines() {
-            self.terminal.write(&format!("[app session {id}] {line}\n"));
         }
     }
 }

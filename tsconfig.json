@@ -12,5 +12,5 @@
     "skipLibCheck": false,
     "types": ["node"]
   },
-  "include": ["tools/engine/**/*.ts", "tools/packages/**/*.ts", "tools/examples/**/*.ts", "tools/guide/*.ts", "tools/release/*.ts", "examples/*/systems/**/*.ts"]
+  "include": ["tools/application/*.ts", "tools/engine/**/*.ts", "tools/packages/**/*.ts", "tools/examples/**/*.ts", "tools/guide/*.ts", "tools/release/*.ts", "examples/*/systems/**/*.ts"]
 }

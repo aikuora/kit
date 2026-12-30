@@ -3,9 +3,10 @@
 use std::fmt::Write;
 
 /// The pages about the command, which travel inside it.
-const COMMAND: [(&str, &str); 2] = [
+const COMMAND: [(&str, &str); 3] = [
     ("start", include_str!("../../../docs/start.md")),
     ("run", include_str!("../../../docs/run.md")),
+    ("application", include_str!("../../../docs/application.md")),
 ];
 /// What marks, for the release alone, the lines of a page that name the command's version.
 const RELEASE_MARK: &str = "<!-- x-release-please-";

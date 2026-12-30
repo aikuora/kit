@@ -1,3 +1,5 @@
+pub mod agents;
+pub mod application;
 pub mod compose;
 pub mod files;
 pub mod folder;
@@ -6,3 +8,4 @@ pub mod manifest;
 pub mod operator;
 pub mod programs;
 pub mod terminal;
+pub mod transcript;

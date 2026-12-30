@@ -152,6 +152,7 @@ To stop, press Ctrl-C. Your data stays for the next time.
 | Page | It answers |
 |---|---|
 | `run` | What can I do while `aikuora dev` runs? |
+| `application` | How does a program run my project in place of a terminal? |
 | `project` | How do I call my own system, and write my own tool? |
 | `agents` | How do I write an agent, and use a real model? |
 | `app` | How does my own app talk to the agent? |

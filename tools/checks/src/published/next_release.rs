@@ -9,18 +9,17 @@
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::process::Output;
 
 use serde_json::Value;
 
 use super::release::{self, Rules};
 use super::version::Version;
 use crate::error::CheckError;
+use crate::git::{GIT, git, git_failure, git_line};
 use crate::tools;
 
 const CONFIG: &str = "release-please-config.json";
 const MANIFEST: &str = ".release-please-manifest.json";
-const GIT: &str = "git";
 /// git's exit status when `merge-base --is-ancestor` answers no.
 const NOT_ANCESTOR: i32 = 1;
 
@@ -213,28 +212,6 @@ fn ensure_ancestor(root: &Path, tag: &str) -> Result<(), CheckError> {
             "the tag `{tag}` of the manifest's version is not reachable from HEAD"
         ))),
         _ => Err(git_failure(&output)),
-    }
-}
-
-fn git(root: &Path, args: &[&str]) -> Result<Output, CheckError> {
-    let output = tools::run(Path::new(GIT), args, root)?;
-    if output.status.success() {
-        Ok(output)
-    } else {
-        Err(git_failure(&output))
-    }
-}
-
-/// What a git command that succeeded printed, without its surrounding whitespace.
-fn git_line(root: &Path, args: &[&str]) -> Result<String, CheckError> {
-    let output = git(root, args)?;
-    Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
-}
-
-fn git_failure(output: &Output) -> CheckError {
-    CheckError::Tool {
-        tool: GIT.to_owned(),
-        detail: tools::failure_detail(output),
     }
 }
 

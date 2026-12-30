@@ -3,17 +3,21 @@
 
 mod added;
 mod agents;
+mod blame;
 mod calls;
 mod desk;
 mod engine;
 mod following;
 mod images;
+mod news;
 mod routes;
+mod rpc;
 mod screen;
 mod watch;
 
 pub use added::{Added, App, Engine, Origin};
 pub use agents::coding_agent;
+pub use blame::{Blamed, blamed, tail};
 pub use calls::Calls;
 pub use desk::{Desk, Order, Question};
 pub use engine::{
@@ -21,7 +25,12 @@ pub use engine::{
 };
 pub use following::Following;
 pub use images::Images;
-pub use routes::{Beside, Routes};
+pub use news::{Asked, ConnectorGoes, Deploy, EngineState, News, ProgramState};
+pub use routes::{Beside, Goes, Routes};
+pub use rpc::{
+    Answer, Answered, Done, Exchange, Heard, Id, JsonRpc, Key, Keyed, Notice, Offered, Refusal,
+    Request, Response, Said, line,
+};
 pub use screen::plain;
 pub use watch::{Files, Watch};
 

@@ -96,6 +96,7 @@ jobs:
             target/distrib/*.sha256
             target/distrib/sha256.sum
             target/distrib/aikuora-installer.sh
+            target/distrib/command.schema.json
           if-no-files-found: error
           retention-days: 1
 

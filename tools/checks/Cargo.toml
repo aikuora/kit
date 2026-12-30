@@ -1,12 +1,14 @@
 [package]
 name = "checks"
 version = "0.0.0"
-description = "The repository's own checks: limits, suppression reasons, lint configuration, bans and licenses, and the layers of a unit's modules."
+description = "The repository's own checks: limits, suppression reasons, lint configuration, bans and licenses, the layers of a unit's modules, and the breaks of its contract."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# What changed between two schemas, only in `breaking`.
+json-schema-diff = "0.1.8"
 serde_json.workspace = true
 thiserror.workspace = true
 

@@ -98,6 +98,7 @@ tasks:
       - 'cli/tests/deployed/**/{tsconfig*,package}.json'
       - 'examples/**/*.{ts,tsx}'
       - 'examples/**/{tsconfig*,package}.json'
+      - 'tools/application/*.ts'
       - 'tools/engine/**/*.ts'
       - 'tools/packages/**/*.ts'
       - 'tools/examples/**/*.ts'
@@ -210,6 +211,22 @@ tasks:
     deps: ['~:build-checks']
     inputs: ['cli/**/*.rs', '@group(checks)']
 
+  # The contract of `aikuora dev --stdio` beside the one where this branch left `main`, which git
+  # answers: it may grow, and breaks only with a new major.
+  breaking:
+    command: 'target/tools/bin/checks breaking .'
+    deps: ['~:build-checks']
+    inputs: ['contracts/command.schema.json', '@group(checks)']
+
+  # Writes that contract again from the types of `cli`, which the tests hold it against.
+  command-schema:
+    command: "sh tools/cargo.sh nextest run -p cli --locked -E 'test(the_schema_published_is_the_one_the_code_makes)'"
+    env:
+      UPDATE_CONTRACTS: '1'
+    options:
+      cache: false
+      runInCI: false
+
   # Every example's own version, and a range of each of `@aikuora/sdk` and `@aikuora/client` its
   # project or one of its apps names that the package's next release satisfies, or a published
   # version when none is coming, so a builder's copy installs once that release is published. It may ask the registry,
@@ -247,11 +264,11 @@ tasks:
     command: 'pnpm exec vp test run tools/release/'
     inputs: ['tools/release/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
 
-  # The tests of the Node checks in tools/packages and of what follows the guide in tools/guide, with
-  # Vitest through Vite+.
+  # The tests of the Node checks in tools/packages, of what follows the guide in tools/guide and of
+  # the example in tools/application, with Vitest through Vite+.
   packages-test:
-    command: 'pnpm exec vp test run tools/packages/ tools/guide/'
-    inputs: ['tools/{packages,guide}/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
+    command: 'pnpm exec vp test run tools/packages/ tools/guide/ tools/application/'
+    inputs: ['tools/{packages,guide,application}/**/*', 'vite.config.ts', 'pnpm-lock.yaml']
 
   # The line coverage of the Node checks' tests, measured nightly.
   packages-coverage:
@@ -344,7 +361,8 @@ tasks:
       runInCI: false
 
   # `aikuora dev` as a developer uses it, on the engine's images of the pinned commit, which
-  # `engine:images` builds (`cli/tests/e2e_dev.rs`), and a deploy end to end, on the engine at its
+  # `engine:images` builds (`cli/tests/e2e_dev.rs`), and as a program that runs it does
+  # (`cli/tests/e2e_application.rs`), and a deploy end to end, on the engine at its
   # pinned commit in Docker under a Compose project of its own, removed when it ends
   # (`cli/tests/e2e_deploy.rs`): `aikuora` signs in as the engine's
   # operator, creates a project that trusts the engine's Dex, deploys the end-to-end project three
@@ -412,6 +430,7 @@ tasks:
       - '~:complexity'
       - '~:duplication'
       - '~:layers'
+      - '~:breaking'
       - '~:boundaries'
       - '~:licenses'
       - '~:colors'

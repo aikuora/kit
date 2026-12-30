@@ -23,6 +23,11 @@ path = "tests/e2e_deploy.rs"
 name = "e2e_dev"
 path = "tests/e2e_dev.rs"
 
+# The local run's, for a program that runs it.
+[[test]]
+name = "e2e_application"
+path = "tests/e2e_application.rs"
+
 [dependencies]
 anyhow.workspace = true
 # Sealed bytes in JSON, as unpadded base64url.
@@ -39,6 +44,8 @@ keyring-core = "1.1.0"
 link = { workspace = true, features = ["tls"] }
 # The sealed format and its `info`, which the platform's credential store opens with.
 protocol.workspace = true
+# The schema of what `aikuora dev --stdio` says and is asked, generated from its types.
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # The S256 challenge of a sign-in (RFC 7636), only in `sign_in`.

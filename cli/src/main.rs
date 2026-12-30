@@ -89,6 +89,10 @@ enum Command {
         /// `crm=http://localhost:4000`. Repeat it for each connector.
         #[arg(long, value_name = "CONNECTOR=ADDRESS")]
         connect: Vec<String>,
+        /// For a program that runs this command: what happens comes out as messages, one per line, and
+        /// what the person does goes in as requests. `aikuora docs application` says how.
+        #[arg(long, conflicts_with = "reset")]
+        stdio: bool,
     },
     #[command(flatten)]
     Beside(BesideCommand),
@@ -234,7 +238,11 @@ async fn run(arguments: Arguments, matches: &ArgMatches) -> anyhow::Result<comma
             let folder = folder.as_deref().unwrap_or(Path::new("aikuora"));
             commands::deploy(folder, platform.as_deref(), project.as_deref()).await
         }
-        Command::Dev { reset, connect } => commands::dev(reset, &connect).await,
+        Command::Dev {
+            reset,
+            connect,
+            stdio,
+        } => commands::dev((reset, stdio), &connect).await,
         Command::Beside(command) => beside(command).await,
         Command::Docs { page } => commands::docs(page.as_deref()),
         Command::Sessions {

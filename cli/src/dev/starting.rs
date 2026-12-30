@@ -12,11 +12,11 @@ use super::adapters::compose::Compose;
 use super::adapters::folder::{Folder, FolderError, two_ports};
 use super::adapters::issuer::Issuer;
 use super::adapters::operator::Operator;
-use super::adapters::terminal::Terminal;
 use super::domain::{
-    App as Added, Beside, DEVELOPER, Engine, GOVERNANCE_CLIENT, Images, Installation, Origin,
-    Routes, State, TERMINAL_APP, environment, first_port, project_name,
+    App as Added, Beside, DEVELOPER, Engine, EngineState, GOVERNANCE_CLIENT, Images, Installation,
+    News, Origin, Routes, State, TERMINAL_APP, environment, first_port, project_name,
 };
+use super::front::Front;
 use crate::govern::Governance;
 use crate::session::{Address, Credential, Session};
 use crate::sign_in::{REDIRECT, secret};
@@ -28,6 +28,9 @@ const IMAGES: &str = "AIKUORA_DEV_ENGINE_IMAGES";
 
 /// The name of the file that keeps what a run shows, beside those of the project's programs.
 const TRANSCRIPT: &str = "dev";
+
+/// The name of what downloads the engine, among the programs whose output is told.
+const DOCKER: &str = "docker";
 
 fn images() -> anyhow::Result<Images> {
     if let Ok(pattern) = std::env::var(IMAGES) {
@@ -242,8 +245,8 @@ impl Local {
 
     /// Starts the engine and prepares what every run needs. What it makes only once is remembered as
     /// soon as it is made, so a start that was cut short is taken up where it stopped.
-    pub async fn start(&mut self, terminal: &mut Terminal) -> anyhow::Result<Reached> {
-        self.start_containers(terminal).await?;
+    pub async fn start(&mut self, front: &mut Front) -> anyhow::Result<Reached> {
+        self.start_containers(front).await?;
         if self.state.operator.is_none() {
             self.state.operator = Some(self.compose().operator().await?);
             self.remember()?;
@@ -277,13 +280,13 @@ impl Local {
         })
     }
 
-    async fn start_containers(&self, terminal: &mut Terminal) -> anyhow::Result<()> {
+    async fn start_containers(&self, front: &mut Front) -> anyhow::Result<()> {
         let compose = self.compose();
         if !compose.downloaded().await? {
-            terminal.write("Downloading the engine, only this once...\n");
-            compose.download().await?;
+            front.tell(&News::Engine(EngineState::Downloading));
+            download(&compose, front).await?;
         }
-        terminal.write("Starting the engine...\n");
+        front.tell(&News::Engine(EngineState::Starting));
         compose.make_keys(&self.secrets).await?;
         // A run that was killed left its engine up. Its credential store is prepared at each start,
         // which takes from a running engine the access it holds, so every start is a whole one.
@@ -345,6 +348,20 @@ impl Local {
         let links = (reached.platform.clone(), reached.issuer.clone());
         Talking::new(links, &reached.project, app, DEVELOPER)
     }
+}
+
+/// Downloads the engine, its progress seen by whoever is told.
+async fn download(compose: &Compose<'_>, front: &mut Front) -> anyhow::Result<()> {
+    if !front.is_application() {
+        return Ok(compose.download().await?);
+    }
+    let telling = compose.download_telling(|text| {
+        front.tell(&News::Printed {
+            program: DOCKER.to_owned(),
+            text,
+        });
+    });
+    Ok(telling.await?)
 }
 
 impl Reached {

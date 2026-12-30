@@ -23,7 +23,7 @@ pre-commit:
     - name: checks
       run: >-
         moon run repo:clippy repo:deny repo:filesize repo:reasons repo:lint-config
-        repo:complexity repo:duplication repo:layers repo:contracts repo:links repo:diagrams
+        repo:complexity repo:duplication repo:layers repo:breaking repo:contracts repo:links repo:diagrams
         repo:workflows repo:ts-lint repo:typecheck repo:boundaries repo:licenses repo:colors
         repo:brand ui:typecheck --affected --status staged
 

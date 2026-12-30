@@ -7,10 +7,14 @@ use super::domain::Version;
 use crate::platform::PlatformError;
 use crate::session::{Credential, Session};
 
-/// Why pnpm did not finish its part; its own output has already been shown.
+/// Why pnpm did not finish its part. Its own output has already been shown, and is here too when it
+/// was not shown as it ran.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct BuildFailure(pub String);
+#[error("{why}")]
+pub struct BuildFailure {
+    pub why: String,
+    pub said: String,
+}
 
 /// pnpm, run in the project's folder with the builder's Node.
 pub trait Builder {

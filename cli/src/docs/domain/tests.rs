@@ -46,9 +46,18 @@ fn every_page_is_listed_with_its_question_and_its_version_in_the_order_to_read_t
         .iter()
         .filter_map(|line| line.split_whitespace().next())
         .collect();
-    assert_eq!(names, ["start", "run", "project", "agents", "zeta", "app"]);
+    let expected = [
+        "start",
+        "run",
+        "application",
+        "project",
+        "agents",
+        "zeta",
+        "app",
+    ];
+    assert_eq!(names, expected);
     assert!(lines[0].ends_with("aikuora 0.2.0"), "{list}");
-    assert!(lines[2].contains("Project?") && lines[2].ends_with("@aikuora/sdk 0.1.1, in aikuora"));
+    assert!(lines[3].contains("Project?") && lines[3].ends_with("@aikuora/sdk 0.1.1, in aikuora"));
     assert!(
         list.contains("@aikuora/client 0.1.0, in apps/old, is another version"),
         "{list}"
@@ -71,7 +80,7 @@ fn a_page_is_printed_whole_under_where_it_comes_from() {
     let refused = guide.page("projects").unwrap_err().to_string();
     assert_eq!(
         refused,
-        "there is no page projects; there are: start, run, project, agents, zeta, app"
+        "there is no page projects; there are: start, run, application, project, agents, zeta, app"
     );
 }
 

@@ -160,10 +160,10 @@ from every commit here that touches the package's folder. A package never releas
 starts at `0.0.0` with `initial-version` set to `0.1.0`, which release-please gives the first
 release of a package at 0.0.0: the command line does, as both SDKs did.
 
-The examples name `^0` of both SDKs, so a release never leaves them behind: a fresh copy always
-installs, before a release and after it. pnpm waits a day before it picks a new version on its own, and gives the
-one before meanwhile (`published` in [checks.md](checks.md) says how
-the next release is worked out).
+The examples name `>=0.2.0 <1.0.0` of both SDKs, so a release never leaves them behind: a fresh copy
+always installs, before a release and after it. pnpm waits a day before it picks a new version on its
+own, and gives the one before meanwhile. When an example needs what a release brings, raise its range
+once that version is on npm, and not before (`published` in [checks.md](checks.md) judges it).
 
 ### How `@aikuora/ui` continues from 0.3.0
 

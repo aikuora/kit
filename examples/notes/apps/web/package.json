@@ -10,7 +10,7 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@aikuora/client": "^0",
+    "@aikuora/client": ">=0.2.0 <1.0.0",
     "@aikuora/ui": "0.3.0",
     "@tanstack/react-router": "1.171.0",
     "oauth4webapi": "3.8.9",

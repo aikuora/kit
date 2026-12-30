@@ -2,5 +2,5 @@
   "sdks/typescript/sdk": "0.2.0",
   "sdks/typescript/client": "0.2.0",
   "packages/ui": "0.4.0",
-  "cli": "0.4.0"
+  "cli": "0.5.0"
 }

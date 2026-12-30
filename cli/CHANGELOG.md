@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/aikuora/kit/compare/cli-v0.4.0...cli-v0.5.0) (2026-12-30)
+
+
+### Features
+
+* a program can run a project through aikuora dev ([#55](https://github.com/aikuora/kit/issues/55)) ([cbb8503](https://github.com/aikuora/kit/commit/cbb8503a694422b8c5026ff39d9000d8d124effa))
+
 ## [0.4.0](https://github.com/aikuora/kit/compare/cli-v0.3.0...cli-v0.4.0) (2026-12-30)
 
 

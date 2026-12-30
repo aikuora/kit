@@ -50,6 +50,7 @@ export default defineConfig({
           "MessageAccepted",
           "SessionEvent",
           "SessionEventKind",
+          "AnswerTree",
           "InterfaceTree",
           "TreeNode",
           "TreeTravel",

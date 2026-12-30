@@ -44,11 +44,16 @@ and optionally `reasoning` (`low`, `medium` or `high`) and `output`, the most to
 (8,192 when left out). **agent** takes a name, a description, its instructions, its model and the
 tools it offers, each as the declared object, and optionally `scripts`, whether its model may write
 Python scripts that call those tools (it may not when left out), so a reference to anything
-undeclared, or to a name, does not type-check. **project** lists the tools and the agents; a connector is deployed when a
-listed tool uses it, a model when a listed agent runs on it, and a provider when such a model runs
+undeclared, or to a name, does not type-check. Its `components` are the parts of the app that it may show.
+**component** declares one of those parts. It takes a name, what the part is for, and its data as a
+`z.object`. The manifest writes the data as the JSON Schema that the engine checks. The schema describes
+the data as the app gets it, so a field with a default is always there. The engine refuses a pattern that
+looks ahead. `zod` writes some beside a format that says the same, and the manifest keeps only the format.
+**project** lists the tools and the agents; a connector is deployed when a
+listed tool uses it, a model or a component when a listed agent has it, and a provider when such a model runs
 on it. The manifest writes each tool's input as JSON Schema (Draft 2020-12), with `toJSONSchema`
 from `zod/mini`, as the model writes it, so a field with a default may be left out; it refuses two
-different declarations of a tool or a connector with one name. Two providers, models or agents with
+different declarations of a tool, a connector or a component with one name. Two providers, models or agents with
 one name, and an agent offering a tool the project does not list, are written as they are, since a
 component's manifest cannot fail with a reason: the platform refuses that version, naming them. The
 platform checks every name, count, size and reference again when it keeps the version. Nothing a project declares is read when its module
@@ -78,7 +83,8 @@ interface, `contracts/engine/tool.wit`; they are owned by `conductor` and `sandb
 ## Tests
 
 `moon run repo:sdk-test` runs Vitest on the manifest (the project format's own example), agents
-(models and providers found once through them, tools' inputs as JSON Schema, two declarations with
+(models, providers and components found once through them, a component's data as the JSON Schema the
+engine checks, nothing of components when no agent shows one, tools' inputs as JSON Schema, two declarations with
 one name, written for the platform to refuse or refused, `scripts` only when an
 agent says it, an agent offering a tool the project does not list), dispatch (input checks, endpoints a tool does not list, a call's failure), the
 environment check, a real build of the fixture projects in `test/fixtures`, the package's

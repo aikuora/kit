@@ -206,6 +206,7 @@ async fn a_program_runs_a_project_for_a_person() -> Result<()> {
     assert_eq!(deployed["declares"]["agents"][0]["name"], "assistant");
     a_version_is_approved(&mut run, &waits)?;
     writes_are_approved_and_rejected(&mut run)?;
+    a_screen_comes_with_its_text_and_its_tree(&mut run)?;
     assert_eq!(project.received().await?, [] as [Value; 0]);
     a_save_that_does_not_build_names_its_file(&project, &mut run)?;
 
@@ -281,6 +282,32 @@ fn writes_are_approved_and_rejected(run: &mut Run) -> Result<()> {
     let listed = run.event("tool_result")?["output"].to_string();
     ensure!(listed.contains("buy bread"), "{listed}");
     ensure!(!listed.contains("sell bread"), "{listed}");
+    Ok(())
+}
+
+/// A table comes as its text and the tree that draws it, and one that is refused says why.
+fn a_screen_comes_with_its_text_and_its_tree(run: &mut Run) -> Result<()> {
+    let table = json!({"kind": "collection", "title": "Notes", "columns": ["text"],
+        "rows": [["buy bread"]]});
+    let say = |content: Value| json!({"text": format!("/show {}", json!({"content": content}))});
+    run.result("say", &say(json!([table])))?;
+    let answer = run.event("answer")?;
+    assert_eq!(answer["text"], "Notes (1)\n1. text: buy bread");
+    let surface = &answer["tree"]["message"]["createSurface"];
+    let kinds = surface["components"].as_array().context("no components")?;
+    ensure!(
+        kinds.iter().any(|each| each["component"] == "collection"),
+        "{answer}"
+    );
+    run.event("turn_ended")?;
+    run.result(
+        "say",
+        &say(json!([{"kind": "html", "html": "<b>hello</b>"}])),
+    )?;
+    let refused = run.event("tree_refused")?;
+    assert_eq!(refused["error"]["code"], "tree_refused");
+    ensure!(!refused.to_string().contains("<b>"), "{refused}");
+    run.event("turn_ended")?;
     Ok(())
 }
 

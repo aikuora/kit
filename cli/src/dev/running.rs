@@ -246,13 +246,8 @@ impl<'a> Run<'a> {
         let Some(session) = self.session().map(str::to_owned) else {
             return Ok(());
         };
-        let mut last = None;
-        let mut after = 0;
-        while let Some(kept) = self.talking.events(&session, after).await? {
-            let Some(end) = kept.last() else { break };
-            after = end.seq;
-            last = Some(end.clone());
-        }
+        let kept = self.talking.events(&session, 0).await?;
+        let last = kept.and_then(|mut kept| kept.pop());
         // As it was left: what is read next is only what came after.
         self.following.read(&session, last.as_slice());
         if let Some(Kept { event, seq }) = last

@@ -16,6 +16,7 @@ import {
   shown,
   streaming,
 } from "./platform.ts";
+import { TABLE, screen } from "./screens.ts";
 
 afterEach(closePlatforms);
 
@@ -77,6 +78,11 @@ const KINDS = {
     state: "succeeded",
     output: { value: 3, printed: "" },
   },
+  tree_refused: {
+    type: "tree_refused",
+    tool_call_id: "t1/a1/c3",
+    error: { code: "tree_refused", parameters: { at: "content[0].data", why: "it is empty" } },
+  },
   turn_ended: { type: "turn_ended", reason: "provider_failed", code: "rate_limited" },
 } satisfies { [K in SessionEventKind["type"]]: Extract<SessionEventKind, { type: K }> };
 
@@ -90,6 +96,7 @@ const REQUIRED: { [K in keyof typeof KINDS]: keyof (typeof KINDS)[K] } = {
   tool_result: "state",
   script: "text",
   script_ended: "state",
+  tree_refused: "error",
   turn_ended: "reason",
 };
 
@@ -141,6 +148,25 @@ describe("the stream's durable events", () => {
       { type: "tool_result", tool_call_id: "t1/a1/c2", state: "failed", error: null },
       { type: "turn_ended", reason: "answered", code: null },
       { type: "script_ended", tool_call_id: "t1/a1/c3", state: "failed", error: null },
+    ]);
+  });
+
+  test("gives an answer's tree beside its text, and its text alone when it cannot read the tree", async () => {
+    const answer = screen(TABLE);
+    const given = await streamOf([
+      kept(1, answer),
+      kept(2, { ...answer, tree: null }),
+      kept(3, { ...answer, tree: { ...answer.tree, version: 0 } }),
+      kept(4, { ...answer, tree: without(answer.tree, "tool_call_id") }),
+      kept(5, { ...answer, tree: { ...answer.tree, message: "<table>" } }),
+    ]);
+    const alone = without(answer, "tree");
+    expect(given.map((each) => each.type === "event" && each.event.event)).toStrictEqual([
+      answer,
+      alone,
+      alone,
+      alone,
+      alone,
     ]);
   });
 

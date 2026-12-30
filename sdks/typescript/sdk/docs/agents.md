@@ -145,6 +145,74 @@ turn ended: answered
 Use it when there are rows to add up or to compare. For a few rows and one call, a script costs more
 than it saves.
 
+## Show tables, and parts of your app
+
+An agent can already answer with a table or a record. You declare nothing. Every app gets the whole
+answer as text, and one that draws gets the table too.
+
+To show something with the look of your app, declare a **component**: its name, what it is for, and its
+data.
+
+```ts
+// components/calendar-event.ts
+import { component } from "@aikuora/sdk";
+import { z } from "zod/mini";
+
+export const calendarEvent = component({
+  name: "calendar_event",
+  description: "One event of the calendar. Use it to talk about one event in particular.",
+  data: z.object({ title: z.string(), day: z.string() }),
+});
+```
+
+```ts
+// agents/planner.ts
+import { agent, model, provider } from "@aikuora/sdk";
+
+import { calendarEvent } from "../components/calendar-event.ts";
+import { addEvent } from "../tools/add-event.ts";
+import { listEvents } from "../tools/list-events.ts";
+
+const anthropic = provider({ name: "anthropic", kind: "anthropic" });
+
+const standard = model({ name: "standard", provider: anthropic, id: "claude-sonnet-5-6" });
+
+export const planner = agent({
+  name: "planner",
+  description: "Keeps the team's calendar",
+  instructions: `You keep the team's calendar.
+Look at the events before you add one, so none is added twice.
+Adding an event waits for a person. If they reject it, say so and stop.
+To count events or compare them, write a script.`,
+  model: standard,
+  tools: [addEvent, listEvents],
+  scripts: true,
+  components: [calendarEvent],
+});
+```
+
+The app draws it with React, as the page of `@aikuora/client` says. One that has no part of that name
+draws a record.
+
+The engine checks the data before the app gets it. If it does not fit, the agent reads why and tries
+again. The engine needs a schema that says everything:
+
+- **Only the fields you name.** `z.record`, `z.any`, `z.unknown` and `z.looseObject` are refused.
+- **`z.refine` is not checked,** nor is the last letter of a pattern such as `/^a$/i`, which here means
+  only a small `a`. The engine never sees them.
+- **A pattern cannot look ahead or behind:** `(?=…)`, `(?!…)` and `(?<=…)` are refused. So is `z.emoji`,
+  which uses one.
+- **`z.url` takes any address,** also one that is not `https:`. Your app checks it before it makes a link.
+
+`show` is the name of the tool the agent uses for this. If you have a tool with that name, the agent
+keeps yours and answers with text. It cannot have components too.
+
+The test model draws nothing by itself, so you write it:
+
+```text
+> /show {"content": [{"kind": "collection", "columns": ["title", "day"], "rows": [["Demo", "Friday"]]}]}
+```
+
 ## One provider for two agents
 
 If two agents use one provider, declare it once, in a file of its own, and import it in both. Two
@@ -161,12 +229,14 @@ providers with one name are refused.
 | `description` of an agent | 1,024 characters, and never empty |
 | `instructions` of an agent | 32 KiB, and never empty |
 | `output` of a model | 65,536 tokens |
+| Components of one agent | 32 |
+| `data` of a component | 16 KiB as JSON Schema, 16 levels, 16 patterns |
 | A script | 64 KiB of text, 200 calls, 60 seconds of its own, 256 MB of memory |
 | What a script gives back, with what it prints | 32 KiB |
 
 ## When something fails
 
-The first three stop the deploy. The codes of a script and `not_offered` go back to the model. The others
+The first five stop the deploy. The codes of a script, `tree_refused` and `not_offered` go back to the model. The others
 end the agent's turn. `…` stands for a name of yours.
 
 | What you read | What to do |
@@ -174,6 +244,9 @@ end the agent's turn. `…` stands for a name of yours.
 | `the agent … offers the tool …, which the manifest does not declare` | Add the tool to the project's `tools` |
 | `the model provider … is declared twice` | Declare it once, and import it |
 | `… and its tool … is a word Python reserves` | A script cannot call that tool: Python keeps its name, such as `import`. Give the tool another name |
+| `the component …` and `a part of its data does not say its …` | Its `data` has a `z.any` or a `z.unknown`. Say what it holds |
+| `the component …` and `an object in its data does not say …` | Its `data` has a `z.record` or a `z.looseObject`. Name each field, with `z.object` |
+| `tree_refused` | What the agent showed was wrong. It reads why, and can try again |
 | `key_missing` | The provider has no key. Ask a person to enter it |
 | `key_revoked` | Someone removed the key. Ask a person to enter a new one |
 | `provider_failed` with `key_refused` | The key is wrong. Ask a person to enter it again |
@@ -191,6 +264,6 @@ end the agent's turn. `…` stands for a name of yours.
 
 | Name | What it is |
 |---|---|
-| `AgentDeclaration`, `ModelDeclaration`, `ProviderDeclaration` | The types of what you pass to `agent`, `model` and `provider` |
-| `Agent`, `Model`, `Provider` | The types of what you get back |
+| `AgentDeclaration`, `ModelDeclaration`, `ProviderDeclaration`, `ComponentDeclaration` | The types of what you pass to `agent`, `model`, `provider` and `component` |
+| `Agent`, `Model`, `Provider`, `Component` | The types of what you get back |
 | `ProviderKind`, `Reasoning` | The types of `kind` and of `reasoning` |

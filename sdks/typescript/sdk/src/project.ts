@@ -1,5 +1,5 @@
 // A project: the tools it deploys and its agents. Connectors are found through each tool's `uses`,
-// models through each agent and providers through each model, so what nothing listed uses is not
+// models and components through each agent and providers through each model, so what nothing listed uses is not
 // deployed.
 
 import { toJSONSchema } from "zod/mini";
@@ -38,7 +38,8 @@ export function project(declaration: Project): Project {
 
 /**
  * The manifest the platform keeps with each version: every connector a tool uses, every tool with
- * its input as JSON Schema, and every agent with the models and providers it runs on.
+ * its input as JSON Schema, and every agent with the models and providers it runs on and the
+ * components it shows.
  */
 export function manifestOf(declared: Project): ProjectManifest {
   const listed = new Map<string, Tool>();

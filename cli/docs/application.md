@@ -63,7 +63,7 @@ When your program ends, the command's input ends, and the engine stops too. It a
 | `clear` | The version runs, and none of its changes waits |
 | `needs_person` | A coding agent started this run, so nobody here can answer |
 | `held` | A write is not offered, because where it would go is not known now |
-| `step` | A message, an answer, a tool or anything else that happened in a conversation. `own` is `false` when an app started it |
+| `step` | A message, an answer, a tool or anything else that happened in a conversation. An `answer` that is a screen has it in `tree`, beside its whole text; `tree_refused` says that the engine refused one. `own` is `false` when an app started it |
 | `approval` | A write that waited in an app was answered there |
 | `conversation` | A real model answers now, so the next message starts a new conversation |
 | `program` | An app or a test system is `ready` at its `address`, `ended` or `failed` |

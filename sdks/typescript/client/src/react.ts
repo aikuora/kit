@@ -1,10 +1,24 @@
-// `@aikuora/client/react`: draws an interface tree the platform gave the app, each node with the
+// `@aikuora/client/react`: `<Screen>`, which draws an answer (`screen.ts`), and `<Tree>`, which draws
+// an interface tree the platform gave the app, each node with the
 // app's own component for its kind, so the app chooses the whole look and the tree only says what
 // is shown. Every value reaches those components as data, which React draws as text, never as
 // markup, and an action's component answers through `onAct` with its node and the tree's version.
 
 import { createElement } from "react";
 import type { ComponentType, ReactElement, ReactNode } from "react";
+
+export { Screen } from "./screen.ts";
+export type {
+  ScreenAnswer,
+  ScreenCollectionProps,
+  ScreenComponents,
+  ScreenHolderProps,
+  ScreenKinds,
+  ScreenProps,
+  ScreenTextProps,
+  ScreenValue,
+  ScreenValueProps,
+} from "./screen.ts";
 
 interface Node {
   readonly id: string;

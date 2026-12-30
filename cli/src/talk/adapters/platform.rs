@@ -12,6 +12,11 @@ use super::super::domain::{Effect, Kept, Tree};
 use crate::platform::{self, PlatformError, Request};
 use crate::sign_in::{Proof, REDIRECT, SignInError, redirected, returned, uuid, with_query};
 
+/// The events asked for at once: few, since each may hold a whole screen.
+const PAGE: usize = 16;
+/// More than the largest event weighs: a screen of 512 KiB, beside the same as text.
+const EVENT_MAX_BYTES: usize = 2 * 1024 * 1024;
+
 const ANSWERED: u16 = 200;
 const CREATED: u16 = 201;
 const ACCEPTED: u16 = 202;
@@ -50,7 +55,7 @@ impl Talking {
     /// `app`'s use of `project` for `person`, who is signed in at the first call.
     pub fn new((platform, issuer): (Link, Link), project: &str, app: App, person: &str) -> Self {
         Self {
-            platform,
+            platform: platform.with_answer_limit(PAGE * EVENT_MAX_BYTES),
             issuer,
             project: project.to_owned(),
             app,
@@ -100,11 +105,21 @@ impl Talking {
         Ok(())
     }
 
-    /// What `session` kept after `after`; `None` for a session that is another person's.
+    /// All that `session` kept after `after`; `None` for a session that is another person's.
     pub async fn events(&self, session: &str, after: u64) -> Result<Option<Vec<Kept>>, TalkError> {
-        let path = format!("sessions/{session}/events?after={after}");
-        let body = self.read::<EventsBody>(&path).await?;
-        Ok(body.map(|body| body.events))
+        let mut kept: Vec<Kept> = Vec::new();
+        loop {
+            let after = kept.last().map_or(after, |last| last.seq);
+            let path = format!("sessions/{session}/events?after={after}&limit={PAGE}");
+            let Some(body) = self.read::<EventsBody>(&path).await? else {
+                return Ok(None);
+            };
+            let last = body.events.len() < PAGE;
+            kept.extend(body.events);
+            if last {
+                return Ok(Some(kept));
+            }
+        }
     }
 
     /// Where the approval `id` stands, as the platform API names it; `None` for another person's.
@@ -265,3 +280,6 @@ async fn form<T: DeserializeOwned>(
     }
     Ok(platform::read(&answer)?)
 }
+
+#[cfg(test)]
+mod tests;

@@ -3,8 +3,8 @@
 `@aikuora/client`, the package a builder's app talks to a project's agents with, as the end user it
 signed in: it trades that person's ID token for a platform token, asks for tool calls, reads and
 answers the approvals of their writes, and sends messages to an agent and reads its answers as the
-model writes them. Its `@aikuora/client/react` draws, with the app's own components, what the
-platform shows a person to answer. It serves flow 1, an end user's governed write. It needs neither
+model writes them. Its `@aikuora/client/react` draws, with the app's own components, an
+agent's answers and what the platform shows a person to answer. It serves flow 1, an end user's governed write. It needs neither
 Vite nor zod, which only a project's code needs, with `@aikuora/sdk`.
 
 ```sh
@@ -14,7 +14,7 @@ npm install @aikuora/client
 | Entry | What it offers |
 |---|---|
 | `@aikuora/client` | `exchange` and `revoke`, which trade an ID token for a platform token and sign its person out, and `client`, which asks for tool calls, reads and answers approvals, and opens, sends to and streams sessions |
-| `@aikuora/client/react` | `<Tree>`, which draws an interface tree with the app's components; it needs React 19.3, an optional peer dependency the app installs itself |
+| `@aikuora/client/react` | `<Screen>`, which draws an answer: the table, the record or the app's own component it is, or its text; and `<Tree>`, which draws an interface tree with the app's components. It needs React 19.3, an optional peer dependency the app installs itself |
 
 Its guide ships with it, so it always matches the version installed. [docs/app.md](docs/app.md)
 answers how an app talks to an agent: it signs a person in, speaks as them, shows them the exact
@@ -26,7 +26,7 @@ write and sends their answer.
 flowchart LR
   app["the builder's app"]
   client["@aikuora/client: exchange, revoke, toolCalls, approvals, open, send, stream"]
-  react["@aikuora/client/react: Tree"]
+  react["@aikuora/client/react: Screen, Tree"]
   routes["the platform API's token, tool-call, approval and session routes"]
   app --> client
   app --> react
@@ -85,7 +85,41 @@ the durable `answer` holds the whole text. When an `attempt_dropped` event names
 app drops the pieces it showed for that step. Leaving the loop, or aborting `signal`, closes the
 connection.
 
-**react** offers `<Tree tree components onAct>`, which draws an interface tree, `{id, version,
+### Screens
+
+A screen is an answer made of tables, records and parts of the app, and not only of words. It comes as an
+`answer` event:
+
+- `text` is the whole screen as text. It is always there.
+- `tree` is the same screen, for an app that draws it. Its `message` follows A2UI 1.0, a public format
+  that describes an interface as data.
+
+An app that only updates this package reads `text`, as before. A `tree` that this version cannot read is left
+out, and its text stays. The event `tree_refused` says that the engine refused a screen, which no app gets.
+
+**react** draws an answer with `<Screen answer components kinds>`. It puts the tree in the place of the text,
+and draws the text when there is no tree. What it draws by default has no style:
+
+| Part of a screen | What it is drawn as |
+|---|---|
+| `text` | A paragraph |
+| `value` | A name and its datum in a `dl`, with the values beside it |
+| `group` | A `section` |
+| `record` | A `figure` |
+| `collection` | A `table` |
+| A part of the project's own | The app's component of that name in `components`, which gets the part's `data`. A record, when the app has none |
+
+`kinds` replaces how one of the first five is drawn. What always holds:
+
+- Every datum is drawn as text, never as markup.
+- Nothing on a screen can be pressed.
+- Nothing is left out in silence. The text is drawn instead when the message has a part or a field that this
+  version does not know.
+- The same happens with a whole number past 2^53, whose digits JavaScript would change.
+
+### Trees of approvals
+
+**react** also offers `<Tree tree components onAct>`, which draws an interface tree, `{id, version,
 root}`, such as the exact effect of a write that waits for its person. Each node has an id, may have
 children, and is of one kind: `effect` (the tool, its connector and host, the method, the path, and
 whether it writes), `fact` (its name, where it travels, `in`, and its value, any JSON value), `text`
@@ -96,7 +130,7 @@ and an action's component `act`, which calls `onAct(node, version)` with the tre
 no element or style of its own and never sets markup: every value reaches the app's components as
 data, which React draws as text. A tree holding a node of a kind it does not know is not drawn at
 all, so no answer is offered for an effect shown in part. React 19.3 is an optional peer dependency,
-needed only by this entry, so an app that draws no tree installs no React.
+needed only by this entry, so an app that draws nothing with it installs no React.
 
 The client's types and requests are generated from the token, tool-call, approval and session
 routes of `contracts/engine/platform.openapi.json` (orval, `orval.config.ts`), by `pnpm run generate`,
@@ -122,9 +156,12 @@ written to the console), the tool-call and approval routes against the same stan
 sends and carries, each answer rebuilt with only the contract's fields, one outside the contract
 refused, `AnswerRefused` on 409 and never `TurnUnderWay`, an id that is not a UUID refused before
 sending, an approval's tree drawn by `<Tree>` as it was read, and the readers for an app's pages),
-and the React adapter (each node drawn with the app's component for its kind and nothing of its own,
+the screens (the exact table, record and component; the app's own look; the text for each message it
+cannot read whole; code in a datum drawn as words; and what a person sees while a session runs and once
+it is opened again, in an app that draws and in one that only shows text: the screen once, never first
+as text) and the React adapter (each node drawn with the app's component for its kind and nothing of its own,
 markup in a text or a value drawn as text, an action answering with its node and the tree's version,
-a tree with a node of an unknown kind left undrawn, and React imported by that entry alone, with
+a tree with a node of an unknown kind left undrawn, React imported by that entry alone, with
 React the package's only peer, optional, and no dependency at all). It also proves the guide,
 `docs/app.md` (`test/guide.test.ts`), whose blocks of code are complete files and the only copy of
 its examples: the test type-checks them, starts the app against a stand-in provider and a stand-in

@@ -1,9 +1,10 @@
 // The project of the tests: the notes API, its tool and an agent that offers it, on a model of one
-// provider, as the project format's example has them.
+// provider, and the component it shows, as the project format's example has them.
 
 import { z } from "zod/mini";
 
 import { agent } from "../src/agent.ts";
+import { component } from "../src/component.ts";
 import { connector } from "../src/connector.ts";
 import { model } from "../src/model.ts";
 import { project } from "../src/project.ts";
@@ -31,12 +32,19 @@ export const anthropic = provider({ name: "anthropic", kind: "anthropic" });
 
 export const standard = model({ name: "standard", provider: anthropic, id: "claude-sonnet-4-5" });
 
+export const note = component({
+  name: "note",
+  description: "One of the user's notes.",
+  data: z.object({ text: z.string() }),
+});
+
 export const assistant = agent({
   name: "assistant",
   description: "Keeps the user's notes.",
   instructions: "Add a note when asked to.",
   model: standard,
   tools: [addNote],
+  components: [note],
 });
 
 export const example = project({ tools: [addNote], agents: [assistant] });

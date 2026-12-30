@@ -33,6 +33,7 @@ export type { Streamed } from "./stream.ts";
 export { exchange, revoke } from "./token.ts";
 export type { App, ExchangeOptions, PlatformToken, RevokeOptions } from "./token.ts";
 export type {
+  AnswerTree,
   Approval,
   ApprovalState,
   InterfaceTree,

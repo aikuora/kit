@@ -3,6 +3,7 @@
 // event of a kind this client does not know, or one missing a field, typed as a known one.
 
 import type {
+  AnswerTree,
   InterfaceTree,
   SessionEvent,
   SessionEventKind,
@@ -141,6 +142,26 @@ function ended<K extends "tool_result" | "script_ended">(
   };
 }
 
+/** The screen an answer is, its message as it came, since only what draws it reads it. */
+function answerTree(value: unknown): AnswerTree | undefined {
+  if (!isFields(value) || !isCount(value.version) || !isFields(value.message)) {
+    return undefined;
+  }
+  const { id, version, message, tool_call_id } = value;
+  return typeof id === "string" && typeof tool_call_id === "string"
+    ? { id, version, message, tool_call_id }
+    : undefined;
+}
+
+/** An answer, whose text is always all of it: a tree this client cannot read is left out alone. */
+function answer({ text, finish, tree }: Fields): Of<"answer"> | undefined {
+  if (typeof text !== "string" || typeof finish !== "string") {
+    return undefined;
+  }
+  const shown = answerTree(tree);
+  return { type: "answer", text, finish, ...(shown === undefined ? {} : { tree: shown }) };
+}
+
 /** A turn's end, its `code` kept only when it has one. */
 function turnEnded({ reason, code }: Fields): Of<"turn_ended"> | undefined {
   if (!oneOf(REASONS, reason)) {
@@ -158,10 +179,7 @@ function turnEnded({ reason, code }: Fields): Of<"turn_ended"> | undefined {
 const KINDS: { readonly [K in Kind]: (fields: Fields) => Of<K> | undefined } = {
   message: ({ id, text }) =>
     typeof id === "string" && typeof text === "string" ? { type: "message", id, text } : undefined,
-  answer: ({ text, finish }) =>
-    typeof text === "string" && typeof finish === "string"
-      ? { type: "answer", text, finish }
-      : undefined,
+  answer,
   attempt_dropped: ({ session_step }) =>
     typeof session_step === "string" ? { type: "attempt_dropped", session_step } : undefined,
   tool_call: (fields) => {
@@ -186,6 +204,10 @@ const KINDS: { readonly [K in Kind]: (fields: Fields) => Of<K> | undefined } = {
       ? { type: "script", tool_call_id, text }
       : undefined,
   script_ended: (fields) => ended("script_ended", fields),
+  tree_refused: ({ tool_call_id, error }) =>
+    typeof tool_call_id === "string" && isFailure(error)
+      ? { type: "tree_refused", tool_call_id, error }
+      : undefined,
   turn_ended: turnEnded,
 };
 

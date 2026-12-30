@@ -13,6 +13,26 @@ const POLL: Duration = Duration::from_millis(300);
 /// A run under way ends first, and then `egress` starts again.
 const SWITCHED_WITHIN: Duration = Duration::from_secs(180);
 
+/// A key was given for what the version does not declare.
+#[derive(Debug, thiserror::Error)]
+#[error(
+    "the version deployed declares no connector and no kind of model provider named {name}; it has: {known}"
+)]
+pub struct Undeclared {
+    name: String,
+    known: String,
+}
+
+impl Undeclared {
+    /// The same, without the name that was given.
+    pub fn unnamed(&self) -> String {
+        let known = &self.known;
+        format!(
+            "the version deployed declares no connector and no kind of model provider of that name; it has: {known}"
+        )
+    }
+}
+
 /// Lets the app at `address` sign the developer in and talk to the project; the file its settings
 /// are in. An app that was added before gets the same ones.
 pub async fn add_app(project: &Path, address: &str) -> anyhow::Result<PathBuf> {
@@ -65,10 +85,8 @@ fn named<'a>(declared: &'a [Credential], name: &str) -> anyhow::Result<Vec<&'a C
         let mut known: Vec<&str> = declared.iter().map(Credential::keyed_as).collect();
         known.sort_unstable();
         known.dedup();
-        anyhow::bail!(
-            "the version deployed declares no connector and no kind of model provider named {name}; it has: {}",
-            known.join(", ")
-        );
+        let (name, known) = (name.to_owned(), known.join(", "));
+        return Err(Undeclared { name, known }.into());
     };
     anyhow::ensure!(
         named.iter().all(|each| each.kind() == first.kind()),

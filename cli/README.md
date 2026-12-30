@@ -9,7 +9,8 @@ archive of `main` of `aikuora/kit` for the templates.
 
 What a builder reads is in [`docs/`](docs): [`start`](docs/start.md) installs `aikuora` and goes from
 an empty folder to a first approved write, and [`run`](docs/run.md) says what `aikuora dev` shows and
-asks, with every other command. `aikuora docs` prints both, from inside the program, and the pages of
+asks, with every other command. [`application`](docs/application.md) says how a program runs it in place
+of a terminal. `aikuora docs` prints the three, from inside the program, and the pages of
 the packages the project has installed.
 
 ## Commands
@@ -24,6 +25,7 @@ the packages the project has installed.
 | `aikuora projects create <name> --oidc <issuer> --client-id <id>...` | Creates the project trusting each `--oidc` issuer with the `--client-id` that follows it (1 to 8 pairs), reads each provider's client secret, seals it so only the platform's `vault` opens it and stores it once, prints the project's id and its first project admin's invitation, and writes the id for that platform to `aikuora/.aikuora/project.json` |
 | `aikuora deploy [<folder>]` | Builds `aikuora/`, or the folder, with pnpm and `@aikuora/sdk/vite`, uploads the bundle as a new version and prints what waits for a project admin and which model providers need a key |
 | `aikuora dev`, `aikuora apps add`, `aikuora keys set` | Run the project on this machine, let an app of the developer's talk to it, and set a real key: [`run`](docs/run.md) describes them, and **dev** below how they work |
+| `aikuora dev --stdio` | The same run for a program, which reads messages and sends requests: [`application`](docs/application.md) |
 | `aikuora docs [<page>]` | Lists the guide's pages, each with the version it belongs to, or prints one, with no network and no account |
 | `aikuora sessions [--limit <count>]` | Lists the project's newest agent sessions, newest first, 20 or `--limit` (1 to 100): each one's id, agent, state and when it was opened |
 | `aikuora trace <session>` | Shows the session's trace: each turn's model steps and tool calls with their session step, kind, state, start, duration, provider name and kind, model, tokens by kind, finish reason, tool, run state and error code, and below a script each tool it called with its state, start and duration, never a prompt, an answer or a tool's input or output |
@@ -132,7 +134,7 @@ credential kind, endpoint, method, path, effect, facts and where each travels, o
 call; beside them one line per model provider the version declares whose key a project admin has
 yet to enter through the governance API, `+ provider <name>, kind <kind> (needs a key)`; and a
 warning when the project has 1 project admin. A refused version makes `aikuora` exit 1.
-Interface: `deploy`, `answer`, `runs`, `Ports`, `Target`, and the adapters `Pnpm`, `PlatformApi`
+Interface: `deploy`, `answer`, `refusal`, `refused`, `runs`, `Ports`, `Target`, and the adapters `Pnpm`, `PlatformApi`
 and `Sleep`.
 
 **traces** reads the operation API's session routes with the operator credential, for the project
@@ -182,8 +184,8 @@ and never while a run may be calling something. `keys set` marks the key's name 
 stand-in ever receives it. A `keys set` that fails after that leaves the calls there.
 
 What is shown, what is typed and what a failed build prints also go to `output/dev.log`, new at each
-run, so a coding agent that works beside the run reads it there. No key is ever in it, since none is
-typed there.
+run, so a coding agent that works beside the run reads it there. No key is ever in it: none is typed
+there, and a request that holds one is not kept.
 
 The project's test systems and apps, each folder of `systems/` and `apps/` whose package has a `dev`
 script, run beside the engine in process groups of their own, listening on this machine only and with
@@ -195,7 +197,8 @@ what they print kept in `output/`. A test system gets `HOST`, `PORT` and the tes
 Only a person answers what is asked, a version's changes or a call: a line counts only when standard
 input and output are a terminal, it was typed once the question was on screen, and the environment
 holds no mark of a coding agent, listed in `src/dev/domain/agents.rs`. The marks are a second sign and
-no wall, since an agent can take them away. With a pipe or a
+no wall, since an agent can take them away. With `--stdio`, a person answers through the program, which
+is what sends the answers, and the marks alone refuse them. With a pipe or a
 file there, the question is not asked, what waits goes on waiting, and the output says a person must
 answer it by running `aikuora dev` in a terminal, which asks again. No option answers for them.
 
@@ -216,7 +219,17 @@ answered there is shown. A line that starts with `/` and is no command of the te
 agent too, since the test model takes `/<tool> {json}` as a call to make. Messages may come from a
 pipe, and the end of the input stops the engine as Ctrl-C does. Each start is a whole one: an engine
 a killed run left up is stopped first, since preparing its credential store again takes a running
-one's access. Interface: `dev`, `reset`, `add_app`, `set_key` and `Origin`.
+one's access.
+
+A run tells what happens as typed news, `src/dev/domain/news.rs`, to a front, `src/dev/front.rs`. A
+terminal shows the words made from each one; with `--stdio`, a program gets the same one as a message, so
+neither can be told what the other is not. What a program is told besides is what a person has elsewhere:
+what a version declares, what the apps and test systems print, and the output of a failed build with the
+file it names first. What it asks for reaches the functions a typed line reaches, and a key the one
+`keys set` calls. Its input is read on a thread of its own, so `stop` and the end of the input end the run
+whatever it is doing. Up to 256 requests wait while the run is busy; those with no time left are
+answered that the run ended. Interface: `dev`, `dev_for_application`, `reset`, `add_app`, `set_key` and
+`Origin`.
 
 **docs** gathers the guide. The command's own pages are compiled into it. Those of `@aikuora/sdk` and
 `@aikuora/client` are the Markdown files of `docs/` in each installed package, so a project reads the
@@ -224,7 +237,7 @@ pages of the version it has. It looks in `node_modules` from the current folder 
 holds `aikuora/`, then in `aikuora/` and in each app, and the nearest copy's pages are the ones shown;
 another version elsewhere in the project is named. What is not installed says what brings it.
 `src/guide.rs` tests the pages: every command and option is on one, each one they name exists, and
-each message `start` and `run` quote is in the code. Interface: `guide`.
+each message the command's own pages quote is in the code. Interface: `guide`.
 
 **govern** is a governance client the engine's Compose file registers: it signs the developer in for
 each batch of reads and again for each act, as the governance API asks, and seals a key for the act's
@@ -241,7 +254,7 @@ until then is shown below it:
     Approved until now: POST /records to records.example, with text in the body
 ```
 
-Interface: `Governance`, `Credential`, `Waiting` and `Asking`.
+Interface: `Governance`, `Credential`, `Waiting`, `Asking` and `Wants`.
 
 **talk** uses the platform API as an app does for the person it signed in: it trades their ID token
 for a platform token, again whenever the platform refuses the one it has, opens and continues a
@@ -257,9 +270,14 @@ It consumes the engine's [operation API](../contracts/engine/operation.openapi.j
 [platform API](../contracts/engine/platform.openapi.json),
 [feed of events](../contracts/engine/events.openapi.json) and
 [Compose file](../contracts/engine/compose.yaml), and writes the
-[sealed credential](../contracts/engine/sealed.schema.json) format; it owns none. Each is a copy of
+[sealed credential](../contracts/engine/sealed.schema.json) format. Each is a copy of
 the engine's own, which `moon run repo:contracts` checks byte for byte against the commit
 `tools/engine/engine.sh` pins.
+
+It owns one: [what `aikuora dev --stdio` and the program that runs it say](../contracts/command.schema.json),
+JSON-RPC 2.0 messages. `moon run repo:command-schema` writes it from the types in `src/dev/domain/news.rs`
+and `src/dev/domain/rpc.rs`, and a test fails when it is not what they say. The major of its `x-version` is
+the version `initialize` agrees on; [`breaking`](../docs/checks.md) lets it only grow within one.
 
 ## Sensitive zones
 
@@ -274,9 +292,10 @@ the engine's own, which `moon run repo:contracts` checks byte for byte against t
   in none of them, only sealed in that engine's credential store, and `--reset` deletes it. Its
   issuer asks for no password, so any program of this machine can act there as the developer, a set
   key's use included, as `keys set` says. `dev` itself performs an approval only after a yes a
-  person types at its question in a terminal, for the very changes or call shown. That prevents
-  accidents and is no wall: another program of this machine that signs in as the developer can
-  approve too. A folder that is moved leaves its engine, and any key in it, behind: run `aikuora dev
+  person types at its question in a terminal, for the very changes or call shown, or that the program
+  started with `--stdio` sends for that question's id, which changes with where the call goes. It
+  refuses both under a coding agent's mark. That prevents accidents and is no wall: another program
+  of this machine that signs in as the developer can approve too. A folder that is moved leaves its engine, and any key in it, behind: run `aikuora dev
   --reset` before moving it.
 
 - **The privileges of the local engine:** of its containers, only `sandbox`'s gets `SYS_ADMIN` and
@@ -338,9 +357,10 @@ answer's text and `project.json`; the session list's and the trace's text, and `
 the wire types against the documents' examples; the API adapters against a stand-in platform; and
 the pnpm adapter with a stand-in program. `moon run repo:e2e` runs `tests/e2e_deploy.rs` against the
 engine at the commit `tools/engine/engine.sh` pins, and `tests/e2e_dev.rs`, which plays a developer
-with `aikuora dev` in a pseudo-terminal on the engine's images of that commit, as its header says. For
-the first, the engine is started in Docker by `tests/stack.rs` under a
-Compose project of its own, removed when the test ends: `aikuora login --operator` with the
+with `aikuora dev` in a pseudo-terminal on the engine's images of that commit, as its header says, and
+`tests/e2e_application.rs`, which runs it through `--stdio` as a program does. `tests/program.rs` stops
+that mode with no engine, while Docker does not answer or nobody reads it. For the first, the engine
+is started in Docker by `tests/stack.rs` under a Compose project of its own, removed when the test ends: `aikuora login --operator` with the
 credential the engine printed, `aikuora projects create` trusting the engine's Dex with the
 platform's client secret there on standard input, which `conductor` marks stored, `vault` holds
 sealed and neither database holds in clear, three deploys of the end-to-end project in

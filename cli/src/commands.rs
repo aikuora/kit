@@ -140,7 +140,8 @@ pub async fn deploy(
 }
 
 /// Runs the project in the current folder on this machine until it is stopped, or removes its engine.
-pub async fn dev(reset: bool, connect: &[String]) -> anyhow::Result<Done> {
+/// `stdio` is for a program that runs this command and speaks for the person.
+pub async fn dev((reset, stdio): (bool, bool), connect: &[String]) -> anyhow::Result<Done> {
     if reset {
         dev::reset(Path::new(PROJECT_FOLDER)).await?;
         return Ok(Done::success(
@@ -149,7 +150,12 @@ pub async fn dev(reset: bool, connect: &[String]) -> anyhow::Result<Done> {
     }
     let given = connect.iter().map(|text| dev::Origin::given(text));
     let given = given.collect::<Result<_, _>>()?;
-    dev::dev(Path::new(PROJECT_FOLDER), given).await?;
+    let project = Path::new(PROJECT_FOLDER);
+    if stdio {
+        dev::dev_for_application(project, given).await?;
+    } else {
+        dev::dev(project, given).await?;
+    }
     Ok(Done::success(String::new()))
 }
 

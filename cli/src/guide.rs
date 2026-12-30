@@ -204,6 +204,19 @@ fn every_message_a_page_of_the_command_quotes_is_one_it_writes() {
     }
 }
 
+/// A program speaks for a person only to the engine of this machine, which only `aikuora dev` runs.
+#[test]
+fn only_the_local_run_takes_a_program_in_place_of_a_terminal() {
+    let root = Arguments::command();
+    let takes = |command: &Command| options_of(command).any(|names| names == ["--stdio"]);
+    let taking = leaves(&root, "").into_iter();
+    let taking: Vec<String> = taking
+        .filter(|(_, command)| takes(command))
+        .map(|(path, _)| path)
+        .collect();
+    assert_eq!(taking, ["dev"]);
+}
+
 #[test]
 fn a_command_or_an_option_that_does_not_exist_is_told() {
     let root = Arguments::command();

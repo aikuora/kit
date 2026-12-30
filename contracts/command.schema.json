@@ -1,0 +1,2044 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The messages of aikuora dev --stdio",
+  "description": "What a program that runs `aikuora dev --stdio` sends to it, a request, and what it is told, a notification or the response to a request: JSON-RPC 2.0, one message per line.",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/RequestMessage"
+    },
+    {
+      "$ref": "#/$defs/Notice"
+    },
+    {
+      "$ref": "#/$defs/Response"
+    }
+  ],
+  "x-version": "1.0.0",
+  "$defs": {
+    "Agent": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "model": {
+          "description": "The name of the model it runs on.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tools": {
+          "description": "The names of the tools it may use.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "model",
+        "tools"
+      ]
+    },
+    "Answer": {
+      "description": "What a request gives.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Welcome"
+        },
+        {
+          "$ref": "#/$defs/Said"
+        },
+        {
+          "$ref": "#/$defs/Answered"
+        },
+        {
+          "$ref": "#/$defs/Keyed"
+        },
+        {
+          "$ref": "#/$defs/Offered"
+        },
+        {
+          "$ref": "#/$defs/Done"
+        }
+      ]
+    },
+    "Answered": {
+      "description": "What a question was answered.",
+      "type": "object",
+      "properties": {
+        "approved": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "approved"
+      ]
+    },
+    "Approved": {
+      "description": "What was approved before, as it was then.",
+      "type": "object",
+      "properties": {
+        "call": {
+          "$ref": "#/$defs/Call"
+        },
+        "host": {
+          "description": "The host, or the connector's name when the platform kept none.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "call"
+      ]
+    },
+    "Asked": {
+      "description": "What waits for a person's answer, by the id an answer names.",
+      "oneOf": [
+        {
+          "description": "What a version may not do until it is approved.",
+          "type": "object",
+          "properties": {
+            "goes": {
+              "description": "Where the calls of each connector it adds go on this machine.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ConnectorGoes"
+              }
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "changes"
+            },
+            "others": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Change"
+              }
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Wanted"
+              }
+            },
+            "version": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "version",
+            "tools",
+            "others",
+            "goes"
+          ]
+        },
+        {
+          "description": "One write, which leaves once if it is approved.",
+          "type": "object",
+          "properties": {
+            "approval": {
+              "description": "The id of its approval, which the session's event also names.",
+              "type": "string"
+            },
+            "call": {
+              "description": "The call as it leaves: its method, its path with its values, and its body.",
+              "type": "string"
+            },
+            "connector": {
+              "type": "string"
+            },
+            "goes": {
+              "description": "Where it goes on this machine.",
+              "$ref": "#/$defs/Goes"
+            },
+            "host": {
+              "description": "The host it goes to in an environment that is not local.",
+              "type": "string"
+            },
+            "id": {
+              "description": "Asked again with another place to go, it has another id: an answer holds only for the place\nthat was shown.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "call"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "approval",
+            "connector",
+            "host",
+            "call",
+            "goes"
+          ]
+        }
+      ]
+    },
+    "Blamed": {
+      "description": "A place in the project.",
+      "type": "object",
+      "properties": {
+        "column": {
+          "description": "Its column, from 1, when the build says it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "line": {
+          "description": "Its line, from 1, when the build says it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "path": {
+          "description": "The file, from the folder that holds `aikuora/`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "Call": {
+      "description": "One call as a version declares it.",
+      "type": "object",
+      "properties": {
+        "effect": {
+          "description": "`write`, or `read` for one that only reads.",
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "sends": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Sent"
+          }
+        }
+      },
+      "required": [
+        "method",
+        "path",
+        "effect",
+        "sends"
+      ]
+    },
+    "Change": {
+      "description": "A change that waits for a project admin.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "credential": {
+              "type": "string"
+            },
+            "host": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "connector"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "host",
+            "credential"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "connector": {
+              "type": "string"
+            },
+            "effect": {
+              "type": "string"
+            },
+            "facts": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "endpoint"
+            },
+            "method": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "connector",
+            "name",
+            "method",
+            "path",
+            "effect",
+            "facts"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "tool"
+            },
+            "name": {
+              "type": "string"
+            },
+            "uses": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "name",
+            "uses"
+          ]
+        },
+        {
+          "description": "A kind this version of `aikuora` does not know.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "unknown"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "Connector": {
+      "description": "A system the tools may call, and the calls they may make to it.",
+      "type": "object",
+      "properties": {
+        "endpoints": {
+          "description": "Each call, by its name.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Endpoint"
+          }
+        },
+        "host": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "host",
+        "endpoints"
+      ]
+    },
+    "ConnectorGoes": {
+      "description": "Where a connector's calls go on this machine.",
+      "type": "object",
+      "properties": {
+        "connector": {
+          "type": "string"
+        },
+        "goes": {
+          "description": "Absent while it is not settled: each call says it when it is asked about.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Goes"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "connector"
+      ]
+    },
+    "Declared": {
+      "description": "What a version declares, from its manifest.",
+      "type": "object",
+      "properties": {
+        "agents": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Agent"
+          }
+        },
+        "connectors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Connector"
+          }
+        },
+        "models": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Model"
+          }
+        },
+        "providers": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Provider"
+          }
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Tool"
+          }
+        }
+      },
+      "required": [
+        "connectors",
+        "tools"
+      ]
+    },
+    "Deploy": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "started"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        },
+        {
+          "description": "The version runs, and declares this.",
+          "type": "object",
+          "properties": {
+            "declares": {
+              "$ref": "#/$defs/Declared"
+            },
+            "state": {
+              "type": "string",
+              "const": "deployed"
+            },
+            "version": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "state",
+            "version",
+            "declares"
+          ]
+        },
+        {
+          "description": "The engine refused the version; the one before goes on.",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string",
+              "const": "refused"
+            },
+            "version": {
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "state",
+            "version",
+            "reason"
+          ]
+        },
+        {
+          "description": "No version was made; the one before goes on.",
+          "type": "object",
+          "properties": {
+            "file": {
+              "description": "The project's file that caused it, when the build names it.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Blamed"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "output": {
+              "description": "What the build printed.",
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "state",
+            "reason",
+            "output"
+          ]
+        }
+      ]
+    },
+    "Destination": {
+      "oneOf": [
+        {
+          "description": "The engine's own system, which answers yes to every call.",
+          "type": "string",
+          "const": "stand_in"
+        },
+        {
+          "description": "The project's own test system.",
+          "type": "string",
+          "const": "test_system"
+        },
+        {
+          "description": "A server of the developer's, given with `--connect`.",
+          "type": "string",
+          "const": "own_server"
+        },
+        {
+          "description": "The real system, with the key that was set.",
+          "type": "string",
+          "const": "real_system"
+        }
+      ]
+    },
+    "Done": {
+      "description": "It was done.",
+      "type": "object"
+    },
+    "Ended": {
+      "description": "How a tool's or a script's run ended, with its output or its error.",
+      "type": "object",
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Failure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "output": true,
+        "state": {
+          "type": "string"
+        },
+        "tool_call_id": {
+          "type": "string",
+          "default": ""
+        }
+      },
+      "required": [
+        "state"
+      ]
+    },
+    "Endpoint": {
+      "type": "object",
+      "properties": {
+        "effect": {
+          "description": "`write`, whose every call waits for approval, or `read`.",
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "path",
+        "effect"
+      ]
+    },
+    "EngineState": {
+      "oneOf": [
+        {
+          "description": "Its images are being downloaded, only once on a machine.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "downloading"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "starting"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "running"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "stopping"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        },
+        {
+          "description": "It stopped, and its data is kept.",
+          "type": "object",
+          "properties": {
+            "state": {
+              "type": "string",
+              "const": "stopped"
+            }
+          },
+          "required": [
+            "state"
+          ]
+        },
+        {
+          "description": "The run ended for this reason.",
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string"
+            },
+            "state": {
+              "type": "string",
+              "const": "failed"
+            }
+          },
+          "required": [
+            "state",
+            "reason"
+          ]
+        }
+      ]
+    },
+    "Event": {
+      "description": "The platform API's `SessionEventKind`: one thing that happened in a session.",
+      "oneOf": [
+        {
+          "description": "What the person wrote.",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "message"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ]
+        },
+        {
+          "description": "A whole answer of the model, and why it ended.",
+          "type": "object",
+          "properties": {
+            "finish": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "answer"
+            }
+          },
+          "required": [
+            "type",
+            "text",
+            "finish"
+          ]
+        },
+        {
+          "description": "The model is asked again, since this attempt was lost.",
+          "type": "object",
+          "properties": {
+            "session_step": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "attempt_dropped"
+            }
+          },
+          "required": [
+            "type",
+            "session_step"
+          ]
+        },
+        {
+          "description": "A tool the model chose, with its whole input.",
+          "type": "object",
+          "properties": {
+            "input": true,
+            "tool": {
+              "type": "string"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "default": ""
+            },
+            "type": {
+              "type": "string",
+              "const": "tool_call"
+            }
+          },
+          "required": [
+            "type",
+            "tool",
+            "input"
+          ]
+        },
+        {
+          "description": "A write waits for this approval, shown in this tree.",
+          "type": "object",
+          "properties": {
+            "approval_id": {
+              "type": "string"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "default": ""
+            },
+            "tree": {
+              "$ref": "#/$defs/Tree"
+            },
+            "type": {
+              "type": "string",
+              "const": "tool_waiting"
+            }
+          },
+          "required": [
+            "type",
+            "approval_id",
+            "tree"
+          ]
+        },
+        {
+          "description": "What the tool gave the model: its output, or its error.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "tool_result"
+            }
+          },
+          "$ref": "#/$defs/Ended",
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "A script the model wrote, whole, in place of a tool call.",
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string"
+            },
+            "tool_call_id": {
+              "type": "string",
+              "default": ""
+            },
+            "type": {
+              "type": "string",
+              "const": "script"
+            }
+          },
+          "required": [
+            "type",
+            "text"
+          ]
+        },
+        {
+          "description": "How a script ended, in place of a tool's result.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "script_ended"
+            }
+          },
+          "$ref": "#/$defs/Ended",
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "The turn ended, for this reason, with the provider's code when it failed for one.",
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reason": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "turn_ended"
+            }
+          },
+          "required": [
+            "type",
+            "reason"
+          ]
+        },
+        {
+          "description": "An event this version of `aikuora` does not know.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "unknown"
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "Failure": {
+      "description": "Why a tool's or a script's run failed: its code, and what the platform kept of it.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "parameters": true
+      },
+      "required": [
+        "code",
+        "parameters"
+      ]
+    },
+    "Goes": {
+      "description": "Where a call really goes from this machine.",
+      "type": "object",
+      "properties": {
+        "to": {
+          "$ref": "#/$defs/Destination"
+        },
+        "words": {
+          "description": "The same in words, naming the systems, such as `to a stand-in system, never to crm.example`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "to",
+        "words"
+      ]
+    },
+    "Id": {
+      "description": "What a request is answered by, which its program chooses.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "JsonRpc": {
+      "description": "The version of JSON-RPC every message names.",
+      "type": "string",
+      "enum": [
+        "2.0"
+      ]
+    },
+    "Keyed": {
+      "description": "Where the calls of what a key was entered for go from now on, in words.",
+      "type": "object",
+      "properties": {
+        "goes": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "goes"
+      ]
+    },
+    "Marked": {
+      "description": "A name, and whether nobody approved it before. In a first version, where everything is new,\nnothing is marked.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "new": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "new"
+      ]
+    },
+    "Model": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "Its id, as its provider names it.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "provider": {
+          "description": "The name of its provider.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "provider",
+        "id"
+      ]
+    },
+    "Node": {
+      "description": "A part of an interface tree.",
+      "oneOf": [
+        {
+          "description": "The call that waits, with what it sends in its children.",
+          "type": "object",
+          "properties": {
+            "children": {
+              "type": "array",
+              "default": [],
+              "items": {
+                "$ref": "#/$defs/Node"
+              }
+            },
+            "connector": {
+              "type": "string"
+            },
+            "host": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string",
+              "default": ""
+            },
+            "kind": {
+              "type": "string",
+              "const": "effect"
+            },
+            "method": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "tool": {
+              "type": "string",
+              "default": ""
+            },
+            "write": {
+              "description": "Whether it changes something outside, rather than only reading.",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "kind",
+            "connector",
+            "host",
+            "method",
+            "path"
+          ]
+        },
+        {
+          "description": "A value the call sends, and where it travels.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "default": ""
+            },
+            "in": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "fact"
+            },
+            "name": {
+              "type": "string"
+            },
+            "value": true
+          },
+          "required": [
+            "kind",
+            "name",
+            "in",
+            "value"
+          ]
+        },
+        {
+          "description": "Words shown with it.",
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "default": ""
+            },
+            "kind": {
+              "type": "string",
+              "const": "text"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ]
+        },
+        {
+          "description": "What a person may answer, `approve` or `reject`.",
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "action"
+            }
+          },
+          "required": [
+            "kind",
+            "action",
+            "id"
+          ]
+        },
+        {
+          "description": "A part this version of `aikuora` does not know.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "unknown"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        }
+      ]
+    },
+    "Notice": {
+      "description": "Something that happened.",
+      "type": "object",
+      "properties": {
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpc"
+        }
+      },
+      "oneOf": [
+        {
+          "description": "Where the engine is between its start and its end.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "engine"
+            },
+            "params": {
+              "$ref": "#/$defs/EngineState"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "Where a deploy of the project is; every save starts one.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "deploy"
+            },
+            "params": {
+              "$ref": "#/$defs/Deploy"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "The agent messages go to from now on; none when the version declares none.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "agent"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "Something waits for a person's answer. One sent again with the same id replaces the one\nbefore.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "question"
+            },
+            "params": {
+              "$ref": "#/$defs/Asked"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "This question no longer waits for an answer: it was answered, here or elsewhere, or replaced,\nor its call is held.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "settled"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "question"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "This version runs, and nothing of it waits for approval.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "clear"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "type": "integer",
+                  "format": "uint32",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "version"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "The question just sent waits for a person, who is not here.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "needs_person"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "agent": {
+                  "description": "The mark of the coding agent that started this run, when one did.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "This call is not offered for approval, since where it would go is not known.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "held"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "approval": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "approval"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "An event of one of the project's sessions, whoever started it.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "step"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "event": {
+                  "$ref": "#/$defs/Event"
+                },
+                "own": {
+                  "description": "Whether the session is this run's own; an app's otherwise.",
+                  "type": "boolean"
+                },
+                "seq": {
+                  "description": "Its place among the session's events. One sent again has the same.",
+                  "type": "integer",
+                  "format": "uint64",
+                  "minimum": 0
+                },
+                "session": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "session",
+                "own",
+                "seq",
+                "event"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "What became of a write that waited in an app's session, once it was answered there.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "approval"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "approval": {
+                  "type": "string"
+                },
+                "session": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "session",
+                "approval",
+                "state"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "A real model answers where the test model did, so the next message starts a new session.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "conversation"
+            },
+            "params": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "One of the project's apps or test systems.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "program"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "description": "Its folder, such as `apps/web`.",
+                  "type": "string"
+                }
+              },
+              "oneOf": [
+                {
+                  "description": "It listens at this address.",
+                  "type": "object",
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "ready"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "address"
+                  ]
+                },
+                {
+                  "description": "It ended; what it printed is in this file.",
+                  "type": "object",
+                  "properties": {
+                    "output": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "ended"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "output"
+                  ]
+                },
+                {
+                  "description": "It could not be started.",
+                  "type": "object",
+                  "properties": {
+                    "reason": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "const": "failed"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "reason"
+                  ]
+                }
+              ],
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "What an app, a test system or `docker`, while it downloads the engine, printed.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "printed"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "program": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "program",
+                "text"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "The real key of a connector or a model provider has to be entered again.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "key_needed"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "description": "What its key is entered for: the connector, or the provider's kind.",
+                  "type": "string"
+                },
+                "name": {
+                  "description": "The connector or the model provider, as the project declares it.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "Something else failed, and the run goes on.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "trouble"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "reason"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        }
+      ],
+      "required": [
+        "jsonrpc"
+      ]
+    },
+    "Offered": {
+      "description": "The ids of the questions that wait, each sent again before this.",
+      "type": "object",
+      "properties": {
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "questions"
+      ]
+    },
+    "Provider": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ]
+    },
+    "Refusal": {
+      "description": "Why a request was not done.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "`-32700`, no JSON; `-32600`, no request; `-32601`, no such method; `-32602`, params that do not\nfit; `-32000`, it failed; `-32001`, no version in common; `-32002`, `initialize` comes first,\nand once; `-32003`, only a person may do it; `-32004`, that question does not wait.",
+          "type": "integer",
+          "format": "int32"
+        },
+        "data": {
+          "description": "The versions each side speaks, when they have none in common.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Versions"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "RequestMessage": {
+      "description": "A request, with the id its response names.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpc"
+        }
+      },
+      "oneOf": [
+        {
+          "description": "The first request, with every version of these messages the program speaks. Nothing starts, and\nnothing else is taken, until it is accepted. Its result is `Welcome`.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "initialize"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "versions": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "uint32",
+                    "minimum": 0
+                  }
+                }
+              },
+              "required": [
+                "versions"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "A message to the agent messages go to, or to `agent` from now on, in a new session. Its result\nis `Said`.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "say"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "agent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "A person's answer to the question that waits with this id. Its result is `Answered`.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "answer"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "approve": {
+                  "type": "boolean"
+                },
+                "question": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "question",
+                "approve"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "The real key of a connector, or of a kind of model provider. Its calls then go to its real\naddress, and may cost money. Its result is `Keyed`.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "key"
+            },
+            "params": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "minLength": 1
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "key"
+              ]
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "Sends every question that waits again. Its result is `Offered`.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "offer"
+            },
+            "params": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        },
+        {
+          "description": "Stops the engine and keeps its data. Its result is `Done`, once it stopped.",
+          "type": "object",
+          "properties": {
+            "method": {
+              "type": "string",
+              "const": "stop"
+            },
+            "params": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "method",
+            "params"
+          ]
+        }
+      ],
+      "required": [
+        "jsonrpc",
+        "id"
+      ]
+    },
+    "Response": {
+      "description": "What became of the request `id`.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "None when what was received had none that could be read.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpc"
+        }
+      },
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "result": {
+              "$ref": "#/$defs/Answer"
+            }
+          },
+          "required": [
+            "result"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "error": {
+              "$ref": "#/$defs/Refusal"
+            }
+          },
+          "required": [
+            "error"
+          ]
+        }
+      ],
+      "required": [
+        "jsonrpc",
+        "id"
+      ]
+    },
+    "Said": {
+      "description": "The session a message went to.",
+      "type": "object",
+      "properties": {
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "session"
+      ]
+    },
+    "Sent": {
+      "description": "A value a call sends, by its name.",
+      "type": "object",
+      "properties": {
+        "in": {
+          "description": "Where it travels: `path`, `query` or `body`.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "new": {
+          "description": "Whether what was approved did not send it.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "in",
+        "new"
+      ]
+    },
+    "Tool": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "uses": {
+          "description": "The endpoints it may call, `<connector>.<endpoint>` each.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "uses"
+      ]
+    },
+    "Tree": {
+      "description": "The interface tree an approval is shown in.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "default": ""
+        },
+        "root": {
+          "$ref": "#/$defs/Node"
+        },
+        "version": {
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "version",
+        "root"
+      ]
+    },
+    "Versions": {
+      "type": "object",
+      "properties": {
+        "command": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        },
+        "program": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "command",
+        "program"
+      ]
+    },
+    "Wanted": {
+      "description": "A call a tool wants to make.",
+      "type": "object",
+      "properties": {
+        "before": {
+          "description": "What was approved until now for this tool and endpoint.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Approved"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "call": {
+          "description": "The call; absent when the platform did not describe it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Call"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "connector": {
+          "type": "string"
+        },
+        "endpoint": {
+          "description": "The connector's endpoint, `<connector>.<endpoint>`.",
+          "$ref": "#/$defs/Marked"
+        },
+        "host": {
+          "description": "The host the call goes to in an environment that is not local; absent when the platform did\nnot say it.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Marked"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "keyed": {
+          "description": "Whether it goes with a real key set for the connector.",
+          "type": "boolean"
+        },
+        "tool": {
+          "$ref": "#/$defs/Marked"
+        }
+      },
+      "required": [
+        "tool",
+        "connector",
+        "endpoint",
+        "keyed"
+      ]
+    },
+    "Welcome": {
+      "description": "The exchange both sides speak from now on.",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "description": "The mark of a coding agent in this command's environment. With one, no answer and no key is\ntaken: only a person gives them.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "command": {
+          "description": "The version of `aikuora`.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version of these messages.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "version",
+        "command"
+      ]
+    }
+  }
+}

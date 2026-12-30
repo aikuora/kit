@@ -27,6 +27,7 @@ The first line lists the pages. The second prints one. Neither needs the network
 |---|---|
 | Start from an empty folder, or know what Aikuora cannot do yet | `aikuora docs start` |
 | Run the project, try it, connect a system, or read what the command shows | `aikuora docs run` |
+| Write a program that runs the project in place of a terminal | `aikuora docs application` |
 | Write a connector or a tool | `aikuora docs project` |
 | Write an agent, or choose its model | `aikuora docs agents` |
 | Connect an app: sign a person in, show a write that waits | `aikuora docs app` |

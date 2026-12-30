@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -67,15 +68,19 @@ impl Talk {
     }
 }
 
-/// What a version declares that a local run acts on, from its manifest.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// What a version declares, from its manifest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Declared {
     pub connectors: Vec<Connector>,
+    pub tools: Vec<Tool>,
     #[serde(default)]
+    #[schemars(required)]
     pub agents: Vec<Agent>,
     #[serde(default)]
+    #[schemars(required)]
     pub models: Vec<Model>,
     #[serde(default)]
+    #[schemars(required)]
     pub providers: Vec<Provider>,
 }
 
@@ -90,27 +95,51 @@ impl Declared {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// A system the tools may call, and the calls they may make to it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Connector {
     pub name: String,
     pub host: String,
+    /// Each call, by its name.
+    pub endpoints: BTreeMap<String, Endpoint>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Endpoint {
+    pub method: String,
+    pub path: String,
+    /// `write`, whose every call waits for approval, or `read`.
+    pub effect: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Tool {
+    pub name: String,
+    pub description: String,
+    /// The endpoints it may call, `<connector>.<endpoint>` each.
+    pub uses: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Agent {
     pub name: String,
+    pub description: String,
     /// The name of the model it runs on.
     pub model: String,
+    /// The names of the tools it may use.
+    pub tools: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Model {
     pub name: String,
     /// The name of its provider.
     pub provider: String,
+    /// Its id, as its provider names it.
+    pub id: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Provider {
     pub name: String,
     pub kind: String,
@@ -191,9 +220,10 @@ mod tests {
     fn a_real_model_never_goes_on_from_the_test_models_answers() {
         let declared: Declared = serde_json::from_value(json!({
             "connectors": [],
+            "tools": [],
             "agents": [
-                {"name": "assistant", "model": "standard"},
-                {"name": "planner", "model": "gone"},
+                {"name": "assistant", "description": "Helps", "model": "standard", "tools": []},
+                {"name": "planner", "description": "Plans", "model": "gone", "tools": []},
             ],
             "models": [{"name": "standard", "provider": "main", "id": "a-model"}],
             "providers": [{"name": "main", "kind": "anthropic"}],

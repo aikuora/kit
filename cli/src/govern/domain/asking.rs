@@ -1,14 +1,14 @@
-//! A version's waiting changes as a person who decides them reads them: what each tool wants to do
+//! A version's waiting changes as a person who decides them needs them: what each tool wants to do
 //! where, what it will send, and what was approved until now. Everything comes from the platform,
 //! since a bundle could say something else of itself here than it does there.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write;
 
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use super::Waiting;
-use crate::deploy::{self, Change};
+use crate::deploy::Change;
 
 /// The governance API's `Grant`: a call a tool was approved to make, with the values shown then.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -42,30 +42,88 @@ pub struct Asking<'a> {
     pub keyed: &'a BTreeSet<String>,
 }
 
-/// One call as the version declares it.
-struct Call<'a> {
-    method: &'a str,
-    path: &'a str,
-    effect: &'a str,
-    facts: &'a BTreeMap<String, String>,
+/// What a person decides about a version: each call a tool wants to make, and each change that no
+/// tool that waits uses.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Wants {
+    pub tools: Vec<Wanted>,
+    pub others: Vec<Change>,
+}
+
+/// A name, and whether nobody approved it before. In a first version, where everything is new,
+/// nothing is marked.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Marked {
+    pub name: String,
+    pub new: bool,
+}
+
+/// A call a tool wants to make.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Wanted {
+    pub tool: Marked,
+    pub connector: String,
+    /// The host the call goes to in an environment that is not local; absent when the platform did
+    /// not say it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub host: Option<Marked>,
+    /// The connector's endpoint, `<connector>.<endpoint>`.
+    pub endpoint: Marked,
+    /// The call; absent when the platform did not describe it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub call: Option<Call>,
+    /// Whether it goes with a real key set for the connector.
+    pub keyed: bool,
+    /// What was approved until now for this tool and endpoint.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub before: Option<Approved>,
+}
+
+/// One call as a version declares it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Call {
+    pub method: String,
+    pub path: String,
+    /// `write`, or `read` for one that only reads.
+    pub effect: String,
+    pub sends: Vec<Sent>,
+}
+
+/// A value a call sends, by its name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Sent {
+    pub name: String,
+    /// Where it travels: `path`, `query` or `body`.
+    #[serde(rename = "in")]
+    pub travels: String,
+    /// Whether what was approved did not send it.
+    pub new: bool,
+}
+
+/// What was approved before, as it was then.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Approved {
+    /// The host, or the connector's name when the platform kept none.
+    pub host: String,
+    pub call: Call,
 }
 
 impl Asking<'_> {
     /// Each call that waits for approval, by the tool that wants to make it, then each change that
     /// no tool uses.
-    pub fn text(&self) -> String {
-        let mut text = String::new();
+    pub fn wants(&self) -> Wants {
+        let mut tools = Vec::new();
         let mut shown = BTreeSet::new();
         for (tool, used) in self.uses() {
             let granted = self.granted(tool, used);
             if !granted.is_some_and(|grant| grant.applies)
                 && let Some((connector, _)) = used.split_once('.')
             {
-                text.push_str(&self.wanted(tool, (connector, used), granted));
+                tools.push(self.wanted(tool, (connector, used), granted));
                 shown.extend([connector, used, tool]);
             }
         }
-        for change in &self.waiting.changes {
+        let others = self.waiting.changes.iter().filter(|change| {
             let named = match change {
                 Change::Connector { name, .. } | Change::Tool { name, .. } => name.clone(),
                 Change::Endpoint {
@@ -73,15 +131,10 @@ impl Asking<'_> {
                 } => format!("{connector}.{name}"),
                 Change::Unknown => String::new(),
             };
-            if !shown.contains(named.as_str()) {
-                let _ = writeln!(
-                    text,
-                    "\n  No tool that waits uses this: {}",
-                    deploy::line(change)
-                );
-            }
-        }
-        text
+            !shown.contains(named.as_str())
+        });
+        let others = others.cloned().collect();
+        Wants { tools, others }
     }
 
     /// Each tool of the version with each endpoint it uses.
@@ -98,45 +151,16 @@ impl Asking<'_> {
         tool: &str,
         (connector, used): (&str, &str),
         before: Option<&Grant>,
-    ) -> String {
-        let host = self.host(connector);
-        let call = self.call(used);
-        let does = match call.as_ref().map(|call| call.effect) {
-            Some("write") => "write to",
-            Some("read") => "read from",
-            _ => "call",
-        };
-        let mut text = format!(
-            "\n  The tool {tool}{} wants to {does} {}.\n",
-            self.mark(!self.grants.iter().any(|grant| grant.tool == tool)),
-            match host {
-                Some((host, changed)) => format!("{host}{}", self.mark(changed)),
-                None => format!("the connector {connector}"),
-            }
-        );
-        if let Some(call) = &call {
-            let _ = writeln!(text, "    It will send: {}", self.sent(call, before));
-            let _ = writeln!(
-                text,
-                "    The call: {} ({used}{})",
-                line((call.method, call.path), call.facts),
-                self.mark(!self.known(used))
-            );
-        } else {
-            let _ = writeln!(
-                text,
-                "    The call: {used}, which the platform did not describe"
-            );
+    ) -> Wanted {
+        Wanted {
+            tool: self.marked(tool, !self.grants.iter().any(|grant| grant.tool == tool)),
+            connector: connector.to_owned(),
+            host: self.host(connector),
+            endpoint: self.marked(used, !self.known(used)),
+            call: self.call(used, before),
+            keyed: self.keyed.contains(connector),
+            before: before.map(Grant::approved),
         }
-        if self.keyed.contains(connector) {
-            let _ = writeln!(text, "    It uses the key you set for {connector}.");
-        } else {
-            text.push_str("    It needs no key here.\n");
-        }
-        if let Some(before) = before {
-            let _ = writeln!(text, "    Approved until now: {}", approved(before));
-        }
-        text
     }
 
     /// The Grant of `tool` for the endpoint `used`.
@@ -145,22 +169,24 @@ impl Asking<'_> {
         grants.find(|grant| grant.tool == tool && names(grant, used))
     }
 
-    /// The host `connector` declares now, and whether it waits for approval.
-    fn host(&self, connector: &str) -> Option<(&str, bool)> {
+    /// The host `connector` declares now, marked when it waits for approval.
+    fn host(&self, connector: &str) -> Option<Marked> {
         let changed = self.waiting.changes.iter().find_map(|change| match change {
             Change::Connector { name, host, .. } if name == connector => Some(host.as_str()),
             _ => None,
         });
-        changed.map(|host| (host, true)).or_else(|| {
+        changed.map(|host| self.marked(host, true)).or_else(|| {
             let mut last = self.grants.iter().rev();
             let grant = last.find(|grant| grant.connector == connector)?;
-            grant.host.as_deref().map(|host| (host, false))
+            grant.host.as_deref().map(|host| self.marked(host, false))
         })
     }
 
-    /// The endpoint `used` as the version declares it; `None` when nothing the platform answers says
-    /// how that is.
-    fn call(&self, used: &str) -> Option<Call<'_>> {
+    /// The endpoint `used` as the version declares it, with what `before` did not send marked;
+    /// `None` when nothing the platform answers says how that is.
+    fn call(&self, used: &str, before: Option<&Grant>) -> Option<Call> {
+        let new =
+            |fact: &str| self.marks(before.is_some_and(|before| !before.facts.contains_key(fact)));
         let changed = self.waiting.changes.iter().find_map(|change| match change {
             Change::Endpoint {
                 connector,
@@ -170,21 +196,17 @@ impl Asking<'_> {
                 effect,
                 facts,
             } if used.split_once('.') == Some((connector, name)) => Some(Call {
-                method,
-                path,
-                effect,
-                facts,
+                method: method.clone(),
+                path: path.clone(),
+                effect: effect.clone(),
+                sends: sent(facts, new),
             }),
             _ => None,
         });
         changed.or_else(|| {
             let mut last = self.grants.iter().rev();
-            last.find(|grant| names(grant, used)).map(|grant| Call {
-                method: &grant.method,
-                path: &grant.path,
-                effect: &grant.effect,
-                facts: &grant.facts,
-            })
+            last.find(|grant| names(grant, used))
+                .map(|grant| grant.call(new))
         })
     }
 
@@ -193,24 +215,34 @@ impl Asking<'_> {
         self.grants.iter().any(|grant| names(grant, used))
     }
 
-    /// The names of what `call` sends, those `before` did not marked.
-    fn sent(&self, call: &Call<'_>, before: Option<&Grant>) -> String {
-        if call.facts.is_empty() {
-            return "nothing but the call itself".to_owned();
+    fn marked(&self, name: &str, new: bool) -> Marked {
+        Marked {
+            name: name.to_owned(),
+            new: self.marks(new),
         }
-        let each = call.facts.keys().map(|fact| {
-            let new = before.is_some_and(|before| !before.facts.contains_key(fact));
-            format!("{fact}{}", self.mark(new))
-        });
-        each.collect::<Vec<_>>().join(", ")
     }
 
-    /// The mark of a new thing; none in a first version, where everything is.
-    fn mark(&self, new: bool) -> &'static str {
-        if new && !self.grants.is_empty() {
-            " (new)"
-        } else {
-            ""
+    /// Whether a new thing is marked; none is in a first version, where everything is.
+    fn marks(&self, new: bool) -> bool {
+        new && !self.grants.is_empty()
+    }
+}
+
+impl Grant {
+    fn call(&self, new: impl Fn(&str) -> bool) -> Call {
+        Call {
+            method: self.method.clone(),
+            path: self.path.clone(),
+            effect: self.effect.clone(),
+            sends: sent(&self.facts, new),
+        }
+    }
+
+    /// What it allowed when it was approved.
+    fn approved(&self) -> Approved {
+        Approved {
+            host: self.host.as_ref().unwrap_or(&self.connector).clone(),
+            call: self.call(|_| false),
         }
     }
 }
@@ -219,36 +251,13 @@ fn names(grant: &Grant, used: &str) -> bool {
     used.split_once('.') == Some((&grant.connector, &grant.endpoint))
 }
 
-/// A call's method and path, and where each thing it sends travels.
-fn line((method, path): (&str, &str), facts: &BTreeMap<String, String>) -> String {
-    let mut places: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    for (fact, place) in facts {
-        places.entry(place).or_default().push(fact);
-    }
-    let places = places.iter().map(|(place, facts)| {
-        let facts = facts.join(" and ");
-        format!("{facts} in the {place}")
+fn sent(facts: &BTreeMap<String, String>, new: impl Fn(&str) -> bool) -> Vec<Sent> {
+    let each = facts.iter().map(|(name, travels)| Sent {
+        name: name.clone(),
+        travels: travels.clone(),
+        new: new(name),
     });
-    let places: Vec<_> = places.collect();
-    if places.is_empty() {
-        format!("{method} {path}")
-    } else {
-        format!("{method} {path}, with {}", places.join(", "))
-    }
-}
-
-/// What `grant` allowed when it was approved.
-fn approved(grant: &Grant) -> String {
-    let host = grant.host.as_deref().unwrap_or(&grant.connector);
-    let call = line(
-        (&grant.method, &format!("{} to {host}", grant.path)),
-        &grant.facts,
-    );
-    if grant.effect == "read" {
-        format!("{call}, only reading")
-    } else {
-        call
-    }
+    each.collect()
 }
 
 #[cfg(test)]

@@ -62,7 +62,8 @@ used.
 |---|---|
 | `aikuora-<target>.tar.gz` | The program with the license, the README and the changelog, for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `aarch64-unknown-linux-musl` and `x86_64-unknown-linux-musl`. Each is built on a machine of its own kind, and the Linux ones are static, so they run on any distribution |
 | `aikuora-installer.sh` | The shell installer. It holds the checksum of each archive, downloads the one for the machine and puts `aikuora` in `~/.aikuora/bin`, which it adds to the PATH of new shells |
-| `aikuora-<target>.tar.gz.sha256`, `sha256.sum` | The checksums, one file each and all together |
+| `command.schema.json` | The JSON Schema of what `aikuora dev --stdio` and the program that runs it say to each other, `contracts/command.schema.json` of the tagged commit |
+| `aikuora-<target>.tar.gz.sha256`, `sha256.sum` | The archives' checksums, one file each and all together |
 
 The version is the crate's, in `cli/Cargo.toml`, which `aikuora --version` prints. The release pull
 request writes it there, in `Cargo.lock`, without which nothing would build, and in the lines of

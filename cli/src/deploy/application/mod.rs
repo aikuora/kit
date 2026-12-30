@@ -60,6 +60,16 @@ pub enum DeployError {
     StillBuilding(u32),
 }
 
+impl DeployError {
+    /// What pnpm printed before it failed, when it was kept.
+    pub fn output(&self) -> &str {
+        match self {
+            Self::Install(failure) | Self::Build(failure) => &failure.said,
+            _ => "",
+        }
+    }
+}
+
 /// Deploys the folder's project to the session's platform; the version once built or refused.
 pub async fn deploy<B: Builder, P: Platform, F: Files, S: Pause>(
     ports: &Ports<B, P, F, S>,

@@ -1,12 +1,14 @@
 //! `checks <check> <root>`: judges the repository rooted at `<root>` and prints one line per
 //! violation. Exit 0 when there is none, 1 when there are violations, 2 when the check cannot run.
 
+mod breaking;
 mod clippy;
 mod complexity;
 mod deny;
 mod duplication;
 mod error;
 mod filesize;
+mod git;
 mod layers;
 mod lint_config;
 mod published;
@@ -22,7 +24,7 @@ use std::process::ExitCode;
 use error::CheckError;
 use violation::Violation;
 
-const USAGE: &str = "usage: checks <filesize|reasons|lint-config|complexity|duplication|clippy|deny|layers|published> <root>";
+const USAGE: &str = "usage: checks <breaking|filesize|reasons|lint-config|complexity|duplication|clippy|deny|layers|published> <root>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -45,7 +47,8 @@ fn main() -> ExitCode {
 
 type Check = fn(&Path) -> Result<Vec<Violation>, CheckError>;
 
-const CHECKS: [(&str, Check); 9] = [
+const CHECKS: [(&str, Check); 10] = [
+    (breaking::RULE, breaking::run),
     (filesize::RULE, filesize::run),
     (reasons::RULE, reasons::run),
     (lint_config::RULE, lint_config::run),

@@ -46,7 +46,7 @@ jobs:
           save-if: false
       - run: >-
           moon ci --downstream none repo:format-check repo:clippy repo:deny repo:filesize repo:reasons
-          repo:lint-config repo:complexity repo:duplication repo:layers repo:published repo:osv
+          repo:lint-config repo:complexity repo:duplication repo:layers repo:breaking repo:published repo:osv
           repo:secrets repo:test repo:contracts
       # The guide's pages followed on a real engine, only when the change affects what they say: a
       # page, an SDK or the command. It is here and not in a job of its own because this one already

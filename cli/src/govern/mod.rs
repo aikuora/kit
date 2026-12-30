@@ -6,4 +6,4 @@ mod adapters;
 mod domain;
 
 pub use adapters::governance::Governance;
-pub use domain::{Asking, Credential, Waiting};
+pub use domain::{Asking, Credential, Waiting, Wants};

@@ -5,6 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use protocol::ProviderKind;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{Connector, Origin};
@@ -81,10 +82,10 @@ impl Routes {
         }
     }
 
-    /// Where a call of `connector` that is shown to go to `host` really goes, in words; `None` when
-    /// that is not known or is another system.
-    pub fn said(&self, connector: &str, host: &str) -> Option<String> {
-        self.places.get(connector)?.said(connector, host)
+    /// Where a call of `connector` that is shown to go to `host` really goes; `None` when that is not
+    /// known or is another system.
+    pub fn goes(&self, connector: &str, host: &str) -> Option<Goes> {
+        self.places.get(connector)?.goes(connector, host)
     }
 
     /// Where the calls of `name`, a connector or a kind of model provider whose key is set, go with
@@ -108,6 +109,40 @@ pub enum Place {
     Given(Origin),
     /// The host the connector declares.
     Declared(String),
+}
+
+/// Where a call really goes from this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Goes {
+    pub to: Destination,
+    /// The same in words, naming the systems, such as `to a stand-in system, never to crm.example`.
+    pub words: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Destination {
+    /// The engine's own system, which answers yes to every call.
+    StandIn,
+    /// The project's own test system.
+    TestSystem,
+    /// A server of the developer's, given with `--connect`.
+    OwnServer,
+    /// The real system, with the key that was set.
+    RealSystem,
+}
+
+impl Goes {
+    /// The id of the question whether the call of `approval` may go there.
+    pub fn question(&self, approval: &str) -> String {
+        let to = match self.to {
+            Destination::StandIn => "stand_in",
+            Destination::TestSystem => "test_system",
+            Destination::OwnServer => "own_server",
+            Destination::RealSystem => "real_system",
+        };
+        format!("{approval}:{to}")
+    }
 }
 
 /// What decides where a connector's calls go.
@@ -155,15 +190,28 @@ impl Place {
         }
     }
 
-    /// Where a call that is shown to go to `host` goes, in words; `None` when it is another host.
-    fn said(&self, connector: &str, host: &str) -> Option<String> {
-        Some(match self {
-            Self::StandIn => format!("to a stand-in system, never to {host}"),
-            Self::TestSystem(_) => format!("to the test system {connector}, never to {host}"),
-            Self::Given(origin) => format!("to {origin}, never to {host}"),
+    /// Where a call that is shown to go to `host` goes; `None` when it is another host.
+    fn goes(&self, connector: &str, host: &str) -> Option<Goes> {
+        let (to, words) = match self {
+            Self::StandIn => (
+                Destination::StandIn,
+                format!("to a stand-in system, never to {host}"),
+            ),
+            Self::TestSystem(_) => (
+                Destination::TestSystem,
+                format!("to the test system {connector}, never to {host}"),
+            ),
+            Self::Given(origin) => (
+                Destination::OwnServer,
+                format!("to {origin}, never to {host}"),
+            ),
             Self::Declared(reached) if reached != host => return None,
-            Self::Declared(_) => format!("to {host} itself, with the key you set"),
-        })
+            Self::Declared(_) => (
+                Destination::RealSystem,
+                format!("to {host} itself, with the key you set"),
+            ),
+        };
+        Some(Goes { to, words })
     }
 }
 
@@ -176,6 +224,7 @@ mod tests {
             .map(|name| Connector {
                 name: name.to_owned(),
                 host: format!("{name}.example"),
+                endpoints: BTreeMap::new(),
             })
             .to_vec()
     }
@@ -208,17 +257,22 @@ mod tests {
         let models = models.map(|(kind, address)| (kind.to_owned(), address.to_owned()));
         assert_eq!(routes.models, models.into());
 
-        let said = routes.said("mail", "mail.example").unwrap();
-        assert!(said.contains("mail.example itself"), "{said}");
-        assert_eq!(routes.said("mail", "old.example"), None, "another host");
+        let goes = routes.goes("mail", "mail.example").unwrap();
+        assert_eq!(goes.to, Destination::RealSystem);
+        assert!(goes.words.contains("mail.example itself"), "{goes:?}");
+        assert_eq!(routes.goes("mail", "old.example"), None, "another host");
+        let to = |name: &str| routes.goes(name, &format!("{name}.example")).unwrap().to;
+        assert_eq!(to("crm"), Destination::OwnServer);
+        assert_eq!(to("notes"), Destination::TestSystem);
+        assert_eq!(to("records"), Destination::StandIn);
         assert_eq!(routes.key_goes("mail"), "its real address");
         assert_eq!(routes.key_goes("openai"), "its real address");
         let own = "your own server at http://localhost:3000";
         assert_eq!(routes.key_goes("crm"), own);
-        assert_eq!(routes.said("gone", "gone.example"), None);
+        assert_eq!(routes.goes("gone", "gone.example"), None);
         let kept = serde_json::to_string(&routes).unwrap();
         assert_eq!(serde_json::from_str::<Routes>(&kept).unwrap(), routes);
-        assert_eq!(routes.unknown().said("records", "records.example"), None);
+        assert_eq!(routes.unknown().goes("records", "records.example"), None);
     }
 
     #[test]

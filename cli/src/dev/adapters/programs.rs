@@ -2,6 +2,7 @@
 //! package's `dev` script, run apart from the terminal with what they print kept in a file.
 
 use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -14,6 +15,8 @@ use tokio::process::{Child, Command};
 const WITH_PACKAGES: &str = "pnpm install && exec pnpm run dev";
 const ALONE: &str = "exec pnpm run dev";
 const CONNECT_WITHIN: Duration = Duration::from_millis(50);
+/// How much of what a program printed is read at once.
+const PIECE_BYTES: u64 = 64 * 1024;
 /// How long a program told to stop is given before it is ended.
 const STOP_WITHIN: Duration = Duration::from_secs(3);
 
@@ -23,6 +26,8 @@ pub struct Program {
     pub name: String,
     pub address: String,
     pub output: PathBuf,
+    /// How much of what it printed was read already, in bytes.
+    read: u64,
     child: Child,
     listens: (String, u16),
     state: Running,
@@ -36,7 +41,7 @@ enum Running {
 }
 
 /// What just became true of a program.
-pub enum News {
+pub enum Change {
     Ready,
     Ended,
 }
@@ -108,6 +113,7 @@ impl Program {
             name: start.name,
             address: format!("http://localhost:{}", start.port),
             output: start.output,
+            read: 0,
             child: command.spawn()?,
             listens: (start.host, start.port),
             state: Running::Starting,
@@ -115,16 +121,27 @@ impl Program {
     }
 
     /// What changed since the last time it was asked.
-    pub fn news(&mut self) -> Option<News> {
+    pub fn change(&mut self) -> Option<Change> {
         if self.state != Running::Ended && matches!(self.child.try_wait(), Ok(Some(_))) {
             self.state = Running::Ended;
-            return Some(News::Ended);
+            return Some(Change::Ended);
         }
         if self.state == Running::Starting && self.listening() {
             self.state = Running::Ready;
-            return Some(News::Ready);
+            return Some(Change::Ready);
         }
         None
+    }
+
+    /// The next piece of what it printed, or `None` when all of it was read.
+    pub fn printed(&mut self) -> Option<String> {
+        let mut file = File::open(&self.output).ok()?;
+        file.seek(SeekFrom::Start(self.read)).ok()?;
+        let mut bytes = Vec::new();
+        file.take(PIECE_BYTES).read_to_end(&mut bytes).ok()?;
+        let whole = whole(&bytes);
+        self.read += u64::try_from(whole.len()).ok()?;
+        (!whole.is_empty()).then(|| String::from_utf8_lossy(whole).into_owned())
     }
 
     fn listening(&self) -> bool {
@@ -158,9 +175,34 @@ impl Program {
     }
 }
 
+/// `bytes` without a last character that is not all there yet.
+fn whole(bytes: &[u8]) -> &[u8] {
+    for cut in 1..=bytes.len().min(3) {
+        let (before, last) = bytes.split_at(bytes.len() - cut);
+        if let Err(error) = std::str::from_utf8(last)
+            && error.valid_up_to() == 0
+            && error.error_len().is_none()
+        {
+            return before;
+        }
+    }
+    bytes
+}
+
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_character_that_is_not_all_there_waits_for_the_rest() {
+        let text = "ma\u{f1}ana \u{1f600}".as_bytes();
+        assert_eq!(whole(text), text);
+        for cut in 1..4 {
+            assert_eq!(whole(&text[..text.len() - cut]), "ma\u{f1}ana ".as_bytes());
+        }
+        assert_eq!(whole(b"\xff\xfe"), b"\xff\xfe", "no text at all is kept");
+        assert_eq!(whole(b""), b"");
+    }
 
     #[test]
     fn only_a_folder_with_a_dev_script_is_a_program() {

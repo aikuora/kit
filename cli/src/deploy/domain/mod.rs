@@ -3,7 +3,8 @@
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 /// Where the build writes the bundle, below the project's folder.
 pub const BUNDLE: &str = ".aikuora/build/project.js";
@@ -19,7 +20,7 @@ pub enum State {
 }
 
 /// A change that waits for a project admin.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Change {
     Connector {
@@ -117,18 +118,27 @@ pub fn line(change: &Change) -> String {
     }
 }
 
+/// Why the platform refused `version`, when it did.
+pub fn refusal(version: &Version) -> Option<&str> {
+    let said = version.refusal.as_deref();
+    (version.state == State::Refused).then(|| said.unwrap_or("no reason was given"))
+}
+
+/// What is said of a version the platform refused.
+pub fn refused(number: u32, reason: &str) -> String {
+    format!("Version {number} was refused: {reason}\n")
+}
+
 /// What `aikuora deploy` prints: whether the version runs, each change that waits for a project
 /// admin, beside it each model provider whose key a project admin has yet to enter, and a warning
 /// when the project has one project admin.
 pub fn answer(version: &Version) -> String {
     let number = version.number;
-    match version.state {
-        State::Refused => {
-            let reason = version.refusal.as_deref().unwrap_or("no reason was given");
-            return format!("Version {number} was refused: {reason}\n");
-        }
-        State::Building => return format!("Version {number} is still building.\n"),
-        State::Active => {}
+    if let Some(reason) = refusal(version) {
+        return refused(number, reason);
+    }
+    if version.state == State::Building {
+        return format!("Version {number} is still building.\n");
     }
     let mut text = match version.changes.len() {
         0 => format!("Version {number} runs. No change waits for a project admin.\n"),

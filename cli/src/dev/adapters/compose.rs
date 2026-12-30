@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 
+use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader, Lines};
 use tokio::process::Command;
 
 /// The services that keep running; the others run once, before them.
@@ -25,6 +26,8 @@ const LOOKED_AT: Duration = Duration::from_secs(1);
 const LAST_LINES: &str = "20";
 /// The port each local tool listens at for whoever runs it, inside its container.
 const CONTROL_PORT: &str = "8081";
+/// Downloads every image the engine runs that this machine lacks.
+const DOWNLOAD: [&str; 5] = ["--profile", "keys", "pull", "--policy", "missing"];
 /// The last key the key maker writes.
 const AUTHORITY: &str = "keys/ca.pem";
 /// What `conductor-install` prints the operator's credential after.
@@ -72,6 +75,7 @@ pub async fn available() -> Result<(), ComposeError> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
+        .kill_on_drop(true)
         .status()
         .await
         .is_ok_and(|status| status.success());
@@ -79,6 +83,7 @@ pub async fn available() -> Result<(), ComposeError> {
         .args(["compose", "version", "--short"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
+        .kill_on_drop(true)
         .output()
         .await;
     match version {
@@ -155,17 +160,37 @@ impl Compose<'_> {
 
     /// Downloads every image this machine lacks, its progress shown.
     pub async fn download(&self) -> Result<(), ComposeError> {
-        let status = self
-            .command(&["--profile", "keys", "pull", "--policy", "missing"])
-            .status()
-            .await;
+        let status = self.command(&DOWNLOAD).status().await;
         match status {
             Ok(status) if status.success() => Ok(()),
-            _ => Err(ComposeError::Failed {
-                command: "pull".to_owned(),
-                output: "its output is above".to_owned(),
-            }),
+            _ => Err(not_downloaded()),
         }
+    }
+
+    /// Downloads as `download` does, each line of its progress given to `tell` in place of the terminal.
+    pub async fn download_telling(&self, mut tell: impl FnMut(String)) -> Result<(), ComposeError> {
+        let failed = |error: std::io::Error| ComposeError::Failed {
+            command: "pull".to_owned(),
+            output: error.to_string(),
+        };
+        let mut child = self
+            .command(&DOWNLOAD)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(failed)?;
+        let (mut out, mut err) = (lines(child.stdout.take()), lines(child.stderr.take()));
+        while let Some(line) = tokio::select! {
+            Some(line) = next(&mut out) => Some(line),
+            Some(line) = next(&mut err) => Some(line),
+            else => None,
+        } {
+            tell(line + "\n");
+        }
+        if child.wait().await.map_err(failed)?.success() {
+            return Ok(());
+        }
+        Err(not_downloaded())
     }
 
     /// Starts the engine and waits until every part of it is healthy.
@@ -291,6 +316,26 @@ impl Compose<'_> {
             output: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         })
     }
+}
+
+fn not_downloaded() -> ComposeError {
+    ComposeError::Failed {
+        command: "pull".to_owned(),
+        output: "its output is above".to_owned(),
+    }
+}
+
+fn lines<T: AsyncRead>(output: Option<T>) -> Option<Lines<BufReader<T>>> {
+    output.map(|output| BufReader::new(output).lines())
+}
+
+/// The next line of `lines`, or `None` once they ended.
+async fn next<T: AsyncRead + Unpin>(lines: &mut Option<Lines<BufReader<T>>>) -> Option<String> {
+    let next = lines.as_mut()?.next_line().await.ok().flatten();
+    if next.is_none() {
+        *lines = None;
+    }
+    next
 }
 
 /// The operator's credential in what `conductor-install` printed. Compose 2.26, which Debian 13 has,

@@ -1,84 +1,124 @@
 //! One run of `aikuora dev`, from its start to Ctrl-C: it deploys, asks, talks, and shows every run
 //! of the project, whoever started it. What goes wrong in one of them is said and the run goes on.
 
+mod asking;
 mod deploying;
 mod reading;
+mod serving;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::signal::ctrl_c;
 #[cfg(unix)]
 use tokio::signal::unix::{SignalKind, signal};
+use tokio::sync::Mutex;
+use tokio::task::JoinSet;
 
 use super::adapters::compose;
 use super::adapters::folder;
-use super::adapters::terminal::Terminal;
 use super::beside::Programs;
 use super::domain::{
-    Calls, Declared, Desk, Following, Order, Origin, Question, Routes, Talk, Watch,
+    Calls, Declared, Desk, EngineState, Following, Id, News, Order, Origin, Routes, Talk, Watch,
 };
+use super::front::{self, Front};
 use super::starting::{Local, Reached};
-use crate::talk::{Event, Kept, Talking, shown};
+use crate::talk::{Event, Kept, Talking};
 
 /// How often the sessions are read while nothing is typed.
 const TICK: Duration = Duration::from_millis(400);
-/// Said in place of a question when nobody is there to answer: a pipe or a file never approves.
-const ONLY_A_PERSON: &str = "This waits for a person, who answers it from a terminal: stop this run, then run \
-     aikuora dev in a terminal and answer there.\n";
-/// Said in place of a question when the call would not go where it says, or that is not known.
-const NOT_OFFERED: &str = "This call is not offered for approval: aikuora dev cannot tell that it would go to that \
-     host. It is asked about once its connector reaches it again.\n";
-/// Said before the first message a real model answers where the test model did until then.
-const ANOTHER_MODEL: &str = "A real model answers now, so this starts a new conversation, without the test model's answers.\n";
 const HELP: &str = "Type a message to the agent, or:\n  \
     /approve       show again what waits for your approval\n  \
     /agent [NAME]  list the agents, or talk to another\n  \
     Ctrl-C         stop the engine and keep its data\n";
 
-/// Runs the project in `project` until Ctrl-C or the end of its input, each connector in `given`
-/// pointed at the developer's own server.
+/// Runs the project in `project` for the person at this terminal until Ctrl-C or the end of its input,
+/// each connector in `given` pointed at the developer's own server.
 pub async fn dev(project: &Path, given: BTreeMap<String, Origin>) -> anyhow::Result<()> {
+    check(project).await?;
+    whole(project, given, &mut Front::terminal()).await
+}
+
+/// Runs it for the program on the other side of the standard input and output, once both agree on
+/// how to speak, until that program asks to stop or is gone.
+pub async fn dev_for_application(
+    project: &Path,
+    given: BTreeMap<String, Origin>,
+) -> anyhow::Result<()> {
+    let mut front = Front::application();
+    if !front.agreed().await {
+        // Why they did not agree may not be written yet.
+        front.end(&Ok(()));
+        return Ok(());
+    }
+    let checked = tokio::select! {
+        checked = check(project) => Some(checked),
+        () = front.stopped() => None,
+    };
+    let ended = match checked {
+        Some(Ok(())) => whole(project, given, &mut front).await,
+        Some(Err(error)) => Err(error),
+        None => {
+            front.tell(&News::Engine(EngineState::Stopped));
+            Ok(())
+        }
+    };
+    if let Err(error) = &ended {
+        let reason = error.to_string();
+        front.tell(&News::Engine(EngineState::Failed { reason }));
+    }
+    front.end(&ended);
+    ended
+}
+
+/// Whether there is a project in `project`, and a Docker to run it.
+async fn check(project: &Path) -> anyhow::Result<()> {
     anyhow::ensure!(
         project.join("package.json").is_file(),
         "no project here: run aikuora dev in the folder that holds aikuora/, or make one with aikuora init"
     );
-    compose::available().await?;
-    let mut terminal = Terminal::open();
+    Ok(compose::available().await?)
+}
+
+/// The run, from the engine's start to its end, told to `front`.
+async fn whole(
+    project: &Path,
+    given: BTreeMap<String, Origin>,
+    front: &mut Front,
+) -> anyhow::Result<()> {
     let mut local = Local::open(project)?;
-    terminal.keep(local.transcript()?);
+    front.keep(local.transcript()?);
     local.beside.given = given;
     let mut programs = Programs::default();
-    let started = tokio::select! {
-        reached = local.start(&mut terminal) => reached.map(Some),
-        () = stopped() => Ok(None),
-    };
-    let ended = match started {
-        Ok(Some(reached)) => {
-            tokio::select! {
-                ended = run(&mut local, &reached, (&mut programs, &mut terminal)) => ended,
-                () = stopped() => Ok(()),
-            }
+    let gone = front.stopped();
+    let stopped = async {
+        tokio::select! {
+            () = stopped() => {}
+            () = gone => {}
         }
-        Ok(None) => Ok(()),
-        Err(error) => Err(error),
     };
-    terminal.write("Stopping the engine...\n");
-    programs.stop().await;
+    let ended = tokio::select! {
+        ended = run(&mut local, (&mut programs, front)) => ended,
+        () = stopped => Ok(()),
+    };
+    front.tell(&News::Engine(EngineState::Stopping));
+    programs.stop(front).await;
     local.stop().await?;
     ended?;
-    terminal.write("Stopped. Its data is kept: run aikuora dev to go on.\n");
+    front.tell(&News::Engine(EngineState::Stopped));
     Ok(())
 }
 
 async fn run(
     local: &mut Local,
-    reached: &Reached,
-    (programs, terminal): (&mut Programs, &mut Terminal),
+    (programs, front): (&mut Programs, &mut Front),
 ) -> anyhow::Result<()> {
-    programs.start(local, reached, terminal).await;
-    Run::new(local, reached, (programs, terminal)).run().await
+    let reached = local.start(front).await?;
+    front.tell(&News::Engine(EngineState::Running));
+    programs.start(local, &reached, front).await;
+    Run::new(local, &reached, (programs, front)).run().await
 }
 
 /// Removes the engine of the project in `project`: its containers, its data and what the runs
@@ -113,7 +153,7 @@ async fn stopped() {
 struct Run<'a> {
     local: &'a mut Local,
     reached: &'a Reached,
-    terminal: &'a mut Terminal,
+    front: &'a mut Front,
     programs: &'a mut Programs,
     talking: Talking,
     desk: Desk,
@@ -126,21 +166,27 @@ struct Run<'a> {
     /// The agent messages go to. The terminal's own session with it is opened by the first message
     /// and goes on at the next start.
     agent: Option<String>,
+    /// The sessions left for another one with an agent that a program named, still this run's own: what
+    /// waits in them is asked about too.
+    left: BTreeSet<String>,
     /// The last thing that failed while reading sessions, so it is said once.
     failing: Option<String>,
+    /// The keys that are being entered, each with the request it answers, one after another.
+    keys: JoinSet<(Id, anyhow::Result<String>)>,
+    entering: Arc<Mutex<()>>,
 }
 
 impl<'a> Run<'a> {
     fn new(
         local: &'a mut Local,
         reached: &'a Reached,
-        (programs, terminal): (&'a mut Programs, &'a mut Terminal),
+        (programs, front): (&'a mut Programs, &'a mut Front),
     ) -> Self {
         Self {
             talking: local.talking(reached),
             local,
             reached,
-            terminal,
+            front,
             programs,
             desk: Desk::default(),
             following: Following::default(),
@@ -149,7 +195,10 @@ impl<'a> Run<'a> {
             waiting: Calls::default(),
             refused: None,
             agent: None,
+            left: BTreeSet::new(),
             failing: None,
+            keys: JoinSet::new(),
+            entering: Arc::default(),
         }
     }
 
@@ -164,16 +213,20 @@ impl<'a> Run<'a> {
                 .is_some_and(|session| self.following.follows(session));
             let question = self.desk.prompt();
             if question.is_some() || !answering {
-                self.terminal.prompt(question);
+                self.front.prompt(question);
             }
             tokio::select! {
-                line = self.terminal.line() => {
-                    let Some(line) = line else { return Ok(()) };
-                    let done = self.obey(&line).await;
-                    self.say_failure(done);
-                }
+                asked = self.front.asked() => match asked {
+                    Some(front::Asked::Line(line)) => {
+                        let done = self.obey(&line).await;
+                        self.say_failure(done);
+                    }
+                    Some(front::Asked::Request(id, request)) => self.serve(id, request).await,
+                    None => return Ok(()),
+                },
+                Some(Ok(set)) = self.keys.join_next() => self.keyed(set),
                 () = tokio::time::sleep(TICK) => {
-                    self.programs.tell(self.terminal);
+                    self.programs.tell(self.front);
                     self.follow().await;
                     let caught_up = self.catch_up().await;
                     self.say_failure(caught_up);
@@ -206,58 +259,22 @@ impl<'a> Run<'a> {
             && matches!(event, Event::ToolWaiting { .. })
             && self.local.state.shown.get(&session) >= Some(&seq)
         {
-            self.terminal.write(&shown(&event));
+            self.front.tell(&News::Step {
+                session: session.clone(),
+                own: true,
+                seq,
+                event: event.clone(),
+            });
             self.waiting.wait(&session, &event);
             self.ask_call(&event);
         }
         Ok(())
     }
 
-    /// Asks `question` when a person is there to answer it; it goes on waiting otherwise.
-    fn ask(&mut self, question: Question) {
-        if self.terminal.person() {
-            self.desk.ask(question);
-        } else {
-            if let Some(mark) = self.terminal.agent() {
-                self.terminal.write(&format!(
-                    "A coding agent started this run: {mark} is set in its environment.\n"
-                ));
-            }
-            self.terminal.write(ONLY_A_PERSON);
-        }
-    }
-
-    fn ask_call(&mut self, event: &Event) {
-        if let Event::ToolWaiting { approval_id, tree } = event
-            && let Some(effect) = tree.effect()
-        {
-            let routes = &self.local.state.routes;
-            let Some(said) = routes.said(&effect.connector, &effect.host) else {
-                self.terminal.write(NOT_OFFERED);
-                return;
-            };
-            self.terminal
-                .write(&format!("If you approve it, it goes {said}.\n"));
-            self.ask(Question::Call {
-                approval: approval_id.clone(),
-                tree: tree.clone(),
-                effect,
-            });
-        }
-    }
-
-    /// Asks anew about each call that still waits, with where it goes now.
-    fn ask_calls_again(&mut self) {
-        self.desk.settle_calls();
-        for event in self.waiting.all() {
-            self.terminal.write(&shown(&event));
-            self.ask_call(&event);
-        }
-    }
-
     fn say_failure(&mut self, done: anyhow::Result<()>) {
         if let Err(error) = done {
-            self.terminal.write(&format!("{error}\n"));
+            let reason = error.to_string();
+            self.front.tell(&News::Trouble { reason });
         }
     }
 
@@ -265,7 +282,7 @@ impl<'a> Run<'a> {
     async fn obey(&mut self, line: &str) -> anyhow::Result<()> {
         match self.desk.read(line) {
             Order::Decide(question, approved) => self.decide(&question, approved).await,
-            Order::Say(text) => self.say(&text).await,
+            Order::Say(text) => self.say(&text).await.map(|_| ()),
             Order::Offer => {
                 self.offer().await?;
                 self.ask_calls_again();
@@ -276,56 +293,19 @@ impl<'a> Run<'a> {
                 Ok(())
             }
             Order::Help => {
-                self.terminal.write(HELP);
+                self.front.note(HELP);
                 Ok(())
             }
             Order::Unclear => {
-                self.terminal.write("Answer y or n.\n");
+                self.front.note("Answer y or n.\n");
                 Ok(())
             }
             Order::Nothing => Ok(()),
         }
     }
 
-    async fn decide(&mut self, question: &Question, approved: bool) -> anyhow::Result<()> {
-        let said = match question {
-            Question::Changes(waiting) if approved => {
-                self.reached.governance().approve(waiting).await?;
-                format!("Approved: version {} may do this.\n", waiting.version)
-            }
-            Question::Changes(_) => {
-                "Not approved: a tool that needs this is refused. /approve asks again.\n".to_owned()
-            }
-            Question::Call {
-                approval,
-                tree,
-                effect,
-            } => {
-                let answered = self.talking.answer(approval, (tree, effect), approved);
-                if let Err(error) = answered.await {
-                    self.ask_calls_again();
-                    return Err(error.into());
-                }
-                if let Some(session) = self.waiting.answered(approval) {
-                    self.following.go_on(&session);
-                }
-                if approved {
-                    "Approved: it is sent.\n".to_owned()
-                } else {
-                    "Rejected: nothing is sent.\n".to_owned()
-                }
-            }
-        };
-        self.terminal.write(&said);
-        // The call asked about next was shown before this question, not beside its own.
-        if let Some(effect) = self.desk.call() {
-            let call = format!("waits: {} (host {})\n", effect.call, effect.host);
-            self.terminal.write(&call);
-        }
-        Ok(())
-    }
-
-    async fn say(&mut self, text: &str) -> anyhow::Result<()> {
+    /// Sends `text` to the agent; the session it went to.
+    async fn say(&mut self, text: &str) -> anyhow::Result<String> {
         let Some(agent) = &self.agent else {
             anyhow::bail!("this version declares no agent to talk to");
         };
@@ -336,7 +316,7 @@ impl<'a> Run<'a> {
             && talk.ends(real)
             && !self.following.follows(&talk.session)
         {
-            self.terminal.write(ANOTHER_MODEL);
+            self.front.tell(&News::Conversation {});
             state.talk = None;
         }
         let mut talk = match state.talk.take() {
@@ -353,7 +333,7 @@ impl<'a> Run<'a> {
         self.local.remember()?;
         self.talking.say(&session, text).await?;
         self.following.wake(&session);
-        Ok(())
+        Ok(session)
     }
 
     /// Whether a real model answers for `agent`: the developer set the key of its provider's kind.
@@ -363,23 +343,33 @@ impl<'a> Run<'a> {
         kind.is_some_and(|kind| self.local.state.routes.keyed.contains(kind))
     }
 
-    /// Talks to the agent `name` from now on, in a session of its own, or lists them all.
+    /// Talks to the agent `name` from now on, or lists them all.
     fn choose(&mut self, name: Option<&str>) {
-        let agents = self.declared.as_ref().map(|declared| &declared.agents);
-        let names: Vec<&str> = agents
-            .into_iter()
-            .flatten()
-            .map(|agent| agent.name.as_str())
-            .collect();
-        let text = match name {
-            Some(name) if names.contains(&name) => {
-                self.agent = Some(name.to_owned());
-                self.local.state.talk = None;
-                format!("Messages go to the agent {name}.\n")
-            }
-            Some(name) => format!("No agent {name}; there are: {}\n", names.join(", ")),
-            None => format!("The agents: {}\n", names.join(", ")),
+        let text = match name.map(|name| (name, self.talk_to(name))) {
+            Some((name, Ok(()))) => format!("Messages go to the agent {name}.\n"),
+            Some((_, Err(error))) => format!("{error}\n"),
+            None => format!("The agents: {}\n", self.agents().join(", ")),
         };
-        self.terminal.write(&text);
+        self.front.note(&text);
+    }
+
+    /// Talks to the agent `name` from now on, in a session of its own.
+    fn talk_to(&mut self, name: &str) -> anyhow::Result<()> {
+        let agents = self.agents();
+        anyhow::ensure!(
+            agents.contains(&name),
+            "No agent {name}; there are: {}",
+            agents.join(", ")
+        );
+        self.agent = Some(name.to_owned());
+        self.local.state.talk = None;
+        Ok(())
+    }
+
+    /// The names of the agents the version declares.
+    fn agents(&self) -> Vec<&str> {
+        let declared = self.declared.iter();
+        let agents = declared.flat_map(|declared| &declared.agents);
+        agents.map(|agent| agent.name.as_str()).collect()
     }
 }

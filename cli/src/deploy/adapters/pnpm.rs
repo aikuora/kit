@@ -41,23 +41,26 @@ impl Pnpm {
             .current_dir(folder)
             .stdin(Stdio::null())
             .kill_on_drop(true);
-        let failed = |error: std::io::Error| BuildFailure(error.to_string());
+        let failed = |why: String, said: String| BuildFailure { why, said };
+        let unheard = |error: std::io::Error| failed(error.to_string(), String::new());
+        let mut said = Vec::new();
         let status = if let Some(kept) = &self.quiet {
-            let output = command.output().await.map_err(failed)?;
+            let output = command.output().await.map_err(unheard)?;
             if !output.status.success() {
-                let said = [output.stdout, output.stderr].concat();
+                said = [output.stdout, output.stderr].concat();
                 let _ = std::io::stderr().lock().write_all(&said);
                 let kept = OpenOptions::new().append(true).open(kept);
                 let _ = kept.and_then(|mut kept| kept.write_all(&said));
             }
             output.status
         } else {
-            command.status().await.map_err(failed)?
+            command.status().await.map_err(unheard)?
         };
         if status.success() {
             Ok(())
         } else {
-            Err(BuildFailure(status.to_string()))
+            let said = String::from_utf8_lossy(&said).into_owned();
+            Err(failed(status.to_string(), said))
         }
     }
 }
@@ -121,7 +124,8 @@ mod tests {
             .unwrap();
         let pnpm = Pnpm::new(program).quiet(kept.clone());
         pnpm.install(&folder).await.unwrap();
-        pnpm.build(&folder).await.unwrap_err();
+        let failure = pnpm.build(&folder).await.unwrap_err();
+        assert_eq!(failure.said, "said exec\n");
         let text = std::fs::read_to_string(&kept).unwrap();
         assert_eq!(text, "Deploying...\nsaid exec\n");
         std::fs::remove_dir_all(folder).unwrap();
@@ -135,7 +139,8 @@ mod tests {
         assert!(pnpm.available().await);
         pnpm.install(&folder).await.unwrap();
         let failure = pnpm.build(&folder).await.unwrap_err();
-        assert!(failure.0.contains('1'), "{failure}");
+        assert!(failure.why.contains('1'), "{failure}");
+        assert_eq!(failure.said, "", "it was shown as it ran");
         let calls = std::fs::read_to_string(folder.join("calls")).unwrap();
         let name = folder.file_name().unwrap().to_string_lossy();
         assert!(calls.starts_with("--version in "), "{calls}");

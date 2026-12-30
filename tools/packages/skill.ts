@@ -20,7 +20,7 @@ const FIELDS: Record<string, number> = {
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** The guide's pages, as `aikuora docs <page>` names them. */
-const PAGES = ["start", "run", "project", "agents", "app"];
+const PAGES = ["start", "run", "application", "project", "agents", "app"];
 const PAGE = /\baikuora docs ([\w-]+)/g;
 
 const FENCE = /^\s*(?:```+|~~~+)\s*([\w-]*)/;

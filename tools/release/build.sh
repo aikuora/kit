@@ -5,7 +5,8 @@
 #   build.sh version          prints the version of the crate `cli`, which every file carries
 #   build.sh binary <target>  builds the program for one Rust target and packs it with its checksum
 #   build.sh installer        writes the shell installer, which holds the checksum of every archive
-#                             `binary` left here, whichever machine built it, and sha256.sum
+#                             `binary` left here, whichever machine built it, and sha256.sum, beside
+#                             the schema of `aikuora dev --stdio`
 set -eu
 cd "$(dirname "$0")/../.."
 built=target/distrib
@@ -43,6 +44,7 @@ case "${1:-}" in
     cp "$manifests"/*-dist-manifest.json "$built"
     build --artifacts=global
     rm "$manifests/part" "$built"/*-dist-manifest.json
+    cp contracts/command.schema.json "$built"
     ;;
   *)
     echo "usage: build.sh version|binary <target>|installer" >&2

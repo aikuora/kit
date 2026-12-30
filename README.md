@@ -29,12 +29,13 @@ repository's root and works as written in a clean clone.
 | Run the tests of the notes example's test system | `moon run repo:notes-system-test` |
 | Run the tests of the engine's script | `moon run repo:engine-test` |
 | Run the tests of the scripts that install the newest `aikuora` | `moon run repo:release-test` |
-| Run the tests of the Node checks in `tools/packages` and of `tools/guide` | `moon run repo:packages-test` |
+| Run the tests of the Node checks in `tools/packages`, of `tools/guide` and of `tools/application` | `moon run repo:packages-test` |
 | Follow the guide's pages on the engine, in Docker, as written | `moon run repo:guide` |
 | Build `@aikuora/ui` into `packages/ui/dist`, what npm receives | `moon run ui:build` |
 | Run the tests of `@aikuora/ui`, of `@aikuora/sites` and of the documentation, in Chromium | `moon run ui:test sites:test ui-docs:test` |
 | Serve the documentation of `@aikuora/ui` while you edit it | `moon run ui-docs:dev` |
 | Build the documentation into a static site, to serve under `/ui/` | `moon run ui-docs:build` |
+| Write `contracts/command.schema.json` again from the code | `moon run repo:command-schema` |
 | Check that the copies in `contracts/engine` equal the engine's contracts | `moon run repo:contracts` |
 | Start the engine on this machine, and print how to sign in to it | `moon run engine:up` |
 | Print the host ports of the engine's services | `moon run engine:ports` |
@@ -76,10 +77,12 @@ Besides its configuration, the repository holds:
 | `skills/aikuora` | The skill that teaches a coding agent to build on Aikuora: how to work, and which page of the guide to read. It follows the [Agent Skills format](https://agentskills.io/specification), so any agent that supports it can use it |
 | `tools/packages` | The checks of the packages in `packages/` and of the skill, run by Node: `licenses`, `colors`, `brand`, `drawing`, `pack` and `skill` ([docs/checks.md](docs/checks.md)) |
 | `tools/guide` | `follow.ts`, which does what the guide's pages say, as written, on the engine, with the command and the packages of the same commit ([docs/checks.md](docs/checks.md)) |
-| `tools/schema` | What the contract tests share: checking a value against a schema of `contracts/engine` |
+| `tools/schema` | What the contract tests share: checking a value against a schema of `contracts` |
 | `tools/keys` | The engine's maker of an installation's authority and certificates, which `link`'s TLS tests make throwaway ones with ([README](tools/keys/README.md)) |
 | `tools/engine` | `engine.sh`, which clones the engine at its pinned commit, runs its local run and compares the contract copies with it |
 | `tools/release` | `build.sh`, which builds the released `aikuora` and its installer with cargo-dist, as `dist-workspace.toml` says; `try.sh`, which installs them into a throwaway home; and `install.sh` and `agents.sh`, which install the newest release, the second with the skill ([docs/releases.md](docs/releases.md#the-command-line)) |
+| `tools/application` | `main.ts`, an example of a program that runs `aikuora dev` in place of a terminal ([its page of the guide](cli/docs/application.md)) |
+| `contracts/command.schema.json` | The JSON Schema of what `aikuora dev --stdio` and the program that runs it say to each other, made from [`cli`'s types](cli/README.md#contracts) |
 | `contracts/engine` | Byte-for-byte copies of the engine's platform, deploy and operation APIs, its project format, its governance API, its events, its sealed credential format, its tool interface and the Compose file that runs it from images, at the pinned commit, with `images.json`, the images its release published |
 
 ## Documentation

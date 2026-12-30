@@ -5,7 +5,8 @@ mod bold;
 
 use std::fmt::Write;
 
-use serde::Deserialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use bold::unmarked;
@@ -17,50 +18,47 @@ pub struct Kept {
     pub event: Event,
 }
 
-/// The platform API's `SessionEventKind`.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+/// The platform API's `SessionEventKind`: one thing that happened in a session.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
-    Message {
-        text: String,
-    },
-    Answer {
-        text: String,
-        finish: String,
-    },
-    AttemptDropped {
-        session_step: String,
-    },
+    /// What the person wrote.
+    Message { text: String },
+    /// A whole answer of the model, and why it ended.
+    Answer { text: String, finish: String },
+    /// The model is asked again, since this attempt was lost.
+    AttemptDropped { session_step: String },
+    /// A tool the model chose, with its whole input.
     ToolCall {
+        #[serde(default)]
+        #[schemars(required)]
+        tool_call_id: String,
         tool: String,
         input: Value,
     },
+    /// A write waits for this approval, shown in this tree.
     ToolWaiting {
+        #[serde(default)]
+        #[schemars(required)]
+        tool_call_id: String,
         approval_id: String,
         tree: Tree,
     },
-    ToolResult {
-        state: String,
-        #[serde(default)]
-        output: Option<Value>,
-        #[serde(default)]
-        error: Option<Failure>,
-    },
+    /// What the tool gave the model: its output, or its error.
+    ToolResult(Ended),
     /// A script the model wrote, whole, in place of a tool call.
     Script {
+        #[serde(default)]
+        #[schemars(required)]
+        tool_call_id: String,
         text: String,
     },
     /// How a script ended, in place of a tool's result.
-    ScriptEnded {
-        state: String,
-        #[serde(default)]
-        output: Option<Value>,
-        #[serde(default)]
-        error: Option<Failure>,
-    },
+    ScriptEnded(Ended),
+    /// The turn ended, for this reason, with the provider's code when it failed for one.
     TurnEnded {
         reason: String,
-        #[serde(default)]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         code: Option<String>,
     },
     /// An event this version of `aikuora` does not know.
@@ -68,44 +66,80 @@ pub enum Event {
     Unknown,
 }
 
+/// How a tool's or a script's run ended, with its output or its error.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Ended {
+    #[serde(default)]
+    #[schemars(required)]
+    pub tool_call_id: String,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<Failure>,
+}
+
 /// Why a tool's or a script's run failed: its code, and what the platform kept of it.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Failure {
     pub code: String,
     pub parameters: Value,
 }
 
 /// The interface tree an approval is shown in.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct Tree {
+    #[serde(default)]
+    #[schemars(required)]
+    pub id: String,
     pub version: u32,
     pub root: Node,
 }
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+/// A part of an interface tree.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Node {
+    /// The call that waits, with what it sends in its children.
     Effect {
+        #[serde(default)]
+        #[schemars(required)]
+        id: String,
+        #[serde(default)]
+        #[schemars(required)]
+        tool: String,
         connector: String,
         host: String,
         method: String,
         path: String,
+        /// Whether it changes something outside, rather than only reading.
         #[serde(default)]
+        #[schemars(required)]
+        write: bool,
+        #[serde(default)]
+        #[schemars(required)]
         children: Vec<Node>,
     },
+    /// A value the call sends, and where it travels.
     Fact {
+        #[serde(default)]
+        #[schemars(required)]
+        id: String,
         name: String,
         #[serde(rename = "in")]
         travels: String,
         value: Value,
     },
+    /// Words shown with it.
     Text {
+        #[serde(default)]
+        #[schemars(required)]
+        id: String,
         text: String,
     },
-    Action {
-        action: String,
-        id: String,
-    },
+    /// What a person may answer, `approve` or `reject`.
+    Action { action: String, id: String },
+    /// A part this version of `aikuora` does not know.
     #[serde(other)]
     Unknown,
 }
@@ -143,6 +177,7 @@ impl Tree {
             method,
             path,
             children,
+            ..
         } = &self.root
         else {
             return None;
@@ -176,6 +211,7 @@ fn call(method: &str, path: &str, children: &[Node]) -> String {
             name,
             travels,
             value,
+            ..
         } = node
         else {
             continue;
@@ -230,19 +266,11 @@ pub fn shown(event: &Event) -> String {
         Event::AttemptDropped { session_step } => {
             format!("model: attempt {session_step} was dropped; asking again\n")
         }
-        Event::ToolCall { tool, input } => format!("tool: {tool} {input}\n"),
+        Event::ToolCall { tool, input, .. } => format!("tool: {tool} {input}\n"),
         Event::ToolWaiting { tree, .. } => waiting(tree),
-        Event::ToolResult {
-            state,
-            output,
-            error,
-        } => result("tool", state, output.as_ref(), error.as_ref()),
-        Event::Script { text } => format!("script:\n       {}\n", set_in(text)),
-        Event::ScriptEnded {
-            state,
-            output,
-            error,
-        } => result("script", state, output.as_ref(), error.as_ref()),
+        Event::ToolResult(ended) => result("tool", ended),
+        Event::Script { text, .. } => format!("script:\n       {}\n", set_in(text)),
+        Event::ScriptEnded(ended) => result("script", ended),
         Event::TurnEnded { reason, code } => turn_ended(reason, code.as_deref()),
         Event::Unknown => "an event this version of aikuora cannot show; update aikuora\n".into(),
     }
@@ -273,7 +301,7 @@ fn waiting(tree: &Tree) -> String {
     let mut text = format!("waits: {} (host {})\n", effect.call, effect.host);
     if let Node::Effect { children, .. } = &tree.root {
         for node in children {
-            if let Node::Text { text: words } = node {
+            if let Node::Text { text: words, .. } = node {
                 let _ = writeln!(text, "       {}", set_in(words));
             }
         }
@@ -282,8 +310,9 @@ fn waiting(tree: &Tree) -> String {
 }
 
 /// How `what`, a tool or a script, ended.
-fn result(what: &str, state: &str, output: Option<&Value>, error: Option<&Failure>) -> String {
-    match (output, error) {
+fn result(what: &str, ended: &Ended) -> String {
+    let state = &ended.state;
+    match (&ended.output, &ended.error) {
         (_, Some(failure)) if is_empty(&failure.parameters) => {
             format!("{what} {state}: {}\n", failure.code)
         }

@@ -247,7 +247,10 @@ async fn nothing_is_built_without_a_project_or_pnpm() {
 async fn a_failed_install_stops_with_one_line_of_context() {
     let journal = Journal::default();
     let mut ports = ports(&journal, project_files(Some("bundle")), vec![State::Active]);
-    ports.builder.install = Err(BuildFailure("exit status: 1".to_owned()));
+    ports.builder.install = Err(BuildFailure {
+        why: "exit status: 1".to_owned(),
+        said: String::new(),
+    });
     let error = run(&ports, None).await.unwrap_err();
     assert!(
         error

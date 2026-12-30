@@ -7,8 +7,9 @@ use serde_json::{Value, json};
 use crate::deploy::Change;
 
 mod asking;
+mod words;
 
-pub use asking::{Asking, Grant, Tool};
+pub use asking::{Asking, Grant, Tool, Wants};
 
 /// The governance API's `WaitingChanges`: what the newest version may do once approved.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/aikuora/kit/compare/client-v0.1.2...client-v0.2.0) (2026-12-30)
+
+
+### Features
+
+* let an agent write scripts that call its tools ([#49](https://github.com/aikuora/kit/issues/49)) ([74d4eb9](https://github.com/aikuora/kit/commit/74d4eb92b33b4cc2d6e5869b66dc75926b1f662e))
+
 ## [0.1.2](https://github.com/aikuora/kit/compare/client-v0.1.1...client-v0.1.2) (2026-12-26)
 
 

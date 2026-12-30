@@ -44,7 +44,7 @@ it, on macOS and Linux. Show it to the user before you run it:
 <!-- x-release-please-start-version -->
 
 ```sh
-curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v0.3.0/aikuora-installer.sh | sh
+curl --proto '=https' --tlsv1.2 -LsSf https://github.com/aikuora/kit/releases/download/cli-v0.4.0/aikuora-installer.sh | sh
 ```
 
 <!-- x-release-please-end -->

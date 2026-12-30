@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { BASE, serve } from "./serve.ts";
 import type { Served } from "./serve.ts";
+import { visit } from "./visit.ts";
 
 const DOCS = join(import.meta.dirname, "..");
 const SCREENS = [
@@ -46,9 +47,7 @@ async function open(
   viewport: { width: number; height: number } = WIDTHS[0],
 ): Promise<Page> {
   const page = await (await browser.newContext({ viewport })).newPage();
-  await page.goto(`${served.origin}${BASE}${path}`, { waitUntil: "networkidle" });
-  // A color a scan reads must have arrived, so none is read in the middle of a transition.
-  await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
+  await visit(page, `${served.origin}${BASE}${path}`);
   return page;
 }
 
@@ -76,8 +75,9 @@ describe("the screens of an account", () => {
     it.each(LOOKS)("has no violation axe finds in $theme, $mode", async ({ theme, mode }) => {
       const page = await open(`screens/${name}/?theme=${theme}&mode=${mode}`);
       const drawn = page.locator("body [data-ui-theme]").first();
-      await expect.poll(() => drawn.getAttribute("data-ui-mode")).toBe(mode);
-      expect(await drawn.getAttribute("data-ui-theme")).toBe(theme);
+      // Both at once: a look that keeps the mode the page is served in says nothing by its mode.
+      const look = () => drawn.evaluate(({ dataset }) => [dataset["uiTheme"], dataset["uiMode"]]);
+      await expect.poll(look).toEqual([theme, mode]);
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
       await page.close();

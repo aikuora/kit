@@ -22,7 +22,7 @@ Put the app in `apps/web/`, next to `aikuora/`. It needs a `package.json` with a
     "dev": "node server.ts"
   },
   "dependencies": {
-    "@aikuora/client": "^0.1.0",
+    "@aikuora/client": "^0",
     "oauth4webapi": "3.8.9"
   },
   "engines": {
@@ -244,7 +244,11 @@ export class Person {
       case "tool_waiting":
         this.waiting = { approval: event.approval_id, tree: event.tree };
         return true;
+      case "script":
+        this.lines.push(`The agent wrote a script:\n${event.text}`);
+        return false;
       case "tool_result":
+      case "script_ended":
         if (event.state === "failed") this.lines.push(`Not done: ${event.error?.code}`);
         return false;
       case "turn_ended":
@@ -274,6 +278,9 @@ export class Person {
 - **`sessions.open`** starts a conversation with an agent, by its name in your project.
 - **`send`** sends a message. **`stream`** gives what happens next, one event at a time.
 - **`tool_waiting`** is the event of a write that waits. Its `tree` says exactly what will be sent.
+- **`script`** is the event of a script the agent wrote, with its `text`. The person may read it.
+  `script_ended` says how it ended, as `tool_result` does for a tool. Only an agent with `scripts` writes
+  one.
 - **`approvals.answer`** sends the person's answer. It names the button and the version they saw.
 - **`approvals.read`** says how a write stands. The app asks when an answer is refused.
 
@@ -338,9 +345,14 @@ ${draw(tree.root)}</form>`;
 const MESSAGE = `<form method="post" action="/say">
 <label>Message <input name="text" required></label> <button>Send</button></form>`;
 
+/** One line of the conversation. A text of many lines, such as a script, keeps them. */
+function drawLine(line: string): string {
+  return line.includes("\n") ? `<pre>${safe(line)}</pre>` : `<p>${safe(line)}</p>`;
+}
+
 function page(person: Person | undefined): string {
   if (person === undefined) return `<a href="/sign-in">Sign in</a>`;
-  const lines = person.lines.map((line) => `<p>${safe(line)}</p>`).join("");
+  const lines = person.lines.map(drawLine).join("");
   return lines + (person.waiting === undefined ? MESSAGE : drawWaiting(person.waiting));
 }
 

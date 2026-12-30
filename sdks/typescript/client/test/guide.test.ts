@@ -29,7 +29,7 @@ import {
   typeErrors,
   wordsOf,
 } from "../../sdk/test/guide.ts";
-import { APPROVAL, SETTINGS, standInPlatform, standInProvider } from "./app.ts";
+import { APPROVAL, SCRIPT, SETTINGS, standInPlatform, standInProvider } from "./app.ts";
 import { PROJECT, closePlatforms } from "./platform.ts";
 import { addNote } from "./trees.ts";
 
@@ -140,9 +140,9 @@ function browser(address: string) {
 }
 
 /** A person signed in to the app, who asked for an event. */
-async function asked(lifetime?: number) {
+async function asked(lifetime?: number, scripts?: boolean) {
   const provider = await standInProvider(lifetime);
-  const platform = await standInPlatform(lifetime);
+  const platform = await standInPlatform(lifetime, scripts);
   const settings = { AIKUORA_ISSUER: provider.issuer, AIKUORA_PLATFORM: platform.address };
   const { visit, send } = browser(await started(settings));
   expect(await (await visit("/")).text()).toContain("Sign in");
@@ -179,6 +179,16 @@ describe("the examples", () => {
     const { platform, send } = await asked();
     const ended = await (await send("/answer", answer("reject"))).text();
     expect(platform.answers).toEqual([{ node: "reject", tree_version: 3 }]);
+    expect(ended).toContain("Not done: rejected");
+  });
+
+  test("the app shows the script that asks for a write, and says when it was not done", async () => {
+    const { send, waiting } = await asked(undefined, true);
+    const [first = "", second = ""] = SCRIPT.replace(/[<>"]/g, (character) => {
+      return `&#${character.charCodeAt(0)};`;
+    }).split("\n");
+    expect(waiting).toContain(`<pre>The agent wrote a script:\n${first}\n${second}</pre>`);
+    const ended = await (await send("/answer", answer("reject"))).text();
     expect(ended).toContain("Not done: rejected");
   });
 

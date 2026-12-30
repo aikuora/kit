@@ -42,8 +42,9 @@ Responses API); its address is the kind's own or the operator's, and a project a
 through a governance client. **model** takes a name, its provider as the declared object, its `id` at the provider,
 and optionally `reasoning` (`low`, `medium` or `high`) and `output`, the most tokens per call
 (8,192 when left out). **agent** takes a name, a description, its instructions, its model and the
-tools it offers, each as the declared object, so a reference to anything undeclared, or to a name,
-does not type-check. **project** lists the tools and the agents; a connector is deployed when a
+tools it offers, each as the declared object, and optionally `scripts`, whether its model may write
+Python scripts that call those tools (it may not when left out), so a reference to anything
+undeclared, or to a name, does not type-check. **project** lists the tools and the agents; a connector is deployed when a
 listed tool uses it, a model when a listed agent runs on it, and a provider when such a model runs
 on it. The manifest writes each tool's input as JSON Schema (Draft 2020-12), with `toJSONSchema`
 from `zod/mini`, as the model writes it, so a field with a default may be left out; it refuses two
@@ -78,8 +79,8 @@ interface, `contracts/engine/tool.wit`; they are owned by `conductor` and `sandb
 
 `moon run repo:sdk-test` runs Vitest on the manifest (the project format's own example), agents
 (models and providers found once through them, tools' inputs as JSON Schema, two declarations with
-one name, written for the platform to refuse or refused, an agent offering a tool the project does
-not list), dispatch (input checks, endpoints a tool does not list, a call's failure), the
+one name, written for the platform to refuse or refused, `scripts` only when an
+agent says it, an agent offering a tool the project does not list), dispatch (input checks, endpoints a tool does not list, a call's failure), the
 environment check, a real build of the fixture projects in `test/fixtures`, the package's
 entries and peers (`.`, `/runtime` and `/vite`, with Vite and zod) and the pages it ships, and the
 guide in `docs/` (`test/guide.test.ts`). The guide's blocks of code are complete files, and the only

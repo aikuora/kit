@@ -106,7 +106,8 @@ async function guide(desk: Desk): Promise<void> {
     await again.until("[y/N] ", ANSWERED_MS);
     again.type("y");
     await again.until("Approved: version", ANSWERED_MS);
-    const typed = /`(\/add_event (\{.*?\}))`/.exec(own("sdks/typescript/sdk/docs/agents.md"));
+    const agents = own("sdks/typescript/sdk/docs/agents.md");
+    const typed = /`(\/add_event (\{.*?\}))`/.exec(agents);
     const [, message = "", event = "{}"] = typed ?? [];
     again.type(message);
     await again.until("Approve this call? [y/N] ", ANSWERED_MS);
@@ -114,6 +115,9 @@ async function guide(desk: Desk): Promise<void> {
     await again.until("turn ended: answered", ANSWERED_MS);
     const second: unknown = JSON.parse(event);
     expectWrites(await desk.received(cwd), [second]);
+    // The page's own transcript, once its agent may write scripts: it counts the event just added.
+    const [, script = ""] = /^```text\n(> \/run_script [\s\S]*?)^```$/m.exec(agents) ?? [];
+    await follow(again, script);
     process.stdout.write("project and agents: followed\n");
 
     const third = { title: "Review", day: "Monday" };

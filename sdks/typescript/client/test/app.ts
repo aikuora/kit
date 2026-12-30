@@ -90,11 +90,18 @@ export async function standInProvider(
   return provider;
 }
 
-/** What the platform kept of the session: a write that waits and, once it `ended`, what followed. */
-function eventsOf(ended: string | undefined): Record<string, unknown>[] {
+/** The script that asks for the write, when one does. */
+export const SCRIPT = 'day = "<b>Friday</b>"\nadd_note(text=day)';
+
+/**
+ * What the platform kept of the session: a write that waits, asked for by a tool call or by a script,
+ * and, once it `ended`, what followed.
+ */
+function eventsOf(ended: string | undefined, scripts: boolean): Record<string, unknown>[] {
   const call = { tool_call_id: "t1/a1/c1" };
   const before = [
     { type: "message", id: SESSION, text: "Add the demo" },
+    ...(scripts ? [{ type: "script", ...call, text: SCRIPT }] : []),
     { type: "tool_waiting", ...call, approval_id: APPROVAL, tree: addNote(TEXT) },
   ];
   if (ended === undefined) return before;
@@ -105,7 +112,7 @@ function eventsOf(ended: string | undefined): Record<string, unknown>[] {
   const text = approved ? "Added <b>it</b>." : "I did not add it.";
   return [
     ...before,
-    { type: "tool_result", ...call, ...result },
+    { type: scripts ? "script_ended" : "tool_result", ...call, ...result },
     { type: "answer", text, finish: "stop" },
     { type: "turn_ended", reason: "answered" },
   ];
@@ -113,10 +120,12 @@ function eventsOf(ended: string | undefined): Record<string, unknown>[] {
 
 /**
  * The platform of a project whose agent asks for one write, and the answers it was given; its tokens
- * last `lifetime` seconds. Once `expired`, it refuses any answer.
+ * last `lifetime` seconds, and with `scripts` it asks from a script. Once `expired`, it refuses any
+ * answer.
  */
 export async function standInPlatform(
   lifetime = HOUR,
+  scripts = false,
 ): Promise<{ address: string; answers: unknown[]; expired: boolean }> {
   const stood = { address: "", answers: [] as unknown[], expired: false };
   const project = `/v1/projects/${PROJECT}`;
@@ -159,7 +168,9 @@ export async function standInPlatform(
   const stream: Route = (response, _, { headers }) => {
     streaming(response);
     const seen = Number(headers["last-event-id"]);
-    eventsOf(ended).forEach((event, at) => at >= seen && response.write(kept(at + 1, event)));
+    eventsOf(ended, scripts).forEach(
+      (event, at) => at >= seen && response.write(kept(at + 1, event)),
+    );
   };
   stood.address = await platform((request, response, text) => {
     const { url = "", headers } = request;

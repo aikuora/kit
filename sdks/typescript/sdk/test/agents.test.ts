@@ -101,6 +101,20 @@ describe("manifestOf with agents", () => {
     );
   });
 
+  test("writes whether an agent may write scripts only when it says so", () => {
+    const fields = { ...assistantFields("counter"), model: standard, tools: [addNote] };
+    const agents = [
+      agent(fields),
+      ...[true, false].map((scripts) => agent({ ...fields, scripts })),
+    ];
+    const written = manifestOf(project({ tools: [addNote], agents })).agents ?? [];
+    expect(written.map((each) => ("scripts" in each ? each.scripts : "absent"))).toEqual([
+      "absent",
+      true,
+      false,
+    ]);
+  });
+
   test("reads an agent's fields only when the manifest is asked for", () => {
     let reads = 0;
     const counted = agent({
@@ -131,6 +145,8 @@ describe("manifestOf with agents", () => {
     agent({ ...assistantFields("direct"), model: anthropic, tools: [addNote] });
     // @ts-expect-error -- a tool is referred to by its declared object, never by its name.
     agent({ ...assistantFields("named"), model: standard, tools: ["add_note"] });
+    // @ts-expect-error -- an agent may write scripts or not, and nothing else is said of it.
+    agent({ ...assistantFields("named"), model: standard, tools: [addNote], scripts: "python" });
     // @ts-expect-error -- a reasoning other than low, medium or high.
     model({ name: "extreme", provider: anthropic, id: "x", reasoning: "extreme" });
     expect(true).toBe(true);

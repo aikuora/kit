@@ -95,6 +95,58 @@ export const careful = model({
 - **`reasoning`** is how much the model thinks before it answers: `low`, `medium` or `high`.
 - **`output`** is the most tokens it may write in one answer. It is 8,192 if you leave it out.
 
+## Let it count many rows
+
+A model counts badly, and reads every row you give it. With **`scripts: true`** it writes a small Python
+script instead. The script calls the agent's tools, counts, and gives the model only the result.
+
+```ts
+// agents/planner.ts
+import { agent, model, provider } from "@aikuora/sdk";
+
+import { addEvent } from "../tools/add-event.ts";
+import { listEvents } from "../tools/list-events.ts";
+
+const anthropic = provider({ name: "anthropic", kind: "anthropic" });
+
+const standard = model({ name: "standard", provider: anthropic, id: "claude-sonnet-5-6" });
+
+export const planner = agent({
+  name: "planner",
+  description: "Keeps the team's calendar",
+  instructions: `You keep the team's calendar.
+Look at the events before you add one, so none is added twice.
+Adding an event waits for a person. If they reject it, say so and stop.
+To count events or compare them, write a script.`,
+  model: standard,
+  tools: [addEvent, listEvents],
+  scripts: true,
+});
+```
+
+The model decides when to write one. The test model writes none by itself, so you write it:
+
+```text
+> /run_script {"script": "len(list_events()['events'])"}
+script:
+       len(list_events()['events'])
+script succeeded: {"printed":"","value":1}
+agent: {"printed":"","value":1}
+turn ended: answered
+```
+
+- **Each tool is a function,** with the same name. The last line of the script is its result.
+- **A script can do no more than the agent.** It has no files, no network and no other tools.
+- **A write still waits for a person.** The script stops there, and goes on after the approval. If the
+  person rejects it, the script ends.
+- **A script is never hidden.** The person who asked can read it. `aikuora trace` shows which tools it
+  called.
+
+Use it when there are rows to add up or to compare. For a few rows and one call, a script costs more
+than it saves.
+
+## One provider for two agents
+
 If two agents use one provider, declare it once, in a file of its own, and import it in both. Two
 providers with one name are refused.
 
@@ -109,11 +161,13 @@ providers with one name are refused.
 | `description` of an agent | 1,024 characters, and never empty |
 | `instructions` of an agent | 32 KiB, and never empty |
 | `output` of a model | 65,536 tokens |
+| A script | 64 KiB of text, 200 calls, 60 seconds of its own, 256 MB of memory |
+| What a script gives back, with what it prints | 32 KiB |
 
 ## When something fails
 
-The first two stop the deploy. `not_offered` goes back to the model. The others end the agent's
-turn. `…` stands for a name of yours.
+The first two stop the deploy. `script_failed`, `diverged` and `not_offered` go back to the model. The
+others end the agent's turn. `…` stands for a name of yours.
 
 | What you read | What to do |
 |---|---|
@@ -127,6 +181,8 @@ turn. `…` stands for a name of yours.
 | `output_limit` | The answer was cut. Raise `output` |
 | `too_many_answers` | The model went on calling tools, 16 answers in a row. Say in `instructions` when to stop |
 | `too_many_tool_calls` | One answer asked for more than 16 calls, so none ran. Ask in `instructions` for fewer at a time |
+| `script_failed` | The script has a mistake, or passed a limit. The model reads why, and can write another |
+| `diverged` | The script did something else after an approval than before it. Ask again |
 | `not_offered` | The model asked for a tool this agent does not have. Add it to the agent's `tools` |
 
 ## Every other name for agents

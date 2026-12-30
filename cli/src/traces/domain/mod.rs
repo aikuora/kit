@@ -67,6 +67,15 @@ pub struct TraceProvider {
     pub kind: String,
 }
 
+/// The operation API's `ScriptCall`: a tool a script called, without its content.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ScriptCall {
+    pub tool: String,
+    pub state: String,
+    pub start: String,
+    pub duration_ms: Option<i64>,
+}
+
 /// The operation API's `TraceStep`: a model step or a tool call, without its content.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct TraceStep {
@@ -82,6 +91,9 @@ pub struct TraceStep {
     pub tool: Option<String>,
     pub run_state: Option<String>,
     pub error_code: Option<String>,
+    /// What a script called, in its order; an engine older than scripts does not say it.
+    #[serde(default)]
+    pub calls: Option<Vec<ScriptCall>>,
 }
 
 /// The operation API's `TurnTrace`.
@@ -153,11 +165,14 @@ fn tokens(counted: &BTreeMap<String, i64>) -> String {
     format!("tokens {}", each.join(", "))
 }
 
+/// How long something took, or that it goes on.
+fn lasted(duration_ms: Option<i64>) -> String {
+    duration_ms.map_or_else(|| "not ended".to_owned(), |ms| format!("{ms} ms"))
+}
+
 /// One step's line: its session step, kind, state and timing, then what it asked or ran.
 fn step_line(step: &TraceStep) -> String {
-    let duration = step
-        .duration_ms
-        .map_or_else(|| "not ended".to_owned(), |ms| format!("{ms} ms"));
+    let duration = lasted(step.duration_ms);
     let mut parts = vec![format!(
         "{} {} {}, started {}, {duration}",
         step.session_step, step.kind, step.state, step.start
@@ -185,8 +200,17 @@ fn step_line(step: &TraceStep) -> String {
     parts.join("; ")
 }
 
+/// The line of a tool a script called, below the script's own.
+fn call_line(call: &ScriptCall) -> String {
+    let duration = lasted(call.duration_ms);
+    let ScriptCall {
+        tool, state, start, ..
+    } = call;
+    format!("called {tool}: {state}, started {start}, {duration}")
+}
+
 /// What `aikuora trace` prints: the session, then each turn's steps in the order the turn took
-/// them.
+/// them, a script's calls below it.
 pub fn traced(trace: &SessionTrace) -> String {
     let session = &trace.session;
     let mut text = format!(
@@ -203,6 +227,9 @@ pub fn traced(trace: &SessionTrace) -> String {
         }
         for step in &turn.steps {
             let _ = writeln!(text, "  {}", step_line(step));
+            for call in step.calls.iter().flatten() {
+                let _ = writeln!(text, "    {}", call_line(call));
+            }
         }
     }
     text

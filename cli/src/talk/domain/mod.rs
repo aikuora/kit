@@ -46,6 +46,18 @@ pub enum Event {
         #[serde(default)]
         error: Option<Failure>,
     },
+    /// A script the model wrote, whole, in place of a tool call.
+    Script {
+        text: String,
+    },
+    /// How a script ended, in place of a tool's result.
+    ScriptEnded {
+        state: String,
+        #[serde(default)]
+        output: Option<Value>,
+        #[serde(default)]
+        error: Option<Failure>,
+    },
     TurnEnded {
         reason: String,
         #[serde(default)]
@@ -56,7 +68,7 @@ pub enum Event {
     Unknown,
 }
 
-/// Why a tool's run failed: its code, and what the platform kept of it.
+/// Why a tool's or a script's run failed: its code, and what the platform kept of it.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Failure {
     pub code: String,
@@ -224,12 +236,23 @@ pub fn shown(event: &Event) -> String {
             state,
             output,
             error,
-        } => result(state, output.as_ref(), error.as_ref()),
-        Event::TurnEnded { reason, code } => match code {
-            Some(code) => format!("turn ended: {reason}, {code}\n"),
-            None => format!("turn ended: {reason}\n"),
-        },
+        } => result("tool", state, output.as_ref(), error.as_ref()),
+        Event::Script { text } => format!("script:\n       {}\n", set_in(text)),
+        Event::ScriptEnded {
+            state,
+            output,
+            error,
+        } => result("script", state, output.as_ref(), error.as_ref()),
+        Event::TurnEnded { reason, code } => turn_ended(reason, code.as_deref()),
         Event::Unknown => "an event this version of aikuora cannot show; update aikuora\n".into(),
+    }
+}
+
+/// Why a turn ended, with the provider's code when it failed for one.
+fn turn_ended(reason: &str, code: Option<&str>) -> String {
+    match code {
+        Some(code) => format!("turn ended: {reason}, {code}\n"),
+        None => format!("turn ended: {reason}\n"),
     }
 }
 
@@ -258,16 +281,17 @@ fn waiting(tree: &Tree) -> String {
     text
 }
 
-fn result(state: &str, output: Option<&Value>, error: Option<&Failure>) -> String {
+/// How `what`, a tool or a script, ended.
+fn result(what: &str, state: &str, output: Option<&Value>, error: Option<&Failure>) -> String {
     match (output, error) {
         (_, Some(failure)) if is_empty(&failure.parameters) => {
-            format!("tool {state}: {}\n", failure.code)
+            format!("{what} {state}: {}\n", failure.code)
         }
         (_, Some(failure)) => {
-            format!("tool {state}: {} {}\n", failure.code, failure.parameters)
+            format!("{what} {state}: {} {}\n", failure.code, failure.parameters)
         }
-        (Some(output), None) => format!("tool {state}: {output}\n"),
-        (None, None) => format!("tool {state}\n"),
+        (Some(output), None) => format!("{what} {state}: {output}\n"),
+        (None, None) => format!("{what} {state}\n"),
     }
 }
 

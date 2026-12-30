@@ -26,7 +26,7 @@ the packages the project has installed.
 | `aikuora dev`, `aikuora apps add`, `aikuora keys set` | Run the project on this machine, let an app of the developer's talk to it, and set a real key: [`run`](docs/run.md) describes them, and **dev** below how they work |
 | `aikuora docs [<page>]` | Lists the guide's pages, each with the version it belongs to, or prints one, with no network and no account |
 | `aikuora sessions [--limit <count>]` | Lists the project's newest agent sessions, newest first, 20 or `--limit` (1 to 100): each one's id, agent, state and when it was opened |
-| `aikuora trace <session>` | Shows the session's trace: each turn's model steps and tool calls with their session step, kind, state, start, duration, provider name and kind, model, tokens by kind, finish reason, tool, run state and error code, never a prompt, an answer or a tool's input or output |
+| `aikuora trace <session>` | Shows the session's trace: each turn's model steps and tool calls with their session step, kind, state, start, duration, provider name and kind, model, tokens by kind, finish reason, tool, run state and error code, and below a script each tool it called with its state, start and duration, never a prompt, an answer or a tool's input or output |
 
 `--platform <address>` picks another platform than the one `aikuora login` chose, and
 `--project <id>` of `aikuora deploy`, `aikuora sessions` and `aikuora trace` another project than
@@ -142,7 +142,8 @@ session yet. `aikuora trace` refuses a session id that is not a UUID before aski
 session, and under each turn one line per step: its session step, kind, state, start and duration
 (`not ended` without one), then only what the step has: the provider with its kind, the model, the
 tokens by kind (input, output, cache read, cache write and reasoning first, `no tokens` when the
-provider reported none), the finish reason, the tool, its run's state and the error code. The
+provider reported none), the finish reason, the tool, its run's state and the error code. Below a
+script's line comes one for each tool it called, with its state, start and duration. The
 operation API answers no content, so none can be printed. A refusal is the platform's own words, as
 for every command. Interface: `sessions`, `trace`, `listed`, `traced`, `Ports`, `Target`,
 `SessionId`, `MOST_SESSIONS` and the adapter `OperationApi`.

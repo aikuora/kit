@@ -1,9 +1,9 @@
 {
   "name": "starter",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "An agent saves a record in an external system, and each write waits for your approval.",
+  "description": "An agent saves a record, once you approve it, and adds up 500 sales with a script.",
   "main": "index.ts",
   "engines": {
     "node": ">=22.12.0"

@@ -11,6 +11,7 @@ import { examplesOf } from "../../sdks/typescript/sdk/test/guide.ts";
 import { Desk, own } from "./host.ts";
 import type { Received } from "./host.ts";
 import { withPage } from "./page.ts";
+import { QUESTIONS } from "./questions.ts";
 import type { Session } from "./terminal.ts";
 
 /** The first start downloads the engine and installs the project's packages. */
@@ -41,6 +42,13 @@ async function follow(session: Session, transcript: string): Promise<void> {
   }
 }
 
+/** Puts this commit's starter in `cwd`, since `init` copies the one of `main`. */
+function copyStarter(cwd: string): void {
+  for (const folder of ["aikuora", "systems"]) {
+    cpSync(join(root, "examples/starter", folder), join(cwd, folder), { recursive: true });
+  }
+}
+
 /** Does each line of `start` but the one that installs the command, which is the one under test. */
 async function start(desk: Desk): Promise<{ cwd: string; session: Session }> {
   let cwd = desk.folder;
@@ -59,10 +67,7 @@ async function start(desk: Desk): Promise<{ cwd: string; session: Session }> {
         session = desk.terminal(line, cwd);
       } else {
         cwd = desk.shell(line, cwd);
-        // `init` copies the template from `main`; what this commit makes of it is what is tested.
-        if (line === "aikuora init") {
-          cpSync(join(root, "examples/starter/aikuora"), join(cwd, "aikuora"), { recursive: true });
-        }
+        if (line === "aikuora init") copyStarter(cwd);
       }
     }
   }
@@ -88,11 +93,24 @@ function expectWrites(received: Received[], wanted: unknown[]): void {
   }
 }
 
+/** Asks each question over the starter's sales with a script typed for the model, and fails on an answer
+ * that is not exact. */
+async function count(session: Session): Promise<void> {
+  for (const { script, expected } of QUESTIONS) {
+    session.type(`/run_script ${JSON.stringify({ script })}`);
+    const answer = JSON.stringify({ printed: "", value: expected });
+    await session.until(`script succeeded: ${answer}\n`, ANSWERED_MS);
+    await session.until("turn ended: answered", ANSWERED_MS);
+  }
+}
+
 /** Follows every page, in one project. */
 async function guide(desk: Desk): Promise<void> {
   const { cwd, session } = await start(desk);
   expectWrites(await desk.received(cwd), [{ text: "my first record" }]);
   process.stdout.write("start: followed\n");
+  await count(session);
+  process.stdout.write(`scripts: ${QUESTIONS.length} exact answers\n`);
 
   // The stand-in forgets what it received when it stops. A run stops before its project changes whole, so no save is deployed with half of the files.
   await session.stop();

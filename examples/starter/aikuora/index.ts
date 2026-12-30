@@ -3,6 +3,7 @@
 import { project } from "@aikuora/sdk";
 
 import { assistant } from "./agents/assistant.ts";
+import { listSales } from "./tools/list-sales.ts";
 import { save } from "./tools/save.ts";
 
-export default project({ tools: [save], agents: [assistant] });
+export default project({ tools: [save, listSales], agents: [assistant] });

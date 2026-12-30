@@ -159,12 +159,12 @@ tasks:
       - 'pnpm-lock.yaml'
     outputs: ['examples/notes/apps/web/dist/**/*']
 
-  # The notes example's test system, with Vitest through Vite+. Its test is in tools/examples, since
+  # The examples' test systems, with Vitest through Vite+. Their tests are in tools/examples, since
   # the system a builder copies depends on nothing but Node.
   notes-system-test:
     command: 'pnpm exec vp test run tools/examples/'
     inputs:
-      - 'examples/notes/systems/notes/**/*'
+      - 'examples/*/systems/**/*'
       - 'tools/examples/**/*'
       - 'vite.config.ts'
       - 'pnpm-lock.yaml'

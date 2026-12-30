@@ -8,7 +8,7 @@ They serve flow 2, deploying a project.
 
 | Example | The feature it shows |
 |---|---|
-| [starter](starter/aikuora) | The first write a person approves, in the terminal: the connector `records`, the tool `save`, which sends one text, and an agent that may use it. The system it writes to, `records.example`, does not exist. Told `save my first record`, the agent asks for `POST /records {"text": "my first record"}`. `aikuora init` copies it when no template is named |
+| [starter](starter/aikuora) | The first write a person approves, in the terminal: the connector `records`, the tool `save`, which sends one text, and an agent that may use it. The system it writes to, `records.example`, does not exist. Told `save my first record`, the agent asks for `POST /records {"text": "my first record"}`. Its agent may also write scripts, over the 500 made-up sales that its tool `list_sales` reads from the test system of the connector `sales`. `aikuora init` copies it when no template is named |
 | [notes](notes/README.md) | An agent that adds and lists notes: its write's text travels as a declared fact, the value an approval shows. Its web app signs an end user in at the project's provider, and its server trades their ID token for a platform token with the app's secret, through `@aikuora/client`, so they talk to the agent as themselves and approve each write it asks for from the exact effect the platform shows, which `@aikuora/client/react` draws. A project admin adds the app through a governance client by its client id at the provider; the secret it shows them then goes in the setting `AIKUORA_APP_SECRET` of the app's server. Its test system is the notes API its connector calls |
 
 ## How it works
@@ -61,8 +61,8 @@ through `@aikuora/client`; it owns none.
 `moon run repo:typecheck` checks every example, its apps and its test system against the packages of the same
 commit, `moon run repo:notes-web-test` runs the notes web app's tests, its server's against
 stand-ins of the provider and the platform, `moon run repo:notes-web-build` builds its pages,
-`moon run repo:notes-system-test` runs the notes test system's tests, which are in
-`tools/examples` since the system a builder copies has no dependency,
+`moon run repo:notes-system-test` runs the tests of both test systems, which are in
+`tools/examples` since a system a builder copies has no dependency,
 `moon run repo:e2e` deploys each example's `aikuora/`, as a project of its own, with the packages of the
 same commit, on the engine `tools/engine/engine.sh` pins (`cli/tests/e2e_deploy.rs`), and runs the starter with `aikuora dev` (`cli/tests/e2e_dev.rs`), and
 `moon run repo:published` fails on an example without a version of its own, or whose range of

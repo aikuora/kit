@@ -18,4 +18,10 @@ impl Local {
         self.state.last = Some(Last { built, engine });
         self.remember()
     }
+
+    /// Keeps none, so the next deploy makes a version, which takes the place of any before it.
+    pub fn forget_last(&mut self) -> anyhow::Result<()> {
+        self.state.last = None;
+        self.remember()
+    }
 }

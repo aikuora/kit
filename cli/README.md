@@ -173,7 +173,8 @@ Node before it is sent, names its agents and connectors.
 
 A bundle that did not change makes no version: the run goes on with the last one, in a start as in a save. It must be the bundle that
 version was built from, by its SHA-256, on the same engine's images. The engine must also say that the version is active, and that it
-has none after it. A person sees no difference, except that it is ready sooner.
+has none after it. A person sees no difference, except that it is ready sooner. When a deploy ends with no answer, the last version is
+forgotten, so the next deploy makes one, though nothing changed.
 
 When the platform took a version in but did
 not say how it stands, the run asks it again until it does: meanwhile no address changes, no version is

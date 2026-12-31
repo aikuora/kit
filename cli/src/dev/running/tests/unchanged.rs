@@ -48,16 +48,34 @@ async fn another_engine_makes_the_version_again() {
     assert_eq!(starts(&mut project).await, 2);
 }
 
-#[tokio::test]
-async fn what_ran_before_is_no_answer_while_another_version_may_run() {
-    let mut project = Project::of("may-run").await;
+/// Opens a project of which `openai` ran with another change, whose version's answer is lost, and takes
+/// the change back while that version may still come; how many versions the platform was sent.
+async fn takes_back(project: &mut Project, knows_the_last: bool) -> u32 {
     let platform = project.platform.clone();
     project.builds(&declares(&["openai"]));
     deploys(&mut project.run()).await;
-    // Its number is not known, so the one after the last may still come.
+    project.builds(&declares(&["anthropic"]));
+    let bundle = project.folder.join("bundle.js");
     let mut run = project.run();
-    run.versions.runs(1);
-    run.may_run(None, declared(&["anthropic"]));
+    if knows_the_last {
+        run.versions.runs(1);
+    }
+    {
+        let mut versions = platform.lock().unwrap();
+        versions.fails = Some(StatusCode::BAD_GATEWAY);
+        versions.late = true;
+    }
+    run.deploy().await.unwrap();
+    platform.lock().unwrap().fails = None;
+    write_bundle(&bundle, &declares(&["openai"]));
     deploys(&mut run).await;
-    assert_eq!(platform.lock().unwrap().sent, 2);
+    platform.lock().unwrap().sent
+}
+
+#[tokio::test]
+async fn what_ran_before_is_no_answer_while_another_version_may_come() {
+    for (name, knows_the_last) in [("may-run", true), ("first-lost", false)] {
+        let mut project = Project::of(name).await;
+        assert_eq!(takes_back(&mut project, knows_the_last).await, 3, "{name}");
+    }
 }

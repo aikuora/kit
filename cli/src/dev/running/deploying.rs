@@ -75,14 +75,18 @@ impl Run<'_> {
         match deployed.runs {
             Runs::This(built, declared) => {
                 let number = built.version;
-                // The next start makes the version again when it could not be kept.
+                // When it cannot be kept, the next start makes the version again.
                 let kept = self.local.deployed(built);
-                self.go_on_with(number, declared).await?;
-                return kept;
+                self.say_failure(kept);
+                return self.go_on_with(number, declared).await;
             }
             Runs::Before(Some(refused)) => self.versions.refused(refused),
             Runs::Before(None) => {}
-            Runs::Unsure(number, declared) => self.may_run(number, declared),
+            Runs::Unsure(number, declared) => {
+                self.may_run(number, declared);
+                // This one may still take its place, whatever is known of its number.
+                return self.local.forget_last();
+            }
         }
         Ok(())
     }
@@ -137,8 +141,7 @@ impl Run<'_> {
             folder: &self.local.project,
             session: &self.reached.session,
             project: Some(&self.reached.project),
-            // While another may run, only a new one is known to take its place.
-            last: self.local.last().filter(|_| self.versions.sure()),
+            last: self.local.last(),
         };
         // A version builds in `sandbox`: without it, the wait for the build would never end.
         let compose = self.local.compose();

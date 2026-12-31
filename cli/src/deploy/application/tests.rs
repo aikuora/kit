@@ -48,6 +48,8 @@ struct FakePlatform<'a> {
     states: RefCell<Vec<State>>,
     /// The number of the last version it has.
     newest: u32,
+    /// What it answers of one it does not have.
+    of_none: u16,
 }
 
 impl Platform for FakePlatform<'_> {
@@ -90,7 +92,7 @@ impl Platform for FakePlatform<'_> {
         journal.borrow_mut().push(format!("read {number}"));
         if number > self.newest {
             return ready(Err(PlatformError::Refused {
-                status: NOT_FOUND,
+                status: self.of_none,
                 message: String::new(),
             }));
         }
@@ -166,6 +168,7 @@ fn ports(
             journal,
             states: RefCell::new(states),
             newest: 7,
+            of_none: NOT_FOUND,
         },
         files,
         pause: Counted(journal),
@@ -245,12 +248,21 @@ async fn a_version_is_made_again_when_the_last_is_not_the_one_that_runs() {
     after(&refused, None, Some(&built)).await.unwrap();
     assert_eq!(uploads(&journal), 3, "the last one was refused");
 
+    let mut silent = ports(&journal, bundle(), vec![State::Active]);
+    silent.platform.of_none = FAILED;
+    after(&silent, None, Some(&built)).await.unwrap();
+    assert_eq!(
+        uploads(&journal),
+        4,
+        "whether there is a later one is not said"
+    );
+
     let gone = Built {
         version: 9,
         ..built
     };
     after(&first, None, Some(&gone)).await.unwrap();
-    assert_eq!(uploads(&journal), 4, "the engine has no such version");
+    assert_eq!(uploads(&journal), 5, "the engine has no such version");
 }
 
 #[tokio::test]

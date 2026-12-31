@@ -2,6 +2,7 @@
 //! the three.
 
 use std::fs;
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex as Shared;
@@ -31,6 +32,48 @@ struct Versions {
 }
 
 type Platform = Arc<Shared<Versions>>;
+
+/// What a program was told, in one text.
+#[derive(Clone, Default)]
+struct Told(Arc<Shared<Vec<u8>>>);
+
+impl Write for Told {
+    fn write(&mut self, piece: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(piece);
+        Ok(piece.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// Every deploy, trouble and answer `run` told, in order.
+async fn told(run: &mut Run<'_>, told: &Told) -> Vec<String> {
+    run.front.tell(&News::Conversation {});
+    loop {
+        let text = String::from_utf8(told.0.lock().unwrap().clone()).unwrap();
+        if text.contains("\"conversation\"") {
+            return text.lines().filter_map(briefly).collect();
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+fn briefly(line: &str) -> Option<String> {
+    let told: Value = serde_json::from_str(line).unwrap();
+    let params = &told["params"];
+    match told["method"].as_str()? {
+        "deploy" => Some(params["state"].as_str()?.to_owned()),
+        "trouble" => Some("trouble".to_owned()),
+        "agent" => {
+            let each = params["answers"].as_array()?.iter();
+            let each = each.map(|each| format!("{}: {}", each["agent"], each["by"]));
+            Some(each.collect::<Vec<_>>().join(", ").replace('"', ""))
+        }
+        _ => None,
+    }
+}
 
 async fn upload(Kept(platform): Kept<Platform>) -> (StatusCode, Json<Value>) {
     let mut versions = platform.lock().unwrap();
@@ -84,6 +127,7 @@ struct Project {
     platform: Platform,
     programs: Programs,
     front: Front,
+    told: Told,
 }
 
 impl Project {
@@ -121,6 +165,7 @@ impl Project {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, router).await });
+        let told = Told::default();
         let link = Link::new(&address).unwrap();
         let reached = Reached {
             platform: link.clone(),
@@ -137,7 +182,8 @@ impl Project {
             reached,
             platform,
             programs: Programs::default(),
-            front: Front::application(),
+            front: Front::told_in(told.clone()),
+            told,
         }
     }
 
@@ -242,6 +288,7 @@ async fn a_write_is_asked_again_though_the_disk_fails() {
 async fn what_answers_is_unknown_until_it_is_known_which_version_runs() {
     let mut project = Project::of("silent").await;
     let platform = project.platform.clone();
+    let program = project.told.clone();
     project.builds(&declares(&["openai"]));
     project.local.keyed("openai", true).unwrap();
     let mut run = goes_on(&mut project, &["anthropic"]).await;
@@ -250,15 +297,28 @@ async fn what_answers_is_unknown_until_it_is_known_which_version_runs() {
     run.deploy().await.unwrap();
     assert_eq!(platform.lock().unwrap().sent, 1);
     assert!(answered(&run, &[("on-anthropic", "unknown")]));
-    // It is asked again, and goes on not being known.
+    // It is asked again, each time later, and goes on not being known.
+    let first = run.asks_after;
     run.catch_up().await.unwrap();
+    assert_eq!(run.asks_after, first * 2);
     assert!(answered(&run, &[("on-anthropic", "unknown")]));
 
     platform.lock().unwrap().silent = false;
-    run.looked = None;
+    run.asks_at = None;
     let _ = run.catch_up().await;
     assert!(answered(&run, &[("on-openai", "real_model")]));
     assert_eq!(run.agent.as_deref(), Some("on-openai"));
+    assert_eq!(
+        told(&mut run, &program).await,
+        [
+            "on-anthropic: test_model",
+            "started",
+            "failed",
+            "on-anthropic: unknown",
+            "deployed",
+            "on-openai: real_model",
+        ]
+    );
 }
 
 #[tokio::test]
@@ -283,6 +343,32 @@ async fn a_version_the_platform_did_not_take_leaves_the_one_before() {
     platform.lock().unwrap().fails = Some(StatusCode::BAD_REQUEST);
     run.deploy().await.unwrap();
     assert!(answered(&run, &[("on-anthropic", "test_model")]));
+}
+
+#[tokio::test]
+async fn that_it_will_not_be_known_which_version_runs_is_told_once() {
+    let mut project = Project::of("two-lost").await;
+    let platform = project.platform.clone();
+    let program = project.told.clone();
+    project.builds(&declares(&["openai"]));
+    let mut run = goes_on(&mut project, &["anthropic"]).await;
+    platform.lock().unwrap().fails = Some(StatusCode::BAD_GATEWAY);
+    run.deploy().await.unwrap();
+    run.deploy().await.unwrap();
+    run.catch_up().await.unwrap();
+    run.asks_at = None;
+    run.catch_up().await.unwrap();
+    let told = told(&mut run, &program).await;
+    let told: Vec<&str> = told.iter().map(String::as_str).collect();
+    let deploys = [
+        "started",
+        "failed",
+        "on-anthropic: unknown",
+        "started",
+        "failed",
+    ];
+    assert_eq!(told[0], "on-anthropic: test_model");
+    assert_eq!(told[1..], [&deploys[..], &["trouble"]].concat());
 }
 
 #[tokio::test]

@@ -165,8 +165,9 @@ struct Run<'a> {
     following: Following,
     declared: Option<Declared>,
     versions: Versions,
-    /// When the platform was last asked how a version stands.
-    looked: Option<Instant>,
+    /// When to ask the platform again how a version stands, and how long to wait after that.
+    asks_at: Option<Instant>,
+    asks_after: Duration,
     watch: Watch,
     waiting: Calls,
     /// The routes `egress` could not start with, so they are not tried again and again.
@@ -208,7 +209,8 @@ impl<'a> Run<'a> {
             following: Following::default(),
             declared: None,
             versions: Versions::default(),
-            looked: None,
+            asks_at: None,
+            asks_after: Duration::ZERO,
             watch: Watch::default(),
             waiting: Calls::default(),
             refused: None,

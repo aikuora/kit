@@ -68,21 +68,37 @@ struct CallBody {
     state: String,
 }
 
+/// What the calls of a session are doing: its tools, and what their scripts ask for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Leaving {
+    /// One runs or is about to, even one its script no longer waits for.
+    Now,
+    /// None does, and one waits for a person, who may approve it at any moment.
+    Waiting,
+    Nothing,
+}
+
 impl TraceBody {
-    /// Whether a tool, or a call a script asked for, runs or is about to.
-    fn calling(&self) -> bool {
-        let moves = |state: &str| matches!(state, "queued" | "running");
-        let steps = self.turns.iter().flat_map(|turn| &turn.steps);
-        steps.into_iter().any(|step| {
-            let mut calls = step.calls.iter().flatten();
-            step.run_state.as_deref().is_some_and(moves) || calls.any(|call| moves(&call.state))
-        })
+    fn leaving(&self) -> Leaving {
+        let steps = || self.turns.iter().flat_map(|turn| &turn.steps);
+        let runs = steps().filter_map(|step| step.run_state.as_deref());
+        let calls = steps().flat_map(|step| step.calls.iter().flatten());
+        let states: Vec<&str> = runs.chain(calls.map(|call| call.state.as_str())).collect();
+        if states
+            .iter()
+            .any(|state| matches!(*state, "queued" | "running"))
+        {
+            Leaving::Now
+        } else if states.contains(&"waiting") {
+            Leaving::Waiting
+        } else {
+            Leaving::Nothing
+        }
     }
 }
 
 impl Operator<'_> {
-    /// Whether a call of `session` runs or is about to, even one its script no longer waits for.
-    pub async fn calling(&self, project: &str, session: &str) -> Result<bool, PlatformError> {
+    pub async fn leaving(&self, project: &str, session: &str) -> Result<Leaving, PlatformError> {
         let request = Request {
             method: "GET",
             path: &format!("/v1/projects/{project}/sessions/{session}/trace"),
@@ -92,7 +108,7 @@ impl Operator<'_> {
         };
         let platform = self.platform.clone().with_answer_limit(TRACE_MAX_BYTES);
         let answer = platform::exchange(&platform, request).await?;
-        Ok(platform::read::<TraceBody>(&answer)?.calling())
+        Ok(platform::read::<TraceBody>(&answer)?.leaving())
     }
 
     /// Makes a project the people of `issuer` govern, and whose apps sign people in there.
@@ -158,7 +174,7 @@ mod tests {
         let example = &document["components"]["schemas"]["SessionTrace"]["examples"][0];
         let text = example.to_string();
         let trace = |text: &str| serde_json::from_str::<TraceBody>(text).unwrap();
-        assert!(!trace(&text).calling());
+        assert_eq!(trace(&text).leaving(), Leaving::Nothing);
         let step = &example["turns"][0]["steps"][0];
         assert_eq!(step["run_state"], "succeeded");
         assert_eq!(step["calls"][0]["state"], "succeeded");
@@ -170,7 +186,11 @@ mod tests {
             ),
         ] {
             assert!(text.contains(from), "{text}");
-            assert!(trace(&text.replace(from, to)).calling(), "{to}");
+            assert_eq!(
+                trace(&text.replace(from, to)).leaving(),
+                Leaving::Now,
+                "{to}"
+            );
         }
     }
 
@@ -185,10 +205,15 @@ mod tests {
             ];
             serde_json::from_value(json!({"turns": [{"turn": 1, "steps": steps}]})).unwrap()
         };
-        assert!(trace("rejected", Some(["succeeded", "queued"])).calling());
-        assert!(trace("waiting", Some(["running", "waiting"])).calling());
-        assert!(trace("queued", None).calling());
-        assert!(!trace("waiting", Some(["succeeded", "waiting"])).calling());
-        assert!(!trace("rejected", Some(["failed", "rejected"])).calling());
+        for (run_state, calls, leaving) in [
+            ("rejected", Some(["succeeded", "queued"]), Leaving::Now),
+            ("waiting", Some(["running", "waiting"]), Leaving::Now),
+            ("queued", None, Leaving::Now),
+            ("waiting", Some(["succeeded", "waiting"]), Leaving::Waiting),
+            ("waiting", None, Leaving::Waiting),
+            ("rejected", Some(["failed", "rejected"]), Leaving::Nothing),
+        ] {
+            assert_eq!(trace(run_state, calls).leaving(), leaving, "{run_state}");
+        }
     }
 }

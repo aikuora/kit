@@ -155,6 +155,9 @@ Leave `aikuora dev` running. In another terminal, in the same folder:
 aikuora keys set records
 ```
 
+Approve nothing in your app until the command ends: a write you approve meanwhile may go to the real
+host. The same goes for one you approved just before, if your app asked for it with `toolCalls.request`.
+
 It asks for the key, and does not show it. From then on, calls to `records` go to the real host. For a
 model, give the kind of its provider: `aikuora keys set anthropic`, or `aikuora keys set openai`.
 
@@ -221,7 +224,8 @@ The last four use the engine you signed in to. Two options change that:
 | `the build failed` | Read the error above it. It names your file and the line |
 | `aikuora dev already runs in this project, in another terminal` | Use that terminal, or stop it with Ctrl-C |
 | `aikuora dev does not run in this project` | Start `aikuora dev` first, in this same folder |
-| `aikuora dev is still busy with a run` | Answer the question that waits, then enter the key again |
+| `aikuora dev is still busy with a run` | Answer the question that waits, then enter the key again. If `aikuora dev` also says the line below, do what that one says |
+| `aikuora dev cannot tell whether an approved call is still leaving` | Your calls keep going where they went, and no new key works yet. Wait: it tries again by itself. If it goes on, stop `aikuora dev` and run `aikuora dev --reset`, which deletes the sessions and keys of this project's engine. Then start it again |
 | `the version deployed declares no connector and no kind of model provider named …` | Use one of the names it lists |
 | `… is not on this machine` | `--connect` takes only a server on this computer |
 | `… ended. What it printed is in …` | Your app or your test system stopped. Read that file |

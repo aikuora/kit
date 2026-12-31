@@ -211,8 +211,14 @@ impl Compose<'_> {
         }
     }
 
-    /// Runs `egress` again with the settings now given, leaving every other part as it is.
-    pub async fn restart_egress(&self) -> Result<(), ComposeError> {
+    /// Stops `egress` alone, so no call leaves until it starts again.
+    pub async fn stop_egress(&self) -> Result<(), ComposeError> {
+        self.run(&["stop", "egress"]).await?;
+        Ok(())
+    }
+
+    /// Starts `egress` with the settings now given, leaving every other part as it is.
+    pub async fn start_egress(&self) -> Result<(), ComposeError> {
         self.run(&["up", "--detach", "--wait", "--no-deps", "egress"])
             .await?;
         Ok(())

@@ -116,7 +116,7 @@ async fn switched(local: &Local, name: &str) -> anyhow::Result<()> {
     tokio::time::timeout(SWITCHED_WITHIN, switched)
         .await
         .map_err(|_| {
-            anyhow::anyhow!("aikuora dev is still busy with a run: set the key again once it ends")
+            anyhow::anyhow!("the key of {name} was not set: aikuora dev is still busy with a run, or cannot tell whether one ended. Read what it says, then set the key again")
         })?
 }
 

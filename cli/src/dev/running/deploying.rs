@@ -11,6 +11,7 @@ use super::super::domain::{
     Asked, ConnectorGoes, Declared, Deploy, Files, News, Question, Routes, TEST_KEY, blamed, tail,
 };
 use super::Run;
+use super::switching::{Egress, Failed, switch};
 use crate::deploy::{self, BUNDLE, Change, PlatformApi, Pnpm, Sleep};
 use crate::govern::Asking;
 use crate::projects::LocalFiles;
@@ -100,22 +101,29 @@ impl Run<'_> {
     /// their real system once the developer set its key. `egress` learns it only by starting again,
     /// which would cut a run under way: those end first.
     async fn connect(&mut self, declared: &Declared) -> anyhow::Result<()> {
+        if !self.went_back().await? {
+            return Ok(());
+        }
         let keyed = self.local.keyed_now()?;
         let places = self.local.beside.places(&declared.connectors, &keyed);
         let routes = Routes::new(places, &keyed);
-        if routes == self.local.state.routes
-            || self.refused.as_ref() == Some(&routes)
-            || self.following.running()
-            || self.calling().await
-        {
+        let settled = routes == self.local.state.routes || self.refused.as_ref() == Some(&routes);
+        if settled || self.moving().await {
             return Ok(());
         }
-        let before = std::mem::replace(&mut self.local.state.routes, routes);
-        if let Err(error) = self.local.compose().restart_egress().await {
-            let routes = &mut self.local.state.routes;
-            self.refused = Some(std::mem::replace(routes, before.unknown()));
-            self.ask_calls_again();
-            return Err(error.into());
+        let before = self.local.state.routes.clone();
+        match switch(self, before.clone(), routes.clone()).await {
+            Ok(true) => {}
+            Ok(false) => return Ok(()),
+            Err(Failed { going_back, error }) => {
+                self.local.state.routes = before.clone().unknown();
+                self.back = Some(before);
+                self.stopped = Some(error.to_string());
+                // Only the new ones are not worth another try.
+                self.refused = (!going_back).then_some(routes);
+                self.ask_calls_again();
+                return Err(error);
+            }
         }
         self.refused = None;
         self.local.remember()?;
@@ -124,40 +132,29 @@ impl Run<'_> {
         Ok(())
     }
 
-    /// Whether a call a person approved may still be leaving, which outlives the turn that asked for it
-    /// when a no to another list ended its script. While that cannot be known, it is taken to be, and why
-    /// is told once.
-    async fn calling(&mut self) -> bool {
-        let read = self.read_leaving().await.map_err(|error| error.to_string());
-        let untraced = read.err();
-        if let Some(reason) = &untraced
-            && self.untraced != untraced
-        {
-            let reason = reason.clone();
-            self.front.tell(&News::Trouble { reason });
-        }
-        let calling = untraced.is_some() || !self.local.state.leaving.is_empty();
-        self.untraced = untraced;
-        calling
+    /// Whether a run is under way, or a call may still be leaving.
+    async fn moving(&mut self) -> bool {
+        self.following.running() || self.calling().await
     }
 
-    /// Leaves in `leaving` only the sessions with a call that runs or is about to. It looks too at those
-    /// that waited in an app, and those the feed named since it was last read, as during a build: a person
-    /// may have approved there.
-    async fn read_leaving(&mut self) -> anyhow::Result<()> {
-        let operator = self.reached.operator();
-        let project = &self.reached.project;
-        let state = &mut self.local.state;
-        let (named, _) = operator.named(project, state.feed).await?;
-        state.leaving.extend(named);
-        state.leaving.extend(state.waits.keys().cloned());
-        state.leaving.extend(self.following.open());
-        for session in state.leaving.clone() {
-            if !operator.calling(project, &session).await? {
-                state.leaving.remove(&session);
-            }
+    /// Starts `egress` again where it was after a change that failed: the calls wait for it, and are lost
+    /// when it stays away. Whether it runs.
+    async fn went_back(&mut self) -> anyhow::Result<bool> {
+        let Some(before) = self.back.clone() else {
+            return Ok(true);
+        };
+        if let Err(error) = self.start(before.clone()).await {
+            self.local.state.routes = before.unknown();
+            let last = self.stopped.replace(error.to_string());
+            return if self.stopped == last {
+                Ok(false)
+            } else {
+                Err(error)
+            };
         }
-        Ok(())
+        (self.back, self.stopped) = (None, None);
+        self.ask_calls_again();
+        Ok(true)
     }
 
     /// Deploys the project when it was saved, and otherwise connects what was added, or what a run

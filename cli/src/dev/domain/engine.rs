@@ -48,9 +48,19 @@ pub struct State {
     /// The approvals each app's session waits for, whose answer was not shown yet.
     #[serde(default)]
     pub waits: BTreeMap<String, Vec<String>>,
-    /// The sessions where a person approved calls, which may go on leaving after their turn ended.
+    /// The sessions where calls a person approved may still be leaving, which goes on after their turn
+    /// ended: each one the feed named, until its trace says nothing leaves or waits.
     #[serde(default)]
     pub leaving: BTreeSet<String>,
+}
+
+impl State {
+    /// Takes in the sessions the feed named up to `feed`. The two are kept together: a session the feed
+    /// is past and does not name again would otherwise be forgotten when reading it fails.
+    pub fn take_named(&mut self, named: BTreeSet<String>, feed: u64) {
+        self.leaving.extend(named);
+        self.feed = feed;
+    }
 }
 
 /// A session of the terminal's own.

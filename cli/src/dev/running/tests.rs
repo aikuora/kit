@@ -24,6 +24,8 @@ const APPROVAL: &str = "approval-1";
 #[derive(Default)]
 struct Versions {
     sent: u32,
+    /// Whether the one it was just sent, whose answer is lost, is not there yet.
+    late: bool,
     /// What it answers when it was sent one, instead of its number.
     fails: Option<StatusCode>,
     /// Whether it can say how a version stands, and what it says.
@@ -93,6 +95,7 @@ async fn upload(Kept(platform): Kept<Platform>) -> (StatusCode, Json<Value>) {
     if let Some(status) = versions.fails {
         return (status, Json(json!({"error": "no"})));
     }
+    versions.late = false;
     (
         StatusCode::ACCEPTED,
         Json(json!({"version": versions.sent})),
@@ -107,7 +110,7 @@ async fn version(
     if versions.silent {
         return (StatusCode::BAD_GATEWAY, Json(json!({"error": "silent"})));
     }
-    if number > versions.sent {
+    if number > versions.sent - u32::from(versions.late) {
         return (
             StatusCode::NOT_FOUND,
             Json(json!({"error": "no such version"})),
@@ -202,8 +205,7 @@ impl Project {
 
     /// The next build makes a project that declares this.
     fn builds(&self, declares: &Value) {
-        let bundle = format!("export const manifest = () => {:?};", declares.to_string());
-        fs::write(self.folder.join("bundle.js"), bundle).unwrap();
+        write_bundle(&self.folder.join("bundle.js"), declares);
     }
 
     fn run(&mut self) -> Run<'_> {
@@ -216,6 +218,12 @@ impl Drop for Project {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.folder);
     }
+}
+
+/// Writes at `path` a bundle that declares this.
+fn write_bundle(path: &Path, declares: &Value) {
+    let bundle = format!("export const manifest = () => {:?};", declares.to_string());
+    fs::write(path, bundle).unwrap();
 }
 
 /// A project with one connector, and an agent on a model of each of `kinds`.
@@ -512,3 +520,5 @@ async fn a_version_whose_manifest_cannot_be_read_is_never_made() {
     assert_eq!(platform.lock().unwrap().sent, 0);
     assert!(answered(&run, &[("on-anthropic", "test_model")]));
 }
+
+mod unchanged;

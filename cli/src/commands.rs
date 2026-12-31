@@ -131,8 +131,9 @@ pub async fn deploy(
         folder,
         session: &session,
         project,
+        last: None,
     };
-    let version = deploy::deploy(&ports, &target).await?;
+    let (version, _) = deploy::deploy(&ports, &target).await?;
     Ok(Done {
         text: deploy::answer(&version),
         success: deploy::runs(&version),

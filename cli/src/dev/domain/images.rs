@@ -5,6 +5,8 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+use crate::deploy::digest;
+
 /// Each engine program of the Compose file, run from the image `AIKUORA_IMAGE_<NAME>` names.
 pub const PROGRAMS: [&str; 8] = [
     "conductor",
@@ -55,6 +57,12 @@ impl Images {
         Self(named.into())
     }
 
+    /// What tells this engine from another: its images, by the names it runs them from.
+    pub fn engine(&self) -> String {
+        let named: Vec<&str> = self.0.values().map(String::as_str).collect();
+        digest(&named.join("\n"))
+    }
+
     /// The setting the Compose file reads each image from, and the image.
     pub fn settings(&self) -> impl Iterator<Item = (String, String)> {
         self.0.iter().map(|(program, image)| {
@@ -89,6 +97,7 @@ mod tests {
             assert!(image.contains("@sha256:"), "{setting} {image}");
         }
         assert_eq!(images.settings().count(), PROGRAMS.len());
+        assert_ne!(images.engine(), Images::named("{name}:local").engine());
         assert_eq!(Images::listed(&release(&PROGRAMS[1..])), None);
     }
 

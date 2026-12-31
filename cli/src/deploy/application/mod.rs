@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use super::domain::{BUNDLE, BUNDLE_MAX_BYTES, State, Version, why};
+use super::domain::{BUNDLE, BUNDLE_MAX_BYTES, Built, State, Version, digest, why};
 use super::ports::{BuildFailure, Builder, Pause, Platform};
 use crate::platform::PlatformError;
 use crate::projects::{Files, PortError, ProjectsError, project_id};
@@ -29,6 +29,9 @@ pub struct Target<'a> {
     pub session: &'a Session,
     /// The project chosen with `--project`, instead of the folder's project file's.
     pub project: Option<&'a str>,
+    /// The version to go on with when the bundle is still its own and it still runs, `None` to always
+    /// make one.
+    pub last: Option<&'a Built>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -83,11 +86,12 @@ impl DeployError {
     }
 }
 
-/// Deploys the folder's project to the session's platform; the version once built or refused.
+/// Deploys the folder's project to the session's platform; the version once built or refused, and what it
+/// was built from. The last one goes on when nothing it was built from changed.
 pub async fn deploy<B: Builder, P: Platform, F: Files, S: Pause>(
     ports: &Ports<B, P, F, S>,
     target: &Target<'_>,
-) -> Result<Version, DeployError> {
+) -> Result<(Version, Built), DeployError> {
     let folder = target.folder;
     if ports.files.read(&folder.join("package.json"))?.is_none() {
         return Err(DeployError::NotAProject(folder.display().to_string()));
@@ -103,8 +107,34 @@ pub async fn deploy<B: Builder, P: Platform, F: Files, S: Pause>(
         .platform
         .deploy_credential(target.session, &project)
         .await?;
-    let uploaded = ports.platform.upload(&credential, &project, bundle).await;
-    let number = uploaded.map_err(|error| {
+    let access = (&credential, &*project);
+    let digest = digest(&bundle);
+    if let Some(last) = target.last.filter(|last| last.bundle == digest)
+        && let Some(version) = running(&ports.platform, access, last.version).await
+    {
+        return Ok((version, last.clone()));
+    }
+    let number = sent(&ports.platform, access, bundle).await?;
+    let version = built(ports, access, number).await;
+    let version = version.map_err(|error| DeployError::Unsure {
+        version: Some(number),
+        error: Box::new(error),
+    })?;
+    let built = Built {
+        version: number,
+        bundle: digest,
+    };
+    Ok((version, built))
+}
+
+/// Sends the bundle; the number of the version the platform makes of it.
+async fn sent(
+    platform: &impl Platform,
+    (credential, project): (&Credential, &str),
+    bundle: String,
+) -> Result<u32, DeployError> {
+    let uploaded = platform.upload(credential, project, bundle).await;
+    uploaded.map_err(|error| {
         let refused = matches!(error, PlatformError::Refused { status, .. } if status < FAILED);
         let error = DeployError::from(error);
         if refused {
@@ -114,12 +144,19 @@ pub async fn deploy<B: Builder, P: Platform, F: Files, S: Pause>(
             version: None,
             error: Box::new(error),
         }
-    })?;
-    let built = built(ports, (&credential, &project), number).await;
-    built.map_err(|error| DeployError::Unsure {
-        version: Some(number),
-        error: Box::new(error),
     })
+}
+
+/// The version `number` when it is the one that runs, which no later one may take the place of. When the
+/// platform does not say, there is none, and what is sent then finds out why.
+async fn running(
+    platform: &impl Platform,
+    access: (&Credential, &str),
+    number: u32,
+) -> Option<Version> {
+    let version = read(platform, access, number).await.ok()??;
+    let next = read(platform, access, number + 1).await.ok()?;
+    (version.state == State::Active && next.is_none()).then_some(version)
 }
 
 /// Waits until the platform built or refused the version `number`.
@@ -145,7 +182,15 @@ pub async fn version(
     number: u32,
 ) -> Result<Option<Version>, PlatformError> {
     let credential = platform.deploy_credential(session, project).await?;
-    match platform.version(&credential, project, number).await {
+    read(platform, (&credential, project), number).await
+}
+
+async fn read(
+    platform: &impl Platform,
+    (credential, project): (&Credential, &str),
+    number: u32,
+) -> Result<Option<Version>, PlatformError> {
+    match platform.version(credential, project, number).await {
         Err(PlatformError::Refused {
             status: NOT_FOUND, ..
         }) => Ok(None),

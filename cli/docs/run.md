@@ -12,7 +12,7 @@ aikuora dev
 ## What it does
 
 1. It starts the engine, in Docker.
-2. It builds and deploys your project.
+2. It builds and deploys your project. If nothing changed since the last time, it goes on with the version it had.
 3. It shows what the project may newly do, and asks you.
 4. It takes your messages to the agent.
 

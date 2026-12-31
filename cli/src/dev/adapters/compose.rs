@@ -35,17 +35,25 @@ const CREDENTIAL: &str = "operator credential: ";
 /// The first Compose that reads the engine's file as it is meant: an earlier one ends a setting's
 /// default at its first brace, and `egress` does not start.
 const OLDEST: [u32; 3] = [2, 24, 7];
+/// The first Docker Engine that asks for health at one pace while a service starts and at another
+/// after, as the engine's file does. On an earlier one, Compose refuses the file or drops the second
+/// pace without a word.
+const OLDEST_ENGINE: [u32; 1] = [25];
 
 #[derive(Debug, thiserror::Error)]
 pub enum ComposeError {
     #[error(
-        "Docker is not running, or not installed: aikuora dev runs the engine in Docker, with Compose 2.24.7 or later (https://docs.docker.com/get-started/get-docker/)"
+        "Docker is not running, or not installed: aikuora dev runs the engine in Docker Engine 25 or later, with Compose 2.24.7 or later (https://docs.docker.com/get-started/get-docker/)"
     )]
     NoDocker,
     #[error(
         "Docker Compose here is {0}, and aikuora dev needs 2.24.7 or later: update Docker (https://docs.docker.com/compose/install/)"
     )]
     Old(String),
+    #[error(
+        "Docker Engine here is {0}, and aikuora dev needs 25 or later: update Docker (https://docs.docker.com/engine/install/)"
+    )]
+    OldEngine(String),
     #[error("docker compose {command} failed:\n{output}")]
     Failed { command: String, output: String },
     #[error(
@@ -68,47 +76,52 @@ pub struct Compose<'a> {
     pub settings: Vec<(String, String)>,
 }
 
-/// Whether Docker answers and its Compose is one that can run the engine, asked before anything else
-/// so what is missing is said plainly.
+/// Whether Docker answers and can run the engine, asked before anything else so what is missing is
+/// said plainly.
 pub async fn available() -> Result<(), ComposeError> {
+    let engine = version(&["info", "--format", "{{.ServerVersion}}"]).await;
+    let compose = version(&["compose", "version", "--short"]).await;
+    let (Some(engine), Some(compose)) = (engine, compose) else {
+        return Err(ComposeError::NoDocker);
+    };
+    recent(engine, compose)
+}
+
+/// What `docker` prints when asked for a version this way; `None` when it fails.
+async fn version(asked: &[&str]) -> Option<String> {
     let answered = Command::new("docker")
-        .args(["info", "--format", "{{.ServerVersion}}"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .status()
-        .await
-        .is_ok_and(|status| status.success());
-    let version = Command::new("docker")
-        .args(["compose", "version", "--short"])
+        .args(asked)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .kill_on_drop(true)
         .output()
-        .await;
-    match version {
-        Ok(version) if answered && version.status.success() => {
-            let version = String::from_utf8_lossy(&version.stdout).trim().to_owned();
-            if old(&version) {
-                return Err(ComposeError::Old(version));
-            }
-            Ok(())
-        }
-        _ => Err(ComposeError::NoDocker),
-    }
+        .await
+        .ok()
+        .filter(|answered| answered.status.success())?;
+    Some(String::from_utf8_lossy(&answered.stdout).trim().to_owned())
 }
 
-/// Whether `version`, as Compose says it, is before the oldest that can run the engine. One that is
-/// not written as numbers, a build of its own, is not.
-fn old(version: &str) -> bool {
+/// Whether both can run the engine.
+fn recent(engine: String, compose: String) -> Result<(), ComposeError> {
+    if old(&engine, &OLDEST_ENGINE) {
+        return Err(ComposeError::OldEngine(engine));
+    }
+    if old(&compose, &OLDEST) {
+        return Err(ComposeError::Old(compose));
+    }
+    Ok(())
+}
+
+/// Whether `version`, as Docker says it, is before `oldest`. One that is not written as numbers, a
+/// build of its own, is not.
+fn old(version: &str, oldest: &[u32]) -> bool {
     let numbers: Vec<u32> = version
         .trim_start_matches('v')
         .split(|character: char| !character.is_ascii_digit())
-        .take(OLDEST.len())
+        .take(oldest.len())
         .map_while(|number| number.parse().ok())
         .collect();
-    numbers.len() == OLDEST.len() && numbers.as_slice() < OLDEST.as_slice()
+    numbers.len() == oldest.len() && numbers.as_slice() < oldest
 }
 
 /// The address of this machine a container reaches it at and nothing else on its network does: the
@@ -358,13 +371,37 @@ fn credential(printed: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// What is said of a Docker of these versions; empty when it can run the engine.
+    fn said(engine: &str, compose: &str) -> String {
+        let recent = recent(engine.to_owned(), compose.to_owned());
+        recent.map_or_else(|error| error.to_string(), |()| String::new())
+    }
+
     #[test]
-    fn only_a_compose_that_reads_the_engines_file_is_used() {
+    fn only_a_docker_that_can_run_the_engines_file_is_used() {
         for version in ["2.23.1", "v2.24.6", "2.24.6-desktop.1", "1.29.2"] {
-            assert!(old(version), "{version}");
+            let said = said("29.5.2", version);
+            assert!(
+                said.contains(&format!("Compose here is {version},")),
+                "{said}"
+            );
         }
-        for version in ["2.24.7", "2.26.1-4", "v2.40.0", "5.0.1", "dev", ""] {
-            assert!(!old(version), "{version}");
+        for version in ["24.0.9", "20.10.27+dfsg1", "v23.0.0-ce"] {
+            let said = said(version, "2.40.0");
+            assert!(
+                said.contains(&format!("Engine here is {version},")),
+                "{said}"
+            );
+        }
+        for (engine, compose) in [
+            ("25.0.0", "2.24.7"),
+            ("26.1.5+dfsg1", "2.26.1-4"),
+            ("29.5.2", "v2.40.0"),
+            ("dev", "5.0.1"),
+            ("29.5.2", "dev"),
+            ("", ""),
+        ] {
+            assert_eq!(said(engine, compose), "", "{engine} {compose}");
         }
     }
 

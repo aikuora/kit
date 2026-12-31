@@ -273,9 +273,9 @@ fn an_agent_answers_nothing(project: &Project) -> Result<Value> {
 /// and what they print are told too.
 fn a_version_is_approved(run: &mut Run, waited: &Value) -> Result<()> {
     let question = run.told("question", &json!({"kind": "changes"}))?;
-    ensure!(
-        question["version"].as_u64() > waited.as_u64(),
-        "each start deploys: {question}"
+    assert_eq!(
+        question["version"], *waited,
+        "it was opened again with no change"
     );
     let tool = &question["tools"][0];
     assert_eq!(tool["tool"], json!({"name": "add_note", "new": false}));

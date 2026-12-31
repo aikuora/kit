@@ -11,7 +11,7 @@ use super::super::domain::{
 };
 use super::Run;
 use super::switching::{Egress, Failed, switch};
-use crate::deploy::{self, Change, DeployError, PlatformApi, Pnpm, Sleep, Version};
+use crate::deploy::{self, Built, Change, DeployError, PlatformApi, Pnpm, Sleep, Version};
 use crate::govern::Asking;
 use crate::projects::LocalFiles;
 
@@ -26,7 +26,7 @@ struct Deployed {
 
 /// Which version runs after a deploy.
 enum Runs {
-    This(u32, Declared),
+    This(Built, Declared),
     /// The one before; the number of the new one when it was refused.
     Before(Option<u32>),
     /// The new one or the one before; its number, when it is known, and what it declares.
@@ -41,7 +41,7 @@ impl Deployed {
     }
 
     /// One the platform built or refused, which declares this.
-    fn built(version: &Version, declares: Declared) -> Self {
+    fn built((version, built): (&Version, Built), declares: Declared) -> Self {
         let number = version.number;
         if let Some(reason) = deploy::refusal(version) {
             let (version, reason) = (number, reason.to_owned());
@@ -55,7 +55,7 @@ impl Deployed {
                 version: number,
                 declares: declares.clone(),
             },
-            runs: Runs::This(number, declares),
+            runs: Runs::This(built, declares),
         }
     }
 }
@@ -73,10 +73,20 @@ impl Run<'_> {
             .installed(installed.into_inner().unwrap_or_default());
         self.front.tell(&News::Deploy(deployed.told));
         match deployed.runs {
-            Runs::This(number, declared) => return self.go_on_with(number, declared).await,
+            Runs::This(built, declared) => {
+                let number = built.version;
+                // When it cannot be kept, the next start makes the version again.
+                let kept = self.local.deployed(built);
+                self.say_failure(kept);
+                return self.go_on_with(number, declared).await;
+            }
             Runs::Before(Some(refused)) => self.versions.refused(refused),
             Runs::Before(None) => {}
-            Runs::Unsure(number, declared) => self.may_run(number, declared),
+            Runs::Unsure(number, declared) => {
+                self.may_run(number, declared);
+                // This one may still take its place, whatever is known of its number.
+                return self.local.forget_last();
+            }
         }
         Ok(())
     }
@@ -113,8 +123,8 @@ impl Run<'_> {
         self.offer().await
     }
 
-    /// Builds the project and sends it to the engine; how that ended, and which version runs then. What
-    /// its install wrote goes to `installed`.
+    /// Builds the project and sends it to the engine, unless the last version was built from the same; how
+    /// that ended, and which version runs then. What its install wrote goes to `installed`.
     async fn build(&self, installed: &OnceLock<Files>) -> Deployed {
         let manifest = OnceLock::new();
         let ports = deploy::Ports {
@@ -131,6 +141,7 @@ impl Run<'_> {
             folder: &self.local.project,
             session: &self.reached.session,
             project: Some(&self.reached.project),
+            last: self.local.last(),
         };
         // A version builds in `sandbox`: without it, the wait for the build would never end.
         let compose = self.local.compose();
@@ -151,7 +162,7 @@ impl Run<'_> {
             }
         };
         match deployed {
-            Ok(Ok(version)) => Deployed::built(&version, declares),
+            Ok(Ok((version, built))) => Deployed::built((&version, built), declares),
             Ok(Err(error)) => {
                 let told = self.failed(&error, error.output());
                 match error {

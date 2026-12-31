@@ -46,6 +46,10 @@ struct FakePlatform<'a> {
     journal: &'a Journal,
     /// The states the version reads as, one per read, the last one repeated.
     states: RefCell<Vec<State>>,
+    /// The number of the last version it has.
+    newest: u32,
+    /// What it answers of one it does not have.
+    of_none: u16,
 }
 
 impl Platform for FakePlatform<'_> {
@@ -84,6 +88,14 @@ impl Platform for FakePlatform<'_> {
         _project: &str,
         number: u32,
     ) -> impl Future<Output = Result<Version, PlatformError>> {
+        let journal = self.journal;
+        journal.borrow_mut().push(format!("read {number}"));
+        if number > self.newest {
+            return ready(Err(PlatformError::Refused {
+                status: self.of_none,
+                message: String::new(),
+            }));
+        }
         ready({
             let mut states = self.states.borrow_mut();
             let state = if states.len() > 1 {
@@ -91,7 +103,6 @@ impl Platform for FakePlatform<'_> {
             } else {
                 states[0]
             };
-            self.journal.borrow_mut().push(format!("read {number}"));
             Ok(Version {
                 number,
                 state,
@@ -156,6 +167,8 @@ fn ports(
         platform: FakePlatform {
             journal,
             states: RefCell::new(states),
+            newest: 7,
+            of_none: NOT_FOUND,
         },
         files,
         pause: Counted(journal),
@@ -173,13 +186,83 @@ async fn run(
     ports: &Ports<FakeBuilder<'_>, FakePlatform<'_>, Files, Counted<'_>>,
     project: Option<&str>,
 ) -> Result<Version, DeployError> {
+    after(ports, project, None)
+        .await
+        .map(|(version, _)| version)
+}
+
+/// A deploy that may go on with `last`.
+async fn after(
+    ports: &Ports<FakeBuilder<'_>, FakePlatform<'_>, Files, Counted<'_>>,
+    project: Option<&str>,
+    last: Option<&Built>,
+) -> Result<(Version, Built), DeployError> {
     let session = session();
     let target = Target {
         folder: Path::new("aikuora"),
         session: &session,
         project,
+        last,
     };
     deploy(ports, &target).await
+}
+
+/// How many bundles were uploaded.
+fn uploads(journal: &Journal) -> usize {
+    let journal = journal.borrow();
+    let uploads = journal.iter().filter(|each| each.starts_with("upload"));
+    uploads.count()
+}
+
+#[tokio::test]
+async fn a_bundle_that_did_not_change_makes_no_version() {
+    let journal = Journal::default();
+    let of = |bundle, states| ports(&journal, project_files(Some(bundle)), states);
+    let first = of("bundle", vec![State::Active]);
+    let (_, built) = after(&first, None, None).await.unwrap();
+    assert_eq!((built.version, uploads(&journal)), (7, 1));
+
+    let (version, again) = after(&first, None, Some(&built)).await.unwrap();
+    assert_eq!((version.number, version.state), (7, State::Active));
+    assert_eq!((&again, uploads(&journal)), (&built, 1));
+
+    let changed = of("another bundle", vec![State::Active]);
+    let (_, changed) = after(&changed, None, Some(&built)).await.unwrap();
+    assert_ne!(changed.bundle, built.bundle);
+    assert_eq!(uploads(&journal), 2);
+}
+
+#[tokio::test]
+async fn a_version_is_made_again_when_the_last_is_not_the_one_that_runs() {
+    let journal = Journal::default();
+    let bundle = || project_files(Some("bundle"));
+    let first = ports(&journal, bundle(), vec![State::Active]);
+    let (_, built) = after(&first, None, None).await.unwrap();
+
+    let mut later = ports(&journal, bundle(), vec![State::Active]);
+    later.platform.newest = 8;
+    after(&later, None, Some(&built)).await.unwrap();
+    assert_eq!(uploads(&journal), 2, "a later version may run");
+
+    let refused = ports(&journal, bundle(), vec![State::Refused, State::Active]);
+    after(&refused, None, Some(&built)).await.unwrap();
+    assert_eq!(uploads(&journal), 3, "the last one was refused");
+
+    let mut silent = ports(&journal, bundle(), vec![State::Active]);
+    silent.platform.of_none = FAILED;
+    after(&silent, None, Some(&built)).await.unwrap();
+    assert_eq!(
+        uploads(&journal),
+        4,
+        "whether there is a later one is not said"
+    );
+
+    let gone = Built {
+        version: 9,
+        ..built
+    };
+    after(&first, None, Some(&gone)).await.unwrap();
+    assert_eq!(uploads(&journal), 5, "the engine has no such version");
 }
 
 #[tokio::test]

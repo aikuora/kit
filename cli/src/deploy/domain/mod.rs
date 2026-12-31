@@ -6,8 +6,11 @@ mod secrets;
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
+use base64::Engine as _;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 pub use install::{why, without_colors};
 pub use secrets::hidden;
@@ -83,6 +86,18 @@ pub struct Version {
     /// None from a platform that declares no model providers in its answer.
     #[serde(default)]
     pub model_providers: Vec<ModelProvider>,
+}
+
+/// A version by its number, and the bundle it was built from, by its SHA-256.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Built {
+    pub version: u32,
+    pub bundle: String,
+}
+
+/// The SHA-256 of `text`, as it is kept.
+pub fn digest(text: &str) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::digest(text))
 }
 
 /// Whether the version runs, so the command succeeds.

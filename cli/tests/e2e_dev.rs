@@ -105,6 +105,9 @@ fn a_save_is_a_new_version_with_nothing_to_approve(project: &Project, dev: &mut 
     std::fs::write(&tool, saved)?;
     dev.until("Nothing waits for your approval", ANSWERED_WITHIN)?;
     ensure!(times::versions(project)? != versions, "it made no version");
+    // A folder that is kept starts the next run as this one.
+    std::fs::write(&tool, before)?;
+    dev.until("Nothing waits for your approval", ANSWERED_WITHIN)?;
     Ok(())
 }
 

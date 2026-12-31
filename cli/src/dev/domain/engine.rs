@@ -107,14 +107,17 @@ impl Declared {
         Some(&provider.kind)
     }
 
-    /// What answers for each agent, its model's calls going where `routes` say.
-    pub fn answers(&self, routes: &Routes) -> Vec<Answers> {
-        let answers = self.agents.iter().filter_map(|agent| {
-            let real = routes.real(self.kind(&agent.name)?);
-            Some(Answers {
-                agent: agent.name.clone(),
-                by: if real { By::RealModel } else { By::TestModel },
-            })
+    /// What answers for each agent, its model's calls going where `routes` say; `None` while they are
+    /// not known to go anywhere.
+    pub fn answers(&self, routes: Option<&Routes>) -> Vec<Answers> {
+        let by = |agent: &Agent| match (routes, self.kind(&agent.name)) {
+            (Some(routes), Some(kind)) if routes.real(kind) => By::RealModel,
+            (Some(_), Some(_)) => By::TestModel,
+            _ => By::Unknown,
+        };
+        let answers = self.agents.iter().map(|agent| Answers {
+            agent: agent.name.clone(),
+            by: by(agent),
         });
         answers.collect()
     }
@@ -124,9 +127,9 @@ impl Declared {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Answers {
     pub agent: String,
-    /// `test_model` or `real_model` for now. It may gain values: with one a reader does not know, it is
+    /// `test_model`, `real_model`, or `unknown` while no call can leave the engine. It may gain values: with one a reader does not know, it is
     /// not known what answers.
-    #[schemars(with = "String", example = &"test_model", example = &"real_model")]
+    #[schemars(with = "String", example = &"test_model", example = &"real_model", example = &"unknown")]
     pub by: By,
 }
 
@@ -137,6 +140,7 @@ pub enum By {
     TestModel,
     /// The model the project declares, at its provider's official address.
     RealModel,
+    Unknown,
 }
 
 /// A system the tools may call, and the calls they may make to it.
@@ -312,13 +316,15 @@ mod tests {
         ] {
             let keyed = keyed.iter().map(|&kind| kind.to_owned()).collect();
             let routes = Routes::new(BTreeMap::new(), &keyed);
-            let answers = serde_json::to_value(declared.answers(&routes)).unwrap();
+            let answers = serde_json::to_value(declared.answers(Some(&routes))).unwrap();
             let said = json!([
                 {"agent": "support", "by": support},
                 {"agent": "billing", "by": billing},
             ]);
             assert_eq!(answers, said);
         }
+        let stopped = declared.answers(None);
+        assert!(stopped.len() == 2 && stopped.iter().all(|each| each.by == By::Unknown));
     }
 
     #[test]

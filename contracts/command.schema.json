@@ -86,11 +86,12 @@
           "type": "string"
         },
         "by": {
-          "description": "`test_model` or `real_model` for now. It may gain values: with one a reader does not know, it is\nnot known what answers.",
+          "description": "`test_model`, `real_model`, or `unknown` while no call can leave the engine. It may gain values: with one a reader does not know, it is\nnot known what answers.",
           "type": "string",
           "examples": [
             "test_model",
-            "real_model"
+            "real_model",
+            "unknown"
           ]
         }
       },

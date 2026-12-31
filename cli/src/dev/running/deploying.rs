@@ -35,8 +35,11 @@ impl Run<'_> {
         let Some(declared) = deployed.1 else {
             return Ok(());
         };
-        self.connect(&declared).await?;
-        self.enter_keys().await?;
+        let mut ready = self.connect(&declared).await;
+        if ready.is_ok() {
+            ready = self.enter_keys().await;
+        }
+        // The version runs even when its calls or its keys are not ready, so it is the one to go on with.
         let met = self.meet(&declared);
         self.declared = Some(declared);
         if met {
@@ -44,6 +47,7 @@ impl Run<'_> {
         } else {
             self.tell_answers();
         }
+        ready?;
         self.offer().await
     }
 

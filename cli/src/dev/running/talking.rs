@@ -6,29 +6,35 @@ use super::Run;
 impl Run<'_> {
     /// Tells whom messages go to, and what answers for each agent.
     pub(super) fn tell_agent(&mut self) {
-        self.answers = self.answers_now();
-        self.front.tell(&News::Agent {
-            name: self.agent.clone(),
-            answers: self.answers.clone(),
-        });
+        let news = self.agent_news();
+        self.front.tell(&news);
     }
 
     /// Tells a program again when something else answers for one of the agents. A person at a terminal
     /// is told at their next message.
     pub(super) fn tell_answers(&mut self) {
-        if self.front.is_application() && self.answers != self.answers_now() {
-            self.tell_agent();
+        if self.answers != self.answers_now() {
+            let news = self.agent_news();
+            self.front.tell_program(&news);
+        }
+    }
+
+    fn agent_news(&mut self) -> News {
+        self.answers = self.answers_now();
+        News::Agent {
+            name: self.agent.clone(),
+            answers: self.answers.clone(),
         }
     }
 
     fn answers_now(&self) -> Vec<Answers> {
+        // While `egress` is stopped after a change that failed, nothing answers.
+        let routes = self.back.is_none().then_some(&self.local.state.routes);
         let declared = self.declared.as_ref();
-        declared.map_or_else(Vec::new, |declared| {
-            declared.answers(&self.local.state.routes)
-        })
+        declared.map_or_else(Vec::new, |declared| declared.answers(routes))
     }
 
-    /// Whether a real model answers for `agent`: the developer set the key of its provider's kind.
+    /// Whether a real model answers for `agent`: the calls of its provider's kind go to the official address.
     pub(super) fn real(&self, agent: &str) -> bool {
         let declared = self.declared.as_ref();
         let kind = declared.and_then(|declared| declared.kind(agent));

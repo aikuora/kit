@@ -216,6 +216,9 @@ async fn a_program_runs_a_project_for_a_person() -> Result<()> {
     run.result("key", &json!({"name": kind, "key": KEY}))?;
     run.read = 0;
     run.told("agent", &answered_by("real_model"))?;
+    run.result("say", &json!({"text": "hello"}))?;
+    run.read = 0;
+    run.told("conversation", &json!({}))?;
     let stopped = run.result("stop", &json!({}))?;
     assert_eq!(stopped, json!({}));
     let last = run.said.get(run.read - 2).context("nothing before it")?;
@@ -228,6 +231,12 @@ async fn a_program_runs_a_project_for_a_person() -> Result<()> {
     again.result("initialize", &json!({"versions": [1]}))?;
     let first = again.told("agent", &json!({"name": "assistant"}))?;
     assert_eq!(first, answered_by("real_model"));
+    // As a `keys set` that fails leaves it.
+    let added = project.folder.join("aikuora/.aikuora/dev/added.json");
+    let mut kept: Value = serde_json::from_slice(&std::fs::read(&added)?)?;
+    kept["keyed"] = json!([]);
+    std::fs::write(&added, kept.to_string())?;
+    again.told("agent", &answered_by("test_model"))?;
     again.result("stop", &json!({}))?;
     ensure!(!again.ended()?.contains(KEY), "the key was said");
     holds_no_key(&project.folder)

@@ -154,7 +154,7 @@ it by itself. The test model does not, so write it in the page's box:
 And one sale, which the app draws in its own way:
 
 ```txt
-/show {"content": [{"kind": "component", "name": "sale", "data": {"id": 7, "day": "2026-03-02", "product": "Lamp", "city": "Lima", "units": 2, "cents": 4990}}]}
+/show {"content": [{"kind": "sale", "data": {"id": 7, "day": "2026-03-02", "product": "Lamp", "city": "Lima", "units": 2, "cents": 4990}}]}
 ```
 
 Under each one, the test model says `{"shown":true}`, which is what the engine told it.

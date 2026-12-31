@@ -29,16 +29,18 @@ impl Run<'_> {
 
     fn answers_now(&self) -> Vec<Answers> {
         // While `egress` is stopped after a change that failed, nothing answers.
-        let routes = self.back.is_none().then_some(&self.local.state.routes);
+        let known = self.back.is_none() && self.versions.sure();
+        let routes = known.then_some(&self.local.state.routes);
         let declared = self.declared.as_ref();
         declared.map_or_else(Vec::new, |declared| declared.answers(routes))
     }
 
     /// Whether a real model answers for `agent`: the calls of its provider's kind go to the official address.
+    /// While it is not known which version runs, none is said to.
     pub(super) fn real(&self, agent: &str) -> bool {
         let declared = self.declared.as_ref();
         let kind = declared.and_then(|declared| declared.kind(agent));
-        kind.is_some_and(|kind| self.local.state.routes.real(kind))
+        kind.is_some_and(|kind| self.versions.sure() && self.local.state.routes.real(kind))
     }
 
     /// Talks to the agent `name` from now on, or lists them all.

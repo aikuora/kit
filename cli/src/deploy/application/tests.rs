@@ -299,7 +299,10 @@ async fn a_chosen_project_is_deployed_and_a_version_that_never_builds_is_given_u
     let ports = ports(&journal, project_files(Some("b")), vec![State::Building]);
     assert_eq!(
         run(&ports, Some(other)).await,
-        Err(DeployError::StillBuilding(7))
+        Err(DeployError::Unsure {
+            version: Some(7),
+            error: Box::new(DeployError::StillBuilding(7))
+        })
     );
     assert!(
         journal

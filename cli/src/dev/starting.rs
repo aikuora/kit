@@ -49,12 +49,19 @@ pub struct Local {
     pub state: State,
     /// Where the connectors' calls go besides the stand-in system.
     pub beside: Beside,
+    pub tools: Tools,
     folder: Folder,
     file: PathBuf,
     secrets: PathBuf,
     name: String,
     user: String,
     images: Images,
+}
+
+/// The programs of the developer's a run uses, each found on their `PATH` by its name.
+pub struct Tools {
+    pub docker: PathBuf,
+    pub pnpm: PathBuf,
 }
 
 /// An engine that runs, and how it is reached.
@@ -99,6 +106,10 @@ impl Local {
         Ok(Self {
             state,
             beside: Beside::default(),
+            tools: Tools {
+                docker: DOCKER.into(),
+                pnpm: "pnpm".into(),
+            },
             file: folder.compose(),
             secrets: folder.secrets(),
             user: folder.owner()?,
@@ -116,6 +127,7 @@ impl Local {
             images: &self.images,
         };
         Compose {
+            docker: &self.tools.docker,
             name: &self.name,
             file: &self.file,
             settings: environment(&self.state, &installation),

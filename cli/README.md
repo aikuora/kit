@@ -168,7 +168,9 @@ once, since the issuer's address is part of the project.
 The first start makes a project governed by the local issuer's one person, `developer`, whom it
 signs in with no password, and adds the terminal as an app of the project. A start that was cut
 short goes on where it stopped. Each start then deploys. The bundle's own manifest, read with
-Node, names its agents and connectors. What the version may newly do is then shown and asked
+Node before it is sent, names its agents and connectors. When the platform took a version in but did
+not say how it stands, the run asks it again until it does: meanwhile no address changes, no version is
+offered for approval, and what answers for each agent is told as unknown. What the version may newly do is then shown and asked
 about: `y` approves, anything but `y`, `yes`, `n`, `no` or nothing asks again, and `/approve` shows
 it again after a no. A few times a second it compares the project's files with those last deployed,
 by their size and time, and deploys them once they stop changing; its apps, its test systems, the

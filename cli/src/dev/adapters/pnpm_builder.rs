@@ -1,12 +1,14 @@
 //! pnpm, which tells how its install left its settings when it wrote in them, so that is not taken
-//! for a save. What a person saves there meanwhile still is.
+//! for a save. What a person saves there meanwhile still is. It tells too what the bundle declares: a
+//! build whose manifest cannot be read fails, so no version is made of which that is not known.
 
 use std::path::Path;
 use std::sync::OnceLock;
 
-use super::super::domain::Files;
+use super::super::domain::{Declared, Files};
 use super::files::state;
-use crate::deploy::{BuildFailure, Builder, Pnpm};
+use super::manifest::{ManifestError, declared};
+use crate::deploy::{BUNDLE, BuildFailure, Builder, Pnpm};
 
 const SETTINGS: &str = "pnpm-workspace.yaml";
 /// The setting an install adds to: the packages of less than a day that it took.
@@ -15,6 +17,7 @@ const TAKEN: &str = "minimumReleaseAgeExclude:";
 pub struct PnpmBuilder<'a> {
     pub pnpm: Pnpm,
     pub installed: &'a OnceLock<Files>,
+    pub declares: &'a OnceLock<Result<Declared, ManifestError>>,
 }
 
 impl Builder for PnpmBuilder<'_> {
@@ -37,7 +40,19 @@ impl Builder for PnpmBuilder<'_> {
     }
 
     async fn build(&self, folder: &Path) -> Result<(), BuildFailure> {
-        self.pnpm.build(folder).await
+        self.pnpm.build(folder).await?;
+        let bundle = folder.join(BUNDLE);
+        // The deploy says why there is none.
+        if !bundle.is_file() {
+            return Ok(());
+        }
+        let read = declared(&bundle).await;
+        let failed = read.as_ref().err().map(|error| BuildFailure {
+            why: error.to_string(),
+            said: String::new(),
+        });
+        self.declares.get_or_init(|| read);
+        failed.map_or(Ok(()), Err)
     }
 }
 
@@ -91,6 +106,7 @@ mod tests {
         let builder = PnpmBuilder {
             pnpm,
             installed: &installed,
+            declares: &OnceLock::new(),
         };
         builder.install(project).await.unwrap();
         watch.installed(installed.into_inner().unwrap_or_default());

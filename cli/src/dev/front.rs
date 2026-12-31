@@ -36,6 +36,12 @@ impl Front {
         Self::of(Who::Application(Application::open(command)))
     }
 
+    /// A program that is told in `to`.
+    #[cfg(test)]
+    pub fn told_in(to: impl std::io::Write + Send + 'static) -> Self {
+        Self::of(Who::Application(Application::told_in("test", to)))
+    }
+
     fn of(who: Who) -> Self {
         Self {
             who,

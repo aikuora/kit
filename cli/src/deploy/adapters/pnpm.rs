@@ -10,6 +10,7 @@ use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 
+use super::super::domain::hidden;
 use super::super::ports::{BuildFailure, Builder};
 
 /// How long what pnpm printed is still read once it ended.
@@ -54,50 +55,39 @@ impl Pnpm {
             .kill_on_drop(true);
         let failed = |why: String, said: String| BuildFailure { why, said };
         let unheard = |error: std::io::Error| failed(error.to_string(), String::new());
-        let mut said = Vec::new();
-        let status = if let Some(kept) = &self.quiet {
-            let output = command.output().await.map_err(unheard)?;
-            if !output.status.success() {
-                said = [output.stdout, output.stderr].concat();
-                let _ = std::io::stderr().lock().write_all(&said);
-                let kept = OpenOptions::new().append(true).open(kept);
-                let _ = kept.and_then(|mut kept| kept.write_all(&said));
-            }
-            output.status
-        } else if heard {
-            let (status, all) = shown(command).await.map_err(unheard)?;
-            said = all;
-            status
+        let (status, said) = if self.quiet.is_some() || heard {
+            let shown = self.quiet.is_none();
+            read(command, shown).await.map_err(unheard)?
         } else {
-            command.status().await.map_err(unheard)?
+            (command.status().await.map_err(unheard)?, String::new())
         };
         if status.success() {
-            Ok(())
-        } else {
-            let said = String::from_utf8_lossy(&said).into_owned();
-            Err(failed(status.to_string(), said))
+            return Ok(());
         }
+        if let Some(kept) = &self.quiet {
+            let _ = stderr().lock().write_all(said.as_bytes());
+            let kept = OpenOptions::new().append(true).open(kept);
+            let _ = kept.and_then(|mut kept| kept.write_all(said.as_bytes()));
+        }
+        Err(failed(status.to_string(), said))
     }
 }
 
-/// Runs `command`, what it prints shown as it comes; how it ended, with all it printed.
-async fn shown(mut command: Command) -> std::io::Result<(ExitStatus, Vec<u8>)> {
+/// Runs `command`, what it prints shown as it comes when it is to be `shown`; how it ended, with all it
+/// printed. No secret of an address is in either.
+async fn read(mut command: Command, shown: bool) -> std::io::Result<(ExitStatus, String)> {
     let mut child = command
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
     let (from_out, from_err) = (child.stdout.take(), child.stderr.take());
-    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let mut out = Printed::new(shown.then(stdout));
+    let mut err = Printed::new(shown.then(stderr));
     let status = {
-        let reading = async {
-            tokio::join!(
-                copied(from_out, stdout(), &mut out),
-                copied(from_err, stderr(), &mut err)
-            );
-        };
+        let reading = async { tokio::join!(out.read(from_out), err.read(from_err)) };
         tokio::pin!(reading);
         tokio::select! {
-            () = &mut reading => child.wait().await?,
+            _ = &mut reading => child.wait().await?,
             // A script of the install may leave a program behind that holds its output open.
             status = child.wait() => {
                 let _ = tokio::time::timeout(LEFT, &mut reading).await;
@@ -105,19 +95,58 @@ async fn shown(mut command: Command) -> std::io::Result<(ExitStatus, Vec<u8>)> {
             }
         }
     };
-    Ok((status, [out, err].concat()))
+    Ok((status, out.end() + &err.end()))
 }
 
-/// Writes what `from` gives in `to` as it comes, and adds it to `all`.
-async fn copied(from: Option<impl AsyncRead + Unpin>, mut to: impl Write, all: &mut Vec<u8>) {
-    let Some(mut from) = from else {
-        return;
-    };
-    let mut piece = [0; 4096];
-    while let Ok(read @ 1..) = from.read(&mut piece).await {
-        let _ = to.write_all(&piece[..read]);
-        let _ = to.flush();
-        all.extend_from_slice(&piece[..read]);
+/// What a program printed on one of its outputs, shown in `to` by whole lines, since a piece of one may
+/// end within a secret.
+struct Printed<W> {
+    to: Option<W>,
+    said: String,
+    /// The line not ended yet.
+    line: Vec<u8>,
+}
+
+impl<W: Write> Printed<W> {
+    fn new(to: Option<W>) -> Self {
+        Self {
+            to,
+            said: String::new(),
+            line: Vec::new(),
+        }
+    }
+
+    async fn read(&mut self, from: Option<impl AsyncRead + Unpin>) {
+        let Some(mut from) = from else {
+            return;
+        };
+        let mut piece = [0; 4096];
+        while let Ok(read @ 1..) = from.read(&mut piece).await {
+            self.line.extend_from_slice(&piece[..read]);
+            let end = self.line.iter().rposition(|each| b"\n\r".contains(each));
+            if let Some(end) = end {
+                let left = self.line.split_off(end + 1);
+                self.tell();
+                self.line = left;
+            }
+        }
+    }
+
+    /// Shows and keeps what was read.
+    fn tell(&mut self) {
+        let said = hidden(&String::from_utf8_lossy(&self.line));
+        if let Some(to) = &mut self.to {
+            let _ = to.write_all(said.as_bytes());
+            let _ = to.flush();
+        }
+        self.said.push_str(&said);
+        self.line.clear();
+    }
+
+    /// All it said, with what it left without the end of its line.
+    fn end(mut self) -> String {
+        self.tell();
+        self.said
     }
 }
 
@@ -231,6 +260,53 @@ mod tests {
         assert_eq!(failure.said, "out\nerr\n");
         // What it left running holds its output open for longer.
         assert!(started.elapsed() < Duration::from_secs(20));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    /// A pnpm that does what `script` says, and the folder it is in, with a transcript.
+    fn doing(name: &str, script: &str) -> (PathBuf, PathBuf) {
+        let folder =
+            std::env::temp_dir().join(format!("aikuora-cli-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("dev.log"), "").unwrap();
+        let program = folder.join("pnpm.sh");
+        std::fs::write(&program, format!("#!/bin/sh\n{script}")).unwrap();
+        std::process::Command::new("chmod")
+            .arg("+x")
+            .arg(&program)
+            .status()
+            .unwrap();
+        (folder, program)
+    }
+
+    #[tokio::test]
+    async fn a_program_an_install_leaves_running_does_not_hold_a_quiet_one() {
+        let (folder, program) = doing(
+            "left",
+            "echo out\nsleep 30 &\n[ \"$1\" = install ] || exit 1\n",
+        );
+        let pnpm = Pnpm::new(program).quiet(folder.join("dev.log"));
+        let started = std::time::Instant::now();
+        pnpm.install(&folder).await.unwrap();
+        let failure = pnpm.build(&folder).await.unwrap_err();
+        assert_eq!(failure.said, "out\n");
+        assert!(started.elapsed() < Duration::from_secs(20));
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[tokio::test]
+    async fn what_a_registrys_address_keeps_secret_is_never_kept() {
+        let (folder, program) = doing(
+            "secret",
+            "echo 'GET https://user:TOKEN@r.example/zod?token=TOKEN: Not Found - 404'\nexit 1\n",
+        );
+        let kept = folder.join("dev.log");
+        let hidden = "GET https://***@r.example/zod?***: Not Found - 404\n";
+        let failure = Pnpm::new(&program).install(&folder).await.unwrap_err();
+        assert_eq!(failure.said, hidden);
+        let quiet = Pnpm::new(program).quiet(kept.clone());
+        assert_eq!(quiet.install(&folder).await.unwrap_err().said, hidden);
+        assert_eq!(std::fs::read_to_string(kept).unwrap(), hidden);
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

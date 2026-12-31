@@ -5,6 +5,7 @@ mod asking;
 mod deploying;
 mod reading;
 mod serving;
+mod settling;
 mod switching;
 mod talking;
 
@@ -18,13 +19,14 @@ use tokio::signal::ctrl_c;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::Mutex;
 use tokio::task::JoinSet;
+use tokio::time::Instant;
 
 use super::adapters::compose;
 use super::adapters::folder;
 use super::beside::Programs;
 use super::domain::{
     Answers, Calls, Declared, Desk, EngineState, Following, Id, News, Order, Origin, Routes, Talk,
-    Watch, unsettled,
+    Versions, Watch, unsettled,
 };
 use super::front::{self, Front};
 use super::starting::{Local, Reached};
@@ -162,6 +164,10 @@ struct Run<'a> {
     desk: Desk,
     following: Following,
     declared: Option<Declared>,
+    versions: Versions,
+    /// When to ask the platform again how a version stands, and how long to wait after that.
+    asks_at: Option<Instant>,
+    asks_after: Duration,
     watch: Watch,
     waiting: Calls,
     /// The routes `egress` could not start with, so they are not tried again and again.
@@ -202,6 +208,9 @@ impl<'a> Run<'a> {
             desk: Desk::default(),
             following: Following::default(),
             declared: None,
+            versions: Versions::default(),
+            asks_at: None,
+            asks_after: Duration::ZERO,
             watch: Watch::default(),
             waiting: Calls::default(),
             refused: None,
@@ -363,3 +372,6 @@ impl<'a> Run<'a> {
         Ok(session)
     }
 }
+
+#[cfg(test)]
+mod tests;

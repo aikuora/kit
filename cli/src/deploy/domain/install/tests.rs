@@ -139,3 +139,16 @@ fn what_is_no_error_of_pnpm_is_not_explained() {
         assert_eq!(why(said), None, "{said}");
     }
 }
+
+#[test]
+fn a_404_is_the_cause_only_when_the_error_says_it() {
+    // Up to pnpm 11 the error is one line, and pnpm 12's causes end where its help starts.
+    for said in [
+        "[ERR_PNPM_FETCH_401] GET https://r.example/one: Unauthorized - 401\nGET https://r.example/two: Not Found - 404\n",
+        "Error: ERR_PNPM_FETCH_401\n\n  × installing dependencies\n  ╰─▶ GET https://r.example/one: Unauthorized - 401\n  help: GET https://r.example/two: Not Found - 404\n",
+    ] {
+        let why = why(said).unwrap();
+        assert!(why.starts_with("ERR_PNPM_FETCH_401: "), "{why}");
+        assert!(why.ends_with("Unauthorized - 401"), "{why}");
+    }
+}

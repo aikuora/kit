@@ -14,6 +14,7 @@ mod routes;
 mod rpc;
 mod screen;
 mod taking;
+mod versions;
 mod watch;
 
 pub use added::{Added, App, Engine, Origin};
@@ -33,6 +34,7 @@ pub use rpc::{
     Request, Response, Said, line,
 };
 pub use screen::plain;
+pub use versions::{Stands, Versions};
 pub use watch::{Files, Watch};
 
 /// The person the local issuer signs in, the only one of a local run.

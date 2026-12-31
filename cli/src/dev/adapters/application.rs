@@ -2,7 +2,7 @@
 //! requests, read on a thread of their own since a read of standard input cannot be given up, and
 //! what it is told. Nothing else is ever written to standard output here.
 
-use std::io::{BufRead, Read};
+use std::io::{BufRead, Read, Write};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -74,10 +74,15 @@ impl Line {
 
 impl Application {
     pub fn open(command: &'static str) -> Self {
+        Self::told_in(command, std::io::stdout())
+    }
+
+    /// One that is told in `to`.
+    pub fn told_in(command: &'static str, to: impl Write + Send + 'static) -> Self {
         let agent = coding_agent_here();
         let (sender, requests) = channel(WAITING_REQUESTS);
         let line = Line {
-            outbox: Outbox::to(std::io::stdout()),
+            outbox: Outbox::to(to),
             asked_to_stop: Arc::new(watch::Sender::new(None)),
         };
         let shared = line.clone();

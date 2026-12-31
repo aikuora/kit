@@ -10,6 +10,8 @@ mod ports;
 pub use adapters::pause::Sleep;
 pub use adapters::platform::PlatformApi;
 pub use adapters::pnpm::Pnpm;
-pub use application::{Ports, Target, deploy};
-pub use domain::{BUNDLE, Change, answer, line, refusal, refused, runs, without_colors};
+pub use application::{DeployError, Ports, Target, deploy, version};
+pub use domain::{
+    BUNDLE, Change, State, Version, answer, line, refusal, refused, runs, without_colors,
+};
 pub use ports::{BuildFailure, Builder};

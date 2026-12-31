@@ -120,7 +120,8 @@ async function look(session: Session): Promise<void> {
 /** Follows every page, in one project. */
 async function guide(desk: Desk): Promise<void> {
   const { cwd, session } = await start(desk);
-  expectWrites(await desk.received(cwd), [{ text: "my first record" }]);
+  const approved = ["my first record", "record 1", "record 3"].map((text) => ({ text }));
+  expectWrites(await desk.received(cwd), approved);
   process.stdout.write("start: followed\n");
   await count(session);
   process.stdout.write(`scripts: ${QUESTIONS.length} exact answers\n`);

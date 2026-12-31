@@ -139,7 +139,32 @@ turn ended: answered
 The script read every sale of March. The model got only the answer, 79. Reading waits for no one, and a
 write inside a script waits for you, as in step 3.
 
-## 5. See it in your own app
+## 5. Approve many writes at once
+
+A script can ask for many writes together, with `together`. You see them all in one list, and answer once:
+
+```text
+> /run_script {"script": "len(together(save, [{'text': f'record {n}'} for n in range(1, 4)]))"}
+script:
+       len(together(save, [{'text': f'record {n}'} for n in range(1, 4)]))
+waits: one list of 3 calls (host records.example)
+       Saves a record with the given text
+    1. POST /records {"text":"record 1"}
+    2. POST /records {"text":"record 2"}
+    3. POST /records {"text":"record 3"}
+If you approve them, they go to a stand-in system, never to records.example.
+Approve these 3 calls? A number, such as 2 or 5-7, takes calls out. [y/N] 2
+Approve 2 of these 3 calls, without 2? A number takes one out or puts it back. [y/N] y
+Approved: it sends 2 of 3, one after another.
+script succeeded: {"printed":"","value":3}
+agent: {"printed":"","value":3}
+turn ended: answered
+```
+
+Type `2` to take the second one out, and `y` to send the other two. Nothing leaves before your `y`. The
+script gets a result for each write, also for the one you took out, so it still counts 3.
+
+## 6. See it in your own app
 
 `aikuora dev` also runs the web app in `apps/web/`. It prints `apps/web runs: open …`, with its
 address. Open it, and choose **Sign in**. You talk to the same agent there, as a person who uses your app.
@@ -162,7 +187,7 @@ Under each one, the test model says `{"shown":true}`, which is what the engine t
 `apps/web/page.ts` says how each one looks. Nothing an agent sends can change that look, or run code in
 the page.
 
-## 6. Change something
+## 7. Change something
 
 Leave `aikuora dev` running. Open `aikuora/tools/save.ts` in your editor, change its `description`,
 and save the file. `aikuora dev` deploys it at once. If the change lets a tool do more than before, it

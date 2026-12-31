@@ -87,7 +87,8 @@ async function say({ request, response }: Visit): Promise<void> {
 async function answer({ request, response }: Visit): Promise<void> {
   const form = await formOf(request);
   const [approval, button] = [form.get("approval") ?? "", form.get("button") ?? ""];
-  await people.get(idOf(request))?.answer(approval, button, Number(form.get("version")));
+  const version = Number(form.get("version"));
+  await people.get(idOf(request))?.answer(approval, button, version, form.getAll("leaves"));
   go(response, "/");
 }
 

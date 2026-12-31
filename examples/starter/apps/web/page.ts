@@ -1,6 +1,6 @@
-// The page: the conversation, and the write that waits for the person. React draws it on the server, so
-// every text of the agent's or of a person's is only text. `Screen` draws each answer: a table, a
-// record, one of the parts below, or its words.
+// The page: the conversation, and what waits for the person, a write or a list of them. React draws it
+// on the server, so every text of the agent's or of a person's is only text. `Screen` draws each
+// answer: a table, a record, one of the parts below, or its words.
 import { createElement as h } from "react";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -42,13 +42,34 @@ function shown(json: string): string {
   return json.replace(/\p{Cf}/gu, (hidden) => `\\u{${hidden.codePointAt(0)?.toString(16)}}`);
 }
 
-/** How this app draws a write that waits. */
+/** How this app draws what waits: a write, or a list of them that is answered once. */
 const write: TreeComponents = {
-  effect: ({ node, children }) =>
+  list: ({ node, children }) =>
+    h(
+      "section",
+      { className: "list" },
+      h(
+        "h2",
+        null,
+        node.count === 1 ? "One write waits for you" : `${node.count} writes wait for you`,
+      ),
+      node.of > 1 &&
+        h("p", null, `List ${node.number} of ${node.of}. They hold ${node.total_count} in all.`),
+      children,
+    ),
+  effect: ({ node, choice, children }) =>
     h(
       "section",
       { className: "write" },
       h("h2", null, `${node.tool} wants to send`),
+      // Only a write of a list has a box. Without its mark, it is not sent.
+      choice &&
+        h(
+          "label",
+          null,
+          h("input", { type: "checkbox", name: "leaves", value: node.id, defaultChecked: true }),
+          " Send it",
+        ),
       h("p", null, `${node.method} https://${node.host}${node.path}`),
       children,
     ),
@@ -63,7 +84,7 @@ const write: TreeComponents = {
     ),
 };
 
-/** The write that waits, in a form: each of its buttons sends the person's answer. */
+/** What waits, in a form: each of its buttons sends the person's answer. */
 function Write({ approval, tree }: Waiting): ReactElement {
   return h(
     "form",

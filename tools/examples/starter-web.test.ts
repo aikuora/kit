@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import type { TreeNode } from "../../sdks/typescript/client/src/react.ts";
+import type { TreeNode } from "../../sdks/typescript/client/src/index.ts";
 import { page } from "../../examples/starter/apps/web/page.ts";
 import type { Line, Person } from "../../examples/starter/apps/web/person.ts";
 
@@ -81,6 +81,41 @@ describe("the starter's page", () => {
       ["no", "Reject"],
     ]);
     expect(html).not.toContain('action="/say"');
+  });
+
+  it("asks once for a list, with a box for each write", () => {
+    const writes = ["one", "two"].map((value) => ({
+      kind: "effect" as const,
+      id: `write-${value}`,
+      tool: "save",
+      connector: "records",
+      host: "records.example",
+      method: "POST",
+      path: "/records",
+      write: true,
+      children: [{ kind: "fact" as const, id: `fact-${value}`, name: "text", in: "body", value }],
+    }));
+    const children = [
+      ...writes,
+      { kind: "action", id: "yes", action: "approve" },
+      { kind: "action", id: "no", action: "reject" },
+    ] as TreeNode[];
+    const list = { kind: "list" as const, id: "l", number: 2, of: 3, count: 2, total_count: 102 };
+    const tree = { id: "t", version: 1, root: { ...list, children } };
+    const html = drawn([], { approval: "a", tree });
+    expect(html).toContain("2 writes wait for you");
+    expect(html).toContain("List 2 of 3. They hold 102 in all.");
+    const boxes = [...html.matchAll(/<input type="checkbox"[^>]*>/g)].map(([box]) => box);
+    expect(boxes.map((box) => / value="([^"]+)"/.exec(box)?.[1])).toEqual(
+      writes.map(({ id }) => id),
+    );
+    expect(boxes.every((box) => box.includes('name="leaves"') && box.includes("checked"))).toBe(
+      true,
+    );
+    expect(html.match(/<button/g)).toHaveLength(2);
+    // A list the page cannot draw whole offers no answer.
+    const short = { ...tree, root: { ...tree.root, count: 3 } };
+    expect(drawn([], { approval: "a", tree: short })).not.toContain("<button");
   });
 
   it("signs in as the guide's page says", () => {

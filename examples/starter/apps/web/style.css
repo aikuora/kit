@@ -76,11 +76,20 @@ dd {
 }
 .write {
   display: block;
+  overflow-wrap: anywhere;
 }
-.write button + button {
+/* A value is seen whole before it is approved, however long. */
+.write pre {
+  white-space: break-spaces;
+}
+.write button + button,
+.list button + button {
   margin-inline-start: 0.5rem;
 }
-input {
+.list .write {
+  margin-block: 1rem;
+}
+input[name="text"] {
   min-width: 16rem;
 }
 input,

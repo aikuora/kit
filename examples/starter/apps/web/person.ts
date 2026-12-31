@@ -1,7 +1,7 @@
 // One person who signed in, with their conversation: it talks to the agent as them, and keeps what they
 // should see.
 import { AnswerRefused, client, exchange, PlatformError, TokenRefused } from "@aikuora/client";
-import type { InterfaceTree, PlatformToken, SessionEvent } from "@aikuora/client";
+import type { ApprovalState, InterfaceTree, PlatformToken, SessionEvent } from "@aikuora/client";
 import type { ScreenAnswer } from "@aikuora/client/react";
 import { ResponseBodyError } from "oauth4webapi";
 
@@ -14,10 +14,17 @@ const MINUTE = 60_000;
 const where = { platform: setting("AIKUORA_PLATFORM"), project: setting("AIKUORA_PROJECT") };
 const app = { clientId: setting("AIKUORA_CLIENT_ID"), secret: setting("AIKUORA_APP_SECRET") };
 
-/** A write that waits for the person, and the exact effect to show them. */
+/** A write that waits for the person, or a list of them, and the exact effect to show them. */
 export interface Waiting {
   readonly approval: string;
   readonly tree: InterfaceTree;
+}
+
+/** The writes of a list the person took out. A write alone has none to take out. */
+function takenOut({ root }: InterfaceTree, leaves: readonly string[]): string[] | undefined {
+  if (root.kind !== "list") return undefined;
+  const writes = root.children.filter(({ kind }) => kind === "effect").map(({ id }) => id);
+  return writes.filter((id) => !leaves.includes(id));
 }
 
 /** Whether the sign-in is over, so only a new one helps. */
@@ -55,28 +62,36 @@ export class Person {
     await this.#follow(this.#session);
   }
 
-  /** Answers a write with the button the person pressed. */
-  async answer(approval: string, button: string, version: number): Promise<void> {
+  /** Answers with the button the person pressed. Of a list, `leaves` are the writes left in it. */
+  async answer(
+    approval: string,
+    button: string,
+    version: number,
+    leaves: readonly string[],
+  ): Promise<void> {
     const waiting = this.waiting;
     if (waiting?.approval !== approval || this.#session === undefined) return;
     // So a second press of the button does nothing.
     this.waiting = undefined;
     try {
-      await this.#aikuora.approvals.answer(approval, button, version);
+      const out = takenOut(waiting.tree, leaves);
+      await this.#aikuora.approvals.answer(approval, button, version, out);
     } catch (error) {
       this.waiting = waiting;
       if (!(error instanceof AnswerRefused)) throw error;
-      if (await this.#stillWaits(approval)) return;
+      // It may have expired.
+      const state = await this.#show(approval);
+      if (state === "pending") return;
+      this.#note(`Your answer came late. What waited is ${state}.`);
     }
     await this.#follow(this.#session);
   }
 
-  /** Reads again a write whose answer was refused. It may have expired. */
-  async #stillWaits(approval: string): Promise<boolean> {
+  /** Shows what waits, if it still does, and says how it stands. */
+  async #show(approval: string): Promise<ApprovalState> {
     const { state, tree } = await this.#aikuora.approvals.read(approval);
     this.waiting = state === "pending" ? { approval, tree } : undefined;
-    if (state !== "pending") this.#note(`Your answer came late. The write is ${state}.`);
-    return state === "pending";
+    return state;
   }
 
   /** Reads what happens, from the last thing seen. */
@@ -84,7 +99,7 @@ export class Person {
     for await (const streamed of this.#aikuora.stream(session, this.#lastSeen)) {
       if (streamed.type === "text") continue;
       this.#lastSeen = streamed.event.seq;
-      if (this.#keep(streamed.event.event)) return;
+      if (await this.#keep(streamed.event.event)) return;
     }
   }
 
@@ -93,14 +108,15 @@ export class Person {
   }
 
   /** Keeps what the person should see. True when there is nothing more to wait for. */
-  #keep(event: SessionEvent["event"]): boolean {
+  async #keep(event: SessionEvent["event"]): Promise<boolean> {
     switch (event.type) {
       case "answer":
         if (event.text !== "") this.lines.push({ by: "agent", answer: event });
         return false;
       case "tool_waiting":
         this.waiting = { approval: event.approval_id, tree: event.tree };
-        return true;
+        // After a no to one list, the lists that came with it no longer wait.
+        return (await this.#show(event.approval_id)) === "pending";
       case "script":
         this.#note(`The agent wrote a script:\n${event.text}`);
         return false;

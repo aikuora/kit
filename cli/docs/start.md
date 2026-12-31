@@ -184,6 +184,15 @@ And one sale, which the app draws in its own way:
 
 Under each one, the test model says `{"shown":true}`, which is what the engine told it.
 
+Ask for many writes there too:
+
+```txt
+/run_script {"script": "len(together(save, [{'text': f'record {n}'} for n in range(1, 4)]))"}
+```
+
+The page shows the three writes, each with a checkbox. Take the mark off one, and choose **Approve**: only
+the other two are sent.
+
 `apps/web/page.ts` says how each one looks. Nothing an agent sends can change that look, or run code in
 the page.
 

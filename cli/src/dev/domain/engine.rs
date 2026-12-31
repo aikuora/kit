@@ -127,7 +127,7 @@ impl Declared {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct Answers {
     pub agent: String,
-    /// `test_model`, `real_model`, or `unknown` while no call can leave the engine, a new version is made ready, or it is not known which
+    /// `test_model`, `real_model`, or `unknown` while no call can leave the engine, a new version that changes it is made ready, or it is not known which
     /// version runs. It may gain values: with one a reader does not know, it is not known what answers.
     #[schemars(with = "String", example = &"test_model", example = &"real_model", example = &"unknown")]
     pub by: By,

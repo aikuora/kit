@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/aikuora/kit/compare/cli-v0.7.0...cli-v0.8.0) (2026-12-31)
+
+
+### Features
+
+* answer many writes at once in the starter's app ([#71](https://github.com/aikuora/kit/issues/71)) ([063807d](https://github.com/aikuora/kit/commit/063807da394ed0ffa95e1f47431e3381f55a54e7))
+* open an unchanged project without a new version ([#73](https://github.com/aikuora/kit/issues/73)) ([f8e2a74](https://github.com/aikuora/kit/commit/f8e2a746ee9b0952b3e0adb61b8dd76599e67950))
+
 ## [0.7.0](https://github.com/aikuora/kit/compare/cli-v0.6.0...cli-v0.7.0) (2026-12-31)
 
 

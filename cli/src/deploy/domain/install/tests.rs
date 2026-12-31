@@ -48,25 +48,31 @@ fn node_is_named_only_when_it_is_what_is_refused() {
 }
 
 #[test]
-fn a_package_the_registry_does_not_have_is_named() {
-    for (name, package) in [
+fn what_could_not_be_downloaded_is_named() {
+    for (name, what) in [
         ("tarball", "@aikuora/sdk@0.4.0"),
         ("workspace", "@aikuora/sdk@0.4.0"),
         ("absent", "@aikuora/absent"),
+        ("url", "https://files.example/files/abc1234.tgz"),
     ] {
         for why in whys(name) {
-            let said = format!("pnpm could not download {package}, which");
+            let said = format!("pnpm could not download {what}, whose");
             assert!(why.starts_with(&said), "{why}");
             assert!(why.ends_with("try again in a few minutes"), "{why}");
         }
     }
-    let [plain, below] = [
-        "https://r.example/zod/-/zod-4.6.7.tgz",
-        "https://r.example/npm/all/zod",
-    ]
-    .map(|address| missing(&format!("GET {address}: Not Found - 404")));
-    assert_eq!(plain.as_deref(), Some("zod@4.6.7"));
-    assert_eq!(below.as_deref(), Some("zod"));
+    let below = packed("https://r.example/npm/all/zod/-/zod-4.6.7.tgz");
+    assert_eq!(below.as_deref(), Some("zod@4.6.7"));
+}
+
+#[test]
+fn an_error_in_colors_is_read_as_any() {
+    let colored = "Error: \u{1b}[31mERR_PNPM_TARBALL_SIBLING_FETCH_FAILED\u{1b}[0m\n\n  \u{1b}[31m×\u{1b}[0m installing dependencies\n\u{1b}[31m  ╰─▶ \u{1b}[0mTarball server returned HTTP 404 for https://r.example/zod/-/zod-4.6.7.tgz\n";
+    let why = why(colored).unwrap();
+    assert!(
+        why.starts_with("pnpm could not download zod@4.6.7,"),
+        "{why}"
+    );
 }
 
 #[test]
@@ -95,10 +101,39 @@ fn any_other_error_is_said_as_pnpm_says_it() {
 }
 
 #[test]
+fn an_error_without_a_code_is_said_too() {
+    let [ten, eleven, twelve] = whys("json");
+    for why in [ten, eleven] {
+        assert!(
+            why.starts_with("Expected double-quoted property name in JSON"),
+            "{why}"
+        );
+    }
+    assert_eq!(
+        twelve,
+        "derive workspace root and package manager policy: read package manager policy: EOF while parsing a value at line 2 column 0"
+    );
+    let [ten, eleven, twelve] = whys("script");
+    for why in [ten, eleven] {
+        assert_eq!(why, "ELIFECYCLE: Command failed with exit code 3.");
+    }
+    assert!(
+        twelve.ends_with("`exit 3` exited with exit status: 3"),
+        "{twelve}"
+    );
+    for why in whys("link") {
+        assert!(
+            why.contains("\"a@workspace:*\" is in the dependencies but"),
+            "{why}"
+        );
+    }
+}
+
+#[test]
 fn what_is_no_error_of_pnpm_is_not_explained() {
     for said in [
         "",
-        " ELIFECYCLE  Command failed with exit code 1.\n",
+        "Killed\n",
         " WARN  GET https://r.example/zod error (ERR_PNPM_FETCH_503). Will retry in 10 seconds.\n",
     ] {
         assert_eq!(why(said), None, "{said}");

@@ -4,12 +4,16 @@
 use std::fs::OpenOptions;
 use std::io::{Write, stderr, stdout};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
+use std::time::Duration;
 
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 
 use super::super::ports::{BuildFailure, Builder};
+
+/// How long what pnpm printed is still read once it ended.
+const LEFT: Duration = Duration::from_secs(1);
 
 pub struct Pnpm {
     /// The program to run, `pnpm` on the builder's `PATH`.
@@ -61,15 +65,9 @@ impl Pnpm {
             }
             output.status
         } else if heard {
-            let mut child = command
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .map_err(unheard)?;
-            let (out, err) = (child.stdout.take(), child.stderr.take());
-            let (out, err) = tokio::join!(shown(out, stdout()), shown(err, stderr()));
-            said = [out, err].concat();
-            child.wait().await.map_err(unheard)?
+            let (status, all) = shown(command).await.map_err(unheard)?;
+            said = all;
+            status
         } else {
             command.status().await.map_err(unheard)?
         };
@@ -82,11 +80,38 @@ impl Pnpm {
     }
 }
 
-/// Writes what `from` gives in `to` as it comes; all of it.
-async fn shown(from: Option<impl AsyncRead + Unpin>, mut to: impl Write) -> Vec<u8> {
-    let mut all = Vec::new();
+/// Runs `command`, what it prints shown as it comes; how it ended, with all it printed.
+async fn shown(mut command: Command) -> std::io::Result<(ExitStatus, Vec<u8>)> {
+    let mut child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let (from_out, from_err) = (child.stdout.take(), child.stderr.take());
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let status = {
+        let reading = async {
+            tokio::join!(
+                copied(from_out, stdout(), &mut out),
+                copied(from_err, stderr(), &mut err)
+            );
+        };
+        tokio::pin!(reading);
+        tokio::select! {
+            () = &mut reading => child.wait().await?,
+            // A script of the install may leave a program behind that holds its output open.
+            status = child.wait() => {
+                let _ = tokio::time::timeout(LEFT, &mut reading).await;
+                status?
+            }
+        }
+    };
+    Ok((status, [out, err].concat()))
+}
+
+/// Writes what `from` gives in `to` as it comes, and adds it to `all`.
+async fn copied(from: Option<impl AsyncRead + Unpin>, mut to: impl Write, all: &mut Vec<u8>) {
     let Some(mut from) = from else {
-        return all;
+        return;
     };
     let mut piece = [0; 4096];
     while let Ok(read @ 1..) = from.read(&mut piece).await {
@@ -94,7 +119,6 @@ async fn shown(from: Option<impl AsyncRead + Unpin>, mut to: impl Write) -> Vec<
         let _ = to.flush();
         all.extend_from_slice(&piece[..read]);
     }
-    all
 }
 
 impl Builder for Pnpm {
@@ -192,14 +216,21 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("aikuora-cli-heard-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let program = folder.join("pnpm.sh");
-        std::fs::write(&program, "#!/bin/sh\necho out\necho err >&2\nexit 1\n").unwrap();
+        std::fs::write(
+            &program,
+            "#!/bin/sh\necho out\necho err >&2\nsleep 30 &\nexit 1\n",
+        )
+        .unwrap();
         std::process::Command::new("chmod")
             .arg("+x")
             .arg(&program)
             .status()
             .unwrap();
+        let started = std::time::Instant::now();
         let failure = Pnpm::new(program).install(&folder).await.unwrap_err();
         assert_eq!(failure.said, "out\nerr\n");
+        // What it left running holds its output open for longer.
+        assert!(started.elapsed() < Duration::from_secs(20));
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

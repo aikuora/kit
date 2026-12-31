@@ -73,3 +73,26 @@ If you need the full list of all 1 published versions run "pnpm view @aikuora/sd
  ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/@aikuora%2Fsdk: request to https://registry.npmjs.org/@aikuora%2Fsdk failed, reason: connect ECONNREFUSED 127.0.0.1:1
 
 This error happened while installing a direct dependency of /projects/notes/aikuora
+=== json
+ ERROR  Expected double-quoted property name in JSON at position 17 (line 2 column 1) while parsing '{"name":"notes",' in /projects/notes/aikuora/package.json
+For help, run: pnpm help install
+=== script
+Already up to date
+. postinstall$ exit 3
+. postinstall: Failed
+ ELIFECYCLE  Command failed with exit code 3.
+ WARN   Local package.json exists, but node_modules missing, did you mean to install?
+=== link
+ ERR_PNPM_WORKSPACE_PKG_NOT_FOUND  In : "a@workspace:*" is in the dependencies but no package named "a" is present in the workspace
+
+This error happened while installing a direct dependency of /projects/notes/aikuora
+
+Packages found in the workspace: 
+=== url
+ WARN  HEAD https://files.example/files/abc1234.tgz error (501). Will retry in 10 seconds. 2 retries left.
+ WARN  HEAD https://files.example/files/abc1234.tgz error (501). Will retry in 1 minute. 1 retries left.
+ ERR_PNPM_FETCH_404  GET https://files.example/files/abc1234.tgz: Not Found - 404
+
+This error happened while installing a direct dependency of /projects/notes/aikuora
+
+No authorization header was set for the request.

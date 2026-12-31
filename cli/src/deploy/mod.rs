@@ -11,5 +11,5 @@ pub use adapters::pause::Sleep;
 pub use adapters::platform::PlatformApi;
 pub use adapters::pnpm::Pnpm;
 pub use application::{Ports, Target, deploy};
-pub use domain::{BUNDLE, Change, answer, line, refusal, refused, runs};
+pub use domain::{BUNDLE, Change, answer, line, refusal, refused, runs, without_colors};
 pub use ports::{BuildFailure, Builder};

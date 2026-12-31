@@ -62,3 +62,28 @@ Error: ERR_PNPM_RESOLVING_NPM_RESOLVER_NETWORK_ERROR
   ├─▶ tcp connect error
   ╰─▶ Connection refused (os error 61)
 
+=== json
+Error:   × derive workspace root and package manager policy
+  ├─▶ read package manager policy
+  ╰─▶ EOF while parsing a value at line 2 column 0
+
+=== script
+. postinstall$ exit 3
+. postinstall: Failed
+Error: ERR_PNPM_EXECUTOR_LIFECYCLE_SCRIPT_FAILED
+
+  × installing dependencies
+  ╰─▶ /projects/notes/aikuora postinstall: `exit 3` exited with exit status: 3
+
+=== link
+Error:   × installing dependencies
+  ╰─▶ Failed to resolve dependency tree: Failed to resolve dependency: In /projects/notes/aikuora: "a@workspace:*" is in the dependencies but no package named "a" is present in the workspace
+
+      Failed to resolve a@workspace:*
+
+=== url
+Error:   × installing dependencies
+  ╰─▶ Failed to resolve dependency tree: Failed to resolve dependency: Tarball server returned HTTP 404 for https://files.example/files/abc1234.tgz
+
+      Failed to resolve a@https://files.example/files/abc1234.tgz
+

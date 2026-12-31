@@ -8,7 +8,7 @@ use std::fmt::Write;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub use install::why;
+pub use install::{why, without_colors};
 
 /// Where the build writes the bundle, below the project's folder.
 pub const BUNDLE: &str = ".aikuora/build/project.js";

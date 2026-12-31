@@ -165,6 +165,8 @@ struct Run<'a> {
     following: Following,
     declared: Option<Declared>,
     versions: Versions,
+    /// Whether a version came to run and what it declares is not yet what the run goes on with.
+    arriving: bool,
     /// When to ask the platform again how a version stands, and how long to wait after that.
     asks_at: Option<Instant>,
     asks_after: Duration,
@@ -209,6 +211,7 @@ impl<'a> Run<'a> {
             following: Following::default(),
             declared: None,
             versions: Versions::default(),
+            arriving: false,
             asks_at: None,
             asks_after: Duration::ZERO,
             watch: Watch::default(),

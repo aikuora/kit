@@ -63,8 +63,11 @@ fn an_agents_bold_loses_its_marks_and_nothing_else_does() {
 #[test]
 fn an_answer_names_the_trees_own_nodes_and_an_unknown_tree_gives_none() {
     let read = |value: Value| serde_json::from_value::<Tree>(value).unwrap();
-    let effect = read(tree("/records", vec![])).effect().unwrap();
-    assert_eq!((effect.node(true), effect.node(false)), ("yes", "no"));
+    let shown = read(tree("/records", vec![]));
+    let effect = shown.effect().unwrap();
+    let body = |approved| serde_json::to_value(effect.reply(&shown, approved)).unwrap();
+    assert_eq!(body(true), json!({"tree_version": 1, "node": "yes"}));
+    assert_eq!(body(false), json!({"tree_version": 1, "node": "no"}));
     let unknown = tree("/records", vec![json!({"kind": "chart", "id": "chart"})]);
     assert_eq!(read(unknown).effect(), None);
 }

@@ -13,7 +13,11 @@ impl Run<'_> {
     pub(super) async fn serve(&mut self, id: Id, request: Request) {
         let outcome = match request {
             Request::Say { text, agent } => self.say_to(&text, agent.as_deref()).await,
-            Request::Answer { question, approve } => self.take_answer(&question, approve).await,
+            Request::Answer {
+                question,
+                approve,
+                taken_out,
+            } => self.take_answer(&question, (approve, taken_out)).await,
             Request::Key { name, key } => match self.guard() {
                 Ok(()) => return self.enter_key(id, name, key),
                 Err(refusal) => Err(refusal),
@@ -56,9 +60,13 @@ impl Run<'_> {
         Ok(())
     }
 
-    async fn take_answer(&mut self, id: &str, approved: bool) -> Result<Answer, Refusal> {
+    async fn take_answer(
+        &mut self,
+        id: &str,
+        given: (bool, Option<Vec<String>>),
+    ) -> Result<Answer, Refusal> {
         self.guard()?;
-        let question = self.desk.take(id).ok_or_else(Refusal::not_waiting)?;
+        let (question, approved) = self.desk.take(id, given)?;
         if let Err(error) = self.decide(&question, approved).await {
             // A call that still waits was asked about again already.
             if matches!(question, Question::Changes(_)) {

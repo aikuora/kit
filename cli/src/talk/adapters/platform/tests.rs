@@ -10,8 +10,9 @@ use crate::talk::domain::Event;
 
 /// As many as three pages hold, the last one not full.
 const KEPT: usize = 2 * PAGE + 3;
-/// The text of each: a full page of them weighs over what an answer holds by default.
-const TEXT: usize = 200 * 1024;
+/// The text of each, as long as the longest list of calls: a full page of them weighs over what an answer
+/// holds by default.
+const TEXT: usize = 384 * 1024;
 
 #[derive(Deserialize)]
 struct Asked {

@@ -13,19 +13,20 @@ mod news;
 mod routes;
 mod rpc;
 mod screen;
+mod taking;
 mod watch;
 
 pub use added::{Added, App, Engine, Origin};
 pub use agents::coding_agent;
 pub use blame::{Blamed, blamed, tail};
-pub use calls::Calls;
+pub use calls::{Calls, unsettled};
 pub use desk::{Desk, Order, Question};
 pub use engine::{
     Connector, Declared, Installation, State, Talk, environment, first_port, project_name,
 };
 pub use following::Following;
 pub use images::Images;
-pub use news::{Asked, ConnectorGoes, Deploy, EngineState, News, ProgramState};
+pub use news::{Asked, AskedCall, ConnectorGoes, Deploy, EngineState, News, ProgramState};
 pub use routes::{Beside, Goes, Routes};
 pub use rpc::{
     Answer, Answered, Done, Exchange, Heard, Id, JsonRpc, Key, Keyed, Notice, Offered, Refusal,

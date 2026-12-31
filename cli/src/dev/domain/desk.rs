@@ -1,10 +1,11 @@
 //! What the terminal asks and what a line typed in it means: an answer while something is asked, a
 //! command when it is one of its own, and a message to the agent otherwise.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
+use super::{Refusal, taking};
 use crate::govern::Waiting;
-use crate::talk::{Effect, Tree};
+use crate::talk::{Effect, List, Tree};
 
 /// Something only the developer decides.
 #[derive(Debug, Clone, PartialEq)]
@@ -18,12 +19,22 @@ pub enum Question {
         tree: Box<Tree>,
         effect: Effect,
     },
+    /// Several calls that wait to leave, answered once.
+    Calls {
+        id: String,
+        approval: String,
+        list: Box<List>,
+        /// Those taken out until now, by their ids in the list.
+        out: Vec<String>,
+    },
 }
 
 /// What a line asks for.
 #[derive(Debug, PartialEq)]
 pub enum Order {
     Decide(Box<Question>, bool),
+    /// Calls were taken out of the list asked about, or put back, which is asked again.
+    Taken,
     Say(String),
     /// Show what waits for approval again.
     Offer,
@@ -31,7 +42,7 @@ pub enum Order {
     Agent(Option<String>),
     Help,
     /// The line does not answer what is asked, which is asked again.
-    Unclear,
+    Unclear(&'static str),
     Nothing,
 }
 
@@ -39,14 +50,65 @@ pub enum Order {
 #[derive(Debug, Default)]
 pub struct Desk {
     asked: VecDeque<Question>,
+    /// What a person took out of each list, by its approval, kept when it is asked about anew.
+    out: BTreeMap<String, Vec<String>>,
 }
 
 impl Question {
-    /// What an answer names it by: the version's id, or that of a call and where it goes.
+    /// What an answer names it by: the version's id, or that of a call, or a list, and where it goes.
     pub fn id(&self) -> &str {
         match self {
             Self::Changes(waiting) => &waiting.version_id,
-            Self::Call { id, .. } => id,
+            Self::Call { id, .. } | Self::Calls { id, .. } => id,
+        }
+    }
+
+    /// The approval it asks about, when it is of calls.
+    pub fn approval(&self) -> Option<&str> {
+        match self {
+            Self::Changes(_) => None,
+            Self::Call { approval, .. } | Self::Calls { approval, .. } => Some(approval),
+        }
+    }
+
+    /// What a person is told once their answer to it was taken.
+    pub fn decided(&self, approved: bool) -> String {
+        match self {
+            Self::Changes(waiting) if approved => {
+                format!("Approved: version {} may do this.\n", waiting.version)
+            }
+            Self::Changes(_) => {
+                "Not approved: a tool that needs this is refused. /approve asks again.\n".to_owned()
+            }
+            Self::Call { .. } if approved => "Approved: it is sent.\n".to_owned(),
+            Self::Call { .. } => "Rejected: nothing is sent.\n".to_owned(),
+            Self::Calls { list, out, .. } if approved => {
+                let count = list.calls.len();
+                let sent = count.saturating_sub(out.len());
+                format!("Approved: it sends {sent} of {count}, one after another.\n")
+            }
+            Self::Calls { list, .. } => {
+                let count = list.calls.len();
+                format!("Rejected: none of these {count} is sent, and what asked for them ends.\n")
+            }
+        }
+    }
+
+    /// Itself with the calls a program's answer takes out, `sent`, and whether that approves any: with
+    /// every call taken out, it is a no. Only a list has calls to take out.
+    fn answered(
+        mut self,
+        approve: bool,
+        sent: Option<Vec<String>>,
+    ) -> Result<(Self, bool), Refusal> {
+        match &mut self {
+            Self::Calls { list, out, .. } => {
+                *out = taking::taken(list, approve, sent)?;
+                let any = out.len() < list.calls.len();
+                Ok((self, approve && any))
+            }
+            _ if sent.is_some() => Err(Refusal::unfit("only a list of calls takes taken_out")),
+            _ => Ok((self, approve)),
         }
     }
 }
@@ -54,10 +116,15 @@ impl Question {
 impl Desk {
     /// Asks `question` after those before it; the id of the one it replaces. A version's changes
     /// replace an older version's, which the platform would refuse to approve.
-    pub fn ask(&mut self, question: Question) -> Option<String> {
+    pub fn ask(&mut self, mut question: Question) -> Option<String> {
+        if let Question::Calls { approval, out, .. } = &mut question
+            && let Some(kept) = self.out.get(approval)
+        {
+            out.clone_from(kept);
+        }
         let replaced = match question {
             Question::Changes(_) => self.settle_changes(),
-            Question::Call { .. } => Vec::new(),
+            Question::Call { .. } | Question::Calls { .. } => Vec::new(),
         };
         let id = question.id().to_owned();
         self.asked.push_back(question);
@@ -67,7 +134,18 @@ impl Desk {
     /// The calls that waited were settled, here or elsewhere, or have to be asked about anew; their
     /// ids.
     pub fn settle_calls(&mut self) -> Vec<String> {
-        self.drop_where(|asked| matches!(asked, Question::Call { .. }))
+        self.drop_where(|asked| asked.approval().is_some())
+    }
+
+    /// These approvals no longer wait; the ids of the questions that asked about them.
+    pub fn settle(&mut self, approvals: &[String]) -> Vec<String> {
+        for approval in approvals {
+            self.out.remove(approval);
+        }
+        self.drop_where(|asked| {
+            let approval = asked.approval();
+            approval.is_some_and(|approval| approvals.iter().any(|each| each == approval))
+        })
     }
 
     /// Nothing a version may newly do waits any more; the id of the question that asked.
@@ -91,25 +169,37 @@ impl Desk {
             .collect()
     }
 
-    /// Takes the question `id`, to be decided; `None` when it does not wait.
-    pub fn take(&mut self, id: &str) -> Option<Question> {
-        let at = self.asked.iter().position(|asked| asked.id() == id)?;
-        self.asked.remove(at)
+    /// Takes the question `id`, answered by a program that takes out the calls `sent`, and whether that
+    /// approves it. One that does not wait, or an answer that does not fit it, is refused, and what waits
+    /// goes on waiting.
+    pub fn take(
+        &mut self,
+        id: &str,
+        (approve, sent): (bool, Option<Vec<String>>),
+    ) -> Result<(Question, bool), Refusal> {
+        let mut asked = self.asked.iter();
+        let at = asked.position(|asked| asked.id() == id);
+        let at = at.ok_or_else(Refusal::not_waiting)?;
+        let answered = self.asked[at].clone().answered(approve, sent)?;
+        self.asked.remove(at);
+        Ok(answered)
     }
 
-    /// The call that is asked about now.
-    pub fn call(&self) -> Option<&Effect> {
-        match self.asked.front() {
-            Some(Question::Call { effect, .. }) => Some(effect),
-            _ => None,
+    /// The lines of the call, or the list of them, that is asked about now.
+    pub fn calls(&self) -> Option<String> {
+        match self.asked.front()? {
+            Question::Changes(_) => None,
+            Question::Call { effect, .. } => Some(effect.words()),
+            Question::Calls { list, .. } => Some(list.words()),
         }
     }
 
     /// The words that ask the oldest question.
-    pub fn prompt(&self) -> Option<&'static str> {
+    pub fn prompt(&self) -> Option<String> {
         self.asked.front().map(|question| match question {
-            Question::Changes(_) => "Approve these changes? [y/N] ",
-            Question::Call { .. } => "Approve this call? [y/N] ",
+            Question::Changes(_) => "Approve these changes? [y/N] ".to_owned(),
+            Question::Call { .. } => "Approve this call? [y/N] ".to_owned(),
+            Question::Calls { list, out, .. } => taking::prompt(list, out),
         })
     }
 
@@ -122,11 +212,33 @@ impl Desk {
         let approved = match line.to_lowercase().as_str() {
             "y" | "yes" => true,
             "" | "n" | "no" => false,
-            _ => return Order::Unclear,
+            _ => return self.take_out(line),
         };
-        self.asked.pop_front().map_or(Order::Nothing, |question| {
-            Order::Decide(Box::new(question), approved)
-        })
+        let Some(question) = self.asked.pop_front() else {
+            return Order::Nothing;
+        };
+        // Nothing is left to approve once every call was taken out.
+        let left = !matches!(&question, Question::Calls { list, out, .. } if out.len() == list.calls.len());
+        Order::Decide(Box::new(question), approved && left)
+    }
+
+    /// Takes out of the list asked about the calls whose numbers `line` holds, or puts them back.
+    fn take_out(&mut self, line: &str) -> Order {
+        let Some(Question::Calls {
+            approval,
+            list,
+            out,
+            ..
+        }) = self.asked.front_mut()
+        else {
+            return Order::Unclear("Answer y or n.\n");
+        };
+        let Some(places) = taking::places(line, list.calls.len()) else {
+            return Order::Unclear("Answer y or n, or the numbers of the calls to take out.\n");
+        };
+        *out = taking::turned(list, out, places);
+        self.out.insert(approval.clone(), out.clone());
+        Order::Taken
     }
 }
 
@@ -145,6 +257,7 @@ fn command(line: &str) -> Order {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::talk::listed;
 
     fn changes(version: u32) -> Question {
         Question::Changes(Waiting {
@@ -168,7 +281,7 @@ mod tests {
         ] {
             let mut desk = Desk::default();
             desk.ask(changes(1));
-            let expected = meant.map_or(Order::Unclear, |approved| {
+            let expected = meant.map_or(Order::Unclear("Answer y or n.\n"), |approved| {
                 Order::Decide(Box::new(changes(1)), approved)
             });
             assert_eq!(desk.read(line), expected, "{line}");
@@ -208,11 +321,71 @@ mod tests {
             desk.ask(question);
         }
         assert_eq!(desk.waiting(), ["version-1", "a", "b"]);
-        assert_eq!(desk.take("b"), Some(call("b")));
-        assert_eq!(desk.take("b"), None);
-        assert_eq!(desk.take("gone"), None);
+        let given = desk.take("b", (true, Some(vec![]))).unwrap_err();
+        assert_eq!(given.code, -32602, "one call has none to take out");
+        assert_eq!(desk.take("b", (true, None)), Ok((call("b"), true)));
+        for gone in ["b", "gone"] {
+            assert_eq!(desk.take(gone, (true, None)).unwrap_err().code, -32004);
+        }
         assert_eq!(desk.settle_calls(), ["a"]);
         assert_eq!(desk.waiting(), ["version-1"]);
+    }
+
+    fn calls(id: &str, out: &[&str]) -> Question {
+        let tree: Tree = serde_json::from_value(listed(&["one", "two", "three"])).unwrap();
+        Question::Calls {
+            id: id.to_owned(),
+            approval: "list".to_owned(),
+            list: Box::new(tree.list().unwrap()),
+            out: out.iter().map(|id| (*id).to_owned()).collect(),
+        }
+    }
+
+    #[test]
+    fn a_list_is_answered_once_without_what_was_taken_out_even_asked_anew() {
+        let mut desk = Desk::default();
+        desk.ask(calls("list:stand_in", &[]));
+        assert_eq!(desk.read("2"), Order::Taken);
+        assert!(matches!(desk.read("4"), Order::Unclear(_)));
+        // A key was set meanwhile, so it goes elsewhere: what the person took out stays out.
+        assert_eq!(desk.settle_calls(), ["list:stand_in"]);
+        desk.ask(calls("list:real_system", &[]));
+        assert!(desk.prompt().unwrap().starts_with("Approve 2 of these 3 "));
+        let without = Box::new(calls("list:real_system", &["write-2"]));
+        assert!(
+            without
+                .decided(true)
+                .starts_with("Approved: it sends 2 of 3, ")
+        );
+        assert_eq!(desk.read("y"), Order::Decide(without, true));
+        assert_eq!(desk.prompt(), None);
+    }
+
+    #[test]
+    fn a_list_with_every_call_taken_out_is_rejected() {
+        let all = ["write-1", "write-2", "write-3"];
+        let mut desk = Desk::default();
+        desk.ask(calls("list", &[]));
+        assert_eq!(desk.read("1-3"), Order::Taken);
+        let none = Box::new(calls("list", &all));
+        assert_eq!(desk.read("y"), Order::Decide(none, false));
+        desk.settle(&["list".to_owned()]);
+        desk.ask(calls("list", &[]));
+        let sent = Some(all.map(str::to_owned).to_vec());
+        let taken = desk.take("list", (true, sent));
+        assert_eq!(taken, Ok((calls("list", &all), false)));
+    }
+
+    #[test]
+    fn a_program_that_does_not_know_lists_leaves_one_waiting() {
+        let mut desk = Desk::default();
+        desk.ask(calls("list", &[]));
+        assert_eq!(desk.take("list", (true, None)).unwrap_err().code, -32602);
+        assert_eq!(desk.waiting(), ["list"]);
+        assert_eq!(
+            desk.take("list", (false, None)),
+            Ok((calls("list", &[]), false))
+        );
     }
 
     #[test]

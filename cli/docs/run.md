@@ -34,7 +34,7 @@ the version before goes on.
 With no key, a **test model** answers. It does not think. It is there so you can try your tools. The
 page `agents` says what it does, and how to use a real model.
 
-## It asks two kinds of question
+## It asks three kinds of question
 
 **What a version may do.** It asks when your code can do something new.
 
@@ -66,6 +66,28 @@ Read three things: what is sent, to which host, and where it goes from here. The
 only what the tool says of itself.
 
 `y` approves. `n`, or only Enter, rejects. A rejected call is never sent.
+
+**Many writes at once.** A script may ask for up to 200 calls of one tool together. You see each call
+whole, with a number, and answer once.
+
+```text
+waits: one list of 3 calls (host records.example)
+       Saves a record with the given text
+    1. POST /records {"text":"first"}
+    2. POST /records {"text":"second"}
+    3. POST /records {"text":"third"}
+If you approve them, they go to a stand-in system, never to records.example.
+Approve these 3 calls? A number, such as 2 or 5-7, takes calls out. [y/N] 2
+Approve 2 of these 3 calls, without 2? A number takes one out or puts it back. [y/N] y
+```
+
+- A number takes that call out. The same number puts it back.
+- `y` approves the calls that are left. They leave one after another.
+- `n`, or only Enter, rejects them all, and the script ends.
+
+When the calls do not fit in one list, there are several, such as `list 1 of 3`. Each one has its own
+question, which says its number. The calls of a list leave as soon as you approve it, even while another
+list waits. Reject one, and the lists that still wait are cancelled too.
 
 **Only a person should answer.** With no terminal, or when a coding agent says it started the run, the
 question waits and nothing is sent.

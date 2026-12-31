@@ -8,13 +8,14 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use super::super::domain::{Effect, Kept, Tree};
+use super::super::domain::{Kept, Reply};
 use crate::platform::{self, PlatformError, Request};
 use crate::sign_in::{Proof, REDIRECT, SignInError, redirected, returned, uuid, with_query};
 
 /// The events asked for at once: few, since each may hold a whole screen.
 const PAGE: usize = 16;
-/// More than the largest event weighs: a screen of 512 KiB, beside the same as text.
+/// More than the largest event weighs: a screen of 512 KiB, beside the same as text. A list of calls
+/// holds at most 384 KiB of tree.
 const EVENT_MAX_BYTES: usize = 2 * 1024 * 1024;
 
 const ANSWERED: u16 = 200;
@@ -130,14 +131,9 @@ impl Talking {
         Ok(body.map(|body| body.state))
     }
 
-    /// Answers the approval `id`, shown as `tree`, with the node that approves or rejects it.
-    pub async fn answer(
-        &self,
-        id: &str,
-        (tree, effect): (&Tree, &Effect),
-        approved: bool,
-    ) -> Result<(), TalkError> {
-        let answer = json!({"tree_version": tree.version, "node": effect.node(approved)});
+    /// Answers the approval `id`, of one call or of a list of them, with `reply`.
+    pub async fn answer(&self, id: &str, reply: &Reply) -> Result<(), TalkError> {
+        let answer = json!(reply);
         self.post(&format!("approvals/{id}/answer"), &answer, ANSWERED)
             .await?;
         Ok(())

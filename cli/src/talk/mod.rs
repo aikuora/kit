@@ -5,4 +5,6 @@ mod adapters;
 mod domain;
 
 pub use adapters::platform::{App, Talking};
-pub use domain::{Effect, Event, Kept, Tree, shown};
+#[cfg(test)]
+pub use domain::listed;
+pub use domain::{Effect, Event, Kept, List, Reply, Tree, shown};

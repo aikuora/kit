@@ -14,6 +14,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
   say({ method: "trouble", params: { reason: method + " " + JSON.stringify(params) } });
   if (method === "initialize") say({ method: "question", params: { id: "a", kind: "call" } });
   if (method === "answer") say({ method: "settled", params: { question: params.question } });
+  if (params.text === "many") say({ method: "question", params: { id: "b", kind: "calls" } });
   if (method === "say") say({ id, error: { code: -32000, message: "no agent" } });
   else say({ id, result: {} });
 }).on("close", () => process.exit(0));
@@ -48,6 +49,10 @@ test("what the person types becomes requests, and what comes back is printed", a
   program.stdin.write("y\n");
   await until("refused: no agent");
   expect(printed).toContain('say {\\"text\\":\\"y\\"}');
+  program.stdin.write("many\n");
+  await until('question {"id":"b","kind":"calls"}');
+  program.stdin.write("y write-2 write-3\n");
+  await until('\\"taken_out\\":[\\"write-2\\",\\"write-3\\"]}');
   program.stdin.write("/stop\n");
   await until("stop {}");
   program.stdin.end();

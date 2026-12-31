@@ -85,9 +85,14 @@ function write(page: string, folder: string): void {
   }
 }
 
+/** What the stand-in was sent to write. */
+function writes(received: Received[]): unknown[] {
+  return received.filter(({ method }) => method === "POST").map(({ body }) => body);
+}
+
 /** Fails unless the writes the stand-in received are exactly `wanted`, once each. */
 function expectWrites(received: Received[], wanted: unknown[]): void {
-  const bodies = received.filter(({ method }) => method === "POST").map(({ body }) => body);
+  const bodies = writes(received);
   if (!isDeepStrictEqual(bodies, wanted)) {
     throw new Error(
       `the stand-in received ${JSON.stringify(bodies)}, not ${JSON.stringify(wanted)}`,
@@ -106,14 +111,23 @@ async function count(session: Session): Promise<void> {
   }
 }
 
-/** Asks for each screen `start` types in the starter's app, which draws it in the place of its text. A
- * `txt` block is typed there, and a `text` one is of the terminal. */
-async function look(session: Session): Promise<void> {
-  const typed = [...own("cli/docs/start.md").matchAll(/^\/show .+$/gm)].map(([line]) => line);
+/** Asks for each screen `start` types in the starter's app, which draws it in the place of its text, and
+ * then for its list of writes, of which one is taken out. A `txt` block is typed there, and a `text` one is
+ * of the terminal. */
+async function look(session: Session, sent: () => Promise<Received[]>): Promise<void> {
+  const guide = own("cli/docs/start.md");
+  const typed = [...guide.matchAll(/^\/show .+$/gm)].map(([line]) => line);
+  const [, together = ""] = /^(\/run_script .*together.*)$/m.exec(guide) ?? [];
+  const before = writes(await sent());
   const address = await session.line(APP, INSTALLED_MS);
   await withPage(address, async (page) => {
     await page.see(typed[0] ?? "", "table", ["Lamp", "Chair"]);
     await page.see(typed[1] ?? "", "article", ["49.90", "Lima"]);
+    await page.ask(together, ["record 1", "record 2", "record 3"]);
+    await page.takeOut(0);
+    expectWrites(await sent(), before);
+    await page.approve();
+    await page.settled(async () => writes(await sent()).length > before.length + 1);
   });
 }
 
@@ -125,8 +139,10 @@ async function guide(desk: Desk): Promise<void> {
   process.stdout.write("start: followed\n");
   await count(session);
   process.stdout.write(`scripts: ${QUESTIONS.length} exact answers\n`);
-  await look(session);
-  process.stdout.write("the starter's app: drew a table and a sale\n");
+  await look(session, () => desk.received(cwd));
+  const last = ["record 2", "record 3"].map((text) => ({ text }));
+  expectWrites(await desk.received(cwd), [...approved, ...last]);
+  process.stdout.write("the starter's app: drew a table, a sale and a list of writes\n");
 
   // The stand-in forgets what it received when it stops. A run stops before its project changes whole, so no save is deployed with half of the files.
   await session.stop();

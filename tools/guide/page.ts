@@ -61,6 +61,11 @@ export class Page {
     }, `drew ${kind} with its values`);
   }
 
+  /** Takes off the mark of the box number `at` of the list that waits. */
+  async takeOut(at: number): Promise<void> {
+    await this.#tab.getByRole("checkbox").nth(at).uncheck();
+  }
+
   async approve(): Promise<void> {
     await this.#approval.click();
   }

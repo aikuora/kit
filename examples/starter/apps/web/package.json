@@ -1,13 +1,13 @@
 {
   "name": "starter-web",
   "private": true,
-  "description": "The starter project's web app: a person signs in, talks to the agent, and sees its tables, its records and its sales.",
+  "description": "The starter project's web app: a person signs in, talks to the agent, sees its tables, its records and its sales, and answers many writes at once.",
   "type": "module",
   "scripts": {
     "dev": "node server.ts"
   },
   "dependencies": {
-    "@aikuora/client": ">=0.3.0 <1.0.0",
+    "@aikuora/client": ">=0.4.0 <1.0.0",
     "oauth4webapi": "3.8.9",
     "react": "19.3.1",
     "react-dom": "19.3.1"

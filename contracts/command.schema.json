@@ -86,7 +86,7 @@
           "type": "string"
         },
         "by": {
-          "description": "`test_model`, `real_model`, or `unknown` while no call can leave the engine, a new version is made ready, or it is not known which\nversion runs. It may gain values: with one a reader does not know, it is not known what answers.",
+          "description": "`test_model`, `real_model`, or `unknown` while no call can leave the engine, a new version that changes it is made ready, or it is not known which\nversion runs. It may gain values: with one a reader does not know, it is not known what answers.",
           "type": "string",
           "examples": [
             "test_model",

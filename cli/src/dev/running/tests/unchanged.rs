@@ -6,10 +6,18 @@ use super::*;
 /// deploys; how many versions the platform was sent until now.
 async fn starts(project: &mut Project) -> u32 {
     let folder = project.folder.join("aikuora");
+    let mut tries = 0..100;
     // Only one holds the folder at a time.
     let beside = Local::join(&folder).unwrap();
     let Local { tools, .. } = std::mem::replace(&mut project.local, beside);
-    project.local = Local::open(&folder).unwrap();
+    // A program another test starts at this moment has a copy of the lock until it is replaced.
+    project.local = loop {
+        match Local::open(&folder) {
+            Ok(local) => break local,
+            Err(error) => assert!(tries.next().is_some(), "{error}"),
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    };
     project.local.tools = tools;
     deploys(&mut project.run()).await;
     project.platform.lock().unwrap().sent

@@ -5,6 +5,7 @@ mod asking;
 mod deploying;
 mod reading;
 mod serving;
+mod switching;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

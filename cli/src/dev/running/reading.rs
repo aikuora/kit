@@ -33,7 +33,7 @@ impl Run<'_> {
             self.following.wake(session);
         }
         let mut news = feed != self.local.state.feed;
-        self.local.state.feed = feed;
+        self.local.state.take_named(named, feed);
         for session in self.following.open() {
             news |= self.read_session(&session).await?;
         }

@@ -11,6 +11,7 @@ use super::super::domain::{
     Asked, ConnectorGoes, Declared, Deploy, Files, News, Question, Routes, TEST_KEY, blamed, tail,
 };
 use super::Run;
+use super::switching::{Egress, switch};
 use crate::deploy::{self, BUNDLE, Change, PlatformApi, Pnpm, Sleep};
 use crate::govern::Asking;
 use crate::projects::LocalFiles;
@@ -110,53 +111,21 @@ impl Run<'_> {
         {
             return Ok(());
         }
-        let before = std::mem::replace(&mut self.local.state.routes, routes);
-        if let Err(error) = self.local.compose().restart_egress().await {
-            let routes = &mut self.local.state.routes;
-            self.refused = Some(std::mem::replace(routes, before.unknown()));
-            self.ask_calls_again();
-            return Err(error.into());
+        let before = self.local.state.routes.clone();
+        match switch(self, before.clone(), routes.clone()).await {
+            Ok(true) => {}
+            Ok(false) => return Ok(()),
+            Err(error) => {
+                self.local.state.routes = before.unknown();
+                self.refused = Some(routes);
+                self.ask_calls_again();
+                return Err(error);
+            }
         }
         self.refused = None;
         self.local.remember()?;
         // Where a call goes was said when it was asked about, and may have just changed.
         self.ask_calls_again();
-        Ok(())
-    }
-
-    /// Whether a call a person approved may still be leaving, which outlives the turn that asked for it
-    /// when a no to another list ended its script. While that cannot be known, it is taken to be, and why
-    /// is told once.
-    async fn calling(&mut self) -> bool {
-        let read = self.read_leaving().await.map_err(|error| error.to_string());
-        let untraced = read.err();
-        if let Some(reason) = &untraced
-            && self.untraced != untraced
-        {
-            let reason = reason.clone();
-            self.front.tell(&News::Trouble { reason });
-        }
-        let calling = untraced.is_some() || !self.local.state.leaving.is_empty();
-        self.untraced = untraced;
-        calling
-    }
-
-    /// Leaves in `leaving` only the sessions with a call that runs or is about to. It looks too at those
-    /// that waited in an app, and those the feed named since it was last read, as during a build: a person
-    /// may have approved there.
-    async fn read_leaving(&mut self) -> anyhow::Result<()> {
-        let operator = self.reached.operator();
-        let project = &self.reached.project;
-        let state = &mut self.local.state;
-        let (named, _) = operator.named(project, state.feed).await?;
-        state.leaving.extend(named);
-        state.leaving.extend(state.waits.keys().cloned());
-        state.leaving.extend(self.following.open());
-        for session in state.leaving.clone() {
-            if !operator.calling(project, &session).await? {
-                state.leaving.remove(&session);
-            }
-        }
         Ok(())
     }
 

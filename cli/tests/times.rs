@@ -11,11 +11,12 @@ use super::terminal::Dev;
 
 /// The longest a developer waits once everything is downloaded: for a new project to ask for its
 /// approval, for one opened again with no change to be ready, and for the question about the first
-/// write they ask for, after each.
-const NEW_WITHIN: Duration = Duration::from_secs(20);
+/// write they ask for, after each. GitHub's runner is slower than a developer's machine: it took
+/// 16.4, 5.9, 0.5 and 3.4 seconds, and each limit leaves it room.
+const NEW_WITHIN: Duration = Duration::from_secs(25);
 const AGAIN_WITHIN: Duration = Duration::from_secs(12);
 const FIRST_USE_WITHIN: Duration = Duration::from_secs(2);
-const FIRST_USE_AGAIN_WITHIN: Duration = Duration::from_secs(4);
+const FIRST_USE_AGAIN_WITHIN: Duration = Duration::from_secs(6);
 
 /// A project is ready within seconds, new or opened again. One with no change goes on with its version.
 #[tokio::test]

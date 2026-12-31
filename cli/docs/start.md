@@ -8,7 +8,7 @@ Everything runs on your computer. You need no account, no key and no money.
 ## What you need
 
 - **macOS or Linux.**
-- **Docker, running,** with Compose 2.24.7 or later. `docker compose version` says which you have.
+- **Docker, running,** with Docker Engine 25 or later and Compose 2.24.7 or later. `docker version` and `docker compose version` say which you have.
 - **Node** 22.18 or later, and **pnpm**.
 - **`aikuora`,** the command. This line installs it:
 
@@ -234,6 +234,7 @@ installed them. `app` comes with the package an app uses.
 | What you read | What to do |
 |---|---|
 | `Docker is not running, or not installed` | Start Docker, and run `aikuora dev` again |
+| `Docker Engine here is …, and aikuora dev needs 25 or later` | Update Docker |
 | `Docker Compose here is …, and aikuora dev needs 2.24.7 or later` | Update Docker |
 | `no project here` | Go to the folder that holds `aikuora/`. If you have none, run `aikuora init` |
 | `… already exists: aikuora init never writes over what a folder holds` | This folder has a project. Use another folder |

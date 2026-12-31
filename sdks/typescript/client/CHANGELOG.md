@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/aikuora/kit/compare/client-v0.3.0...client-v0.4.0) (2026-12-31)
+
+
+### Features
+
+* show a list of writes in an app and take some out ([#69](https://github.com/aikuora/kit/issues/69)) ([5a6300c](https://github.com/aikuora/kit/commit/5a6300ca0554f7acd953243e14d05dcfb6d79f32))
+
 ## [0.3.0](https://github.com/aikuora/kit/compare/client-v0.2.0...client-v0.3.0) (2026-12-30)
 
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.7.0](https://github.com/aikuora/kit/compare/cli-v0.6.0...cli-v0.7.0) (2026-12-31)
+
+
+### Features
+
+* answer many writes once in aikuora dev ([#63](https://github.com/aikuora/kit/issues/63)) ([530bfd0](https://github.com/aikuora/kit/commit/530bfd04e5114531afb21ace37b7bd694d559b93))
+* show a list of writes in an app and take some out ([#69](https://github.com/aikuora/kit/issues/69)) ([5a6300c](https://github.com/aikuora/kit/commit/5a6300ca0554f7acd953243e14d05dcfb6d79f32))
+* show in the first page how many writes are approved at once ([#70](https://github.com/aikuora/kit/issues/70)) ([b01b0f4](https://github.com/aikuora/kit/commit/b01b0f43bb810e80c71772f060aaccd180a07a33))
+* start with an app that draws what the agent shows ([#61](https://github.com/aikuora/kit/issues/61)) ([726ae5d](https://github.com/aikuora/kit/commit/726ae5d9b0e6cc6efb60a2086493c6b25d5b1845))
+* tell what answers for each agent ([#67](https://github.com/aikuora/kit/issues/67)) ([f0b2146](https://github.com/aikuora/kit/commit/f0b2146f05bc9e6f108836d9dbf93625876930e1))
+
+
+### Bug Fixes
+
+* ask again before keeping where calls go, and hide secrets ([#68](https://github.com/aikuora/kit/issues/68)) ([af70a19](https://github.com/aikuora/kit/commit/af70a196a016b36b4e3151f73e3a320d92803afd))
+* keep approved calls where they were going ([#64](https://github.com/aikuora/kit/issues/64)) ([c24ec00](https://github.com/aikuora/kit/commit/c24ec00a4ff8c4e6661fdea806616d5e8f1f4050))
+* say why pnpm install failed ([#66](https://github.com/aikuora/kit/issues/66)) ([ff9b4d3](https://github.com/aikuora/kit/commit/ff9b4d3cd015920b1b02441340fa668766501c21))
+
 ## [0.6.0](https://github.com/aikuora/kit/compare/cli-v0.5.0...cli-v0.6.0) (2026-12-30)
 
 

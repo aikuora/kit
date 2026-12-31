@@ -25,7 +25,7 @@ set -eu
 # What names this repository's engine; from here on, the script is the same in each repository.
 repo=kit
 # renovate: datasource=git-refs depName=https://github.com/aikuora/engine currentValue=main
-ENGINE_COMMIT=0301c054629666e603e14e04f0bc7118650ec0d3
+ENGINE_COMMIT=8590f178daee1be8a2afdeeea6259ba800b95e07
 url=https://github.com/aikuora/engine
 cd "$(dirname "$0")/../.."
 root=$(pwd)

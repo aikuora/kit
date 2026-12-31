@@ -73,11 +73,7 @@ async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
 
     a_list_leaves_without_what_is_taken_out(&project, &mut dev).await?;
 
-    // A save is deployed on its own; what was approved stays approved.
-    let tool = project.folder.join("aikuora/tools/save.ts");
-    let saved = std::fs::read_to_string(&tool)? + "// saved\n";
-    std::fs::write(&tool, saved)?;
-    dev.until("Nothing waits for your approval", ANSWERED_WITHIN)?;
+    a_save_is_a_new_version_with_nothing_to_approve(&project, &mut dev)?;
     what_a_save_adds_is_asked_as_new(&project, &mut dev)?;
 
     an_app_gets_its_settings(&project)?;
@@ -96,6 +92,19 @@ async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
     reset_removes_its_engine_alone(&project, &engine)?;
     // A folder that is kept starts the next run as this one.
     std::fs::write(&connector, declared)?;
+    Ok(())
+}
+
+/// A save is deployed on its own; what was approved stays approved.
+fn a_save_is_a_new_version_with_nothing_to_approve(project: &Project, dev: &mut Dev) -> Result<()> {
+    let tool = project.folder.join("aikuora/tools/save.ts");
+    let before = std::fs::read_to_string(&tool)?;
+    let saved = before.replace("the records system answered", "the records answered");
+    ensure!(saved != before, "{saved}");
+    let versions = times::versions(project)?;
+    std::fs::write(&tool, saved)?;
+    dev.until("Nothing waits for your approval", ANSWERED_WITHIN)?;
+    ensure!(times::versions(project)? != versions, "it made no version");
     Ok(())
 }
 

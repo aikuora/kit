@@ -74,7 +74,7 @@ fn first_use(dev: &mut Dev) -> Result<Duration> {
 }
 
 /// How many versions the project has, as its engine's database says.
-fn versions(project: &Project) -> Result<String> {
+pub fn versions(project: &Project) -> Result<String> {
     let counted = Command::new("docker")
         .args(["exec", &format!("{}-postgres-1", project.engine()?)])
         .args(["psql", "-U", "postgres", "-d", "postgres", "-At", "-c"])

@@ -346,6 +346,29 @@ async fn what_answers_is_unknown_while_a_deploy_changes_addresses() {
 }
 
 #[tokio::test]
+async fn what_answers_is_unknown_as_soon_as_a_deploy_changes_it() {
+    let mut project = Project::of("same-addresses").await;
+    let program = project.told.clone();
+    // The key was there before, so the version that uses it changes no address.
+    project.local.keyed("openai", true).unwrap();
+    let mut second = declares(&["openai"]);
+    second["agents"][0]["name"] = json!("on-anthropic");
+    project.builds(&second);
+    let mut run = goes_on(&mut project, &["anthropic"]).await;
+    let _ = run.deploy().await;
+    assert_eq!(
+        told(&mut run, &program).await,
+        [
+            "on-anthropic: test_model",
+            "started",
+            "deployed",
+            "on-anthropic: unknown",
+            "on-anthropic: real_model",
+        ]
+    );
+}
+
+#[tokio::test]
 async fn a_version_whose_answer_was_lost_is_found_again() {
     let mut project = Project::of("lost").await;
     let platform = project.platform.clone();

@@ -91,6 +91,11 @@ impl Run<'_> {
         // What failed at a version before may not fail now.
         self.refused = None;
         self.arriving = true;
+        // What was told no longer holds when this one uses another provider, though no address changes.
+        let answers = declared.answers(Some(&self.local.state.routes));
+        if self.answers.iter().any(|each| !answers.contains(each)) {
+            self.tell_answers();
+        }
         let mut ready = self.connect(&declared).await;
         if ready.is_ok() {
             ready = self.enter_keys().await;

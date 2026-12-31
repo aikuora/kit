@@ -37,8 +37,13 @@ impl Run<'_> {
         };
         self.connect(&declared).await?;
         self.enter_keys().await?;
-        self.meet(&declared);
+        let met = self.meet(&declared);
         self.declared = Some(declared);
+        if met {
+            self.tell_agent();
+        } else {
+            self.tell_answers();
+        }
         self.offer().await
     }
 
@@ -188,13 +193,14 @@ impl Run<'_> {
         Ok(())
     }
 
-    /// Talks to the version's first agent when it has none, or no longer has the one in use.
-    fn meet(&mut self, declared: &Declared) {
+    /// Talks to the version's first agent when it has none, or no longer has the one in use; whether it
+    /// chose one now.
+    fn meet(&mut self, declared: &Declared) -> bool {
         let names = || declared.agents.iter().map(|agent| &agent.name);
         if let Some(agent) = &self.agent
             && names().any(|name| name == agent)
         {
-            return;
+            return false;
         }
         let talked = self.local.state.talk.as_ref().map(|talk| &talk.agent);
         let resumed = names().find(|name| Some(*name) == talked);
@@ -202,8 +208,7 @@ impl Run<'_> {
         if resumed.is_none() {
             self.local.state.talk = None;
         }
-        let name = self.agent.clone();
-        self.front.tell(&News::Agent { name });
+        true
     }
 
     /// Shows what waits for approval, and asks.

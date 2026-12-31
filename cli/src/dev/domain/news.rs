@@ -6,7 +6,7 @@ use std::fmt::Write;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use super::{Blamed, Declared, Goes};
+use super::{Answers, Blamed, Declared, Goes};
 use crate::deploy;
 use crate::govern::Wants;
 use crate::talk::{Event, shown};
@@ -32,10 +32,14 @@ pub enum News {
     Engine(EngineState),
     /// Where a deploy of the project is; every save starts one.
     Deploy(Deploy),
-    /// The agent messages go to from now on; none when the version declares none.
+    /// The agent messages go to from now on; none when the version declares none. Sent again too when
+    /// what answers for one of the agents changes, which starts no new conversation.
     Agent {
         #[serde(skip_serializing_if = "Option::is_none")]
         name: Option<String>,
+        /// What answers for each agent of the version, in place of what was said before.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        answers: Vec<Answers>,
     },
     /// Something waits for a person's answer. One sent again with the same id replaces the one
     /// before.
@@ -237,10 +241,14 @@ impl News {
     /// The words of what is said in one or two lines.
     fn line(&self) -> String {
         match self {
-            Self::Agent { name: Some(agent) } => {
+            Self::Agent {
+                name: Some(agent), ..
+            } => {
                 format!("Messages go to the agent {agent}. /help says what else to type.\n")
             }
-            Self::Agent { name: None } => "This version declares no agent to talk to.\n".to_owned(),
+            Self::Agent { name: None, .. } => {
+                "This version declares no agent to talk to.\n".to_owned()
+            }
             Self::Clear { version } => {
                 format!("Version {version} runs. Nothing waits for your approval.\n")
             }

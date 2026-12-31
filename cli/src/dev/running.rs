@@ -165,6 +165,10 @@ struct Run<'a> {
     waiting: Calls,
     /// The routes `egress` could not start with, so they are not tried again and again.
     refused: Option<Routes>,
+    /// The routes `egress` goes back to while it is stopped, after a change that failed.
+    back: Option<Routes>,
+    /// Why `egress` could not go back, told once.
+    stopped: Option<String>,
     /// The agent messages go to. The terminal's own session with it is opened by the first message
     /// and goes on at the next start.
     agent: Option<String>,
@@ -198,6 +202,8 @@ impl<'a> Run<'a> {
             watch: Watch::default(),
             waiting: Calls::default(),
             refused: None,
+            back: None,
+            stopped: None,
             agent: None,
             left: BTreeSet::new(),
             failing: None,
@@ -249,6 +255,10 @@ impl<'a> Run<'a> {
     /// Asks again about each call, or list of them, that still waits in the terminal's session since an
     /// earlier run.
     async fn resume(&mut self) -> anyhow::Result<()> {
+        // The feed may be past one whose reading failed, and does not name it when a person approves.
+        for session in &self.local.state.leaving {
+            self.following.wake(session);
+        }
         let Some(session) = self.session().map(str::to_owned) else {
             return Ok(());
         };

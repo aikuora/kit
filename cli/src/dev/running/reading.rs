@@ -1,6 +1,7 @@
 //! What a run shows of the project's sessions, whoever started them: every event each one kept, and
 //! for a call that waited in an app, what the person answered there.
 
+use super::super::adapters::operator::Leaving;
 use super::super::domain::News;
 use super::Run;
 use crate::talk::{Event, Kept};
@@ -36,11 +37,25 @@ impl Run<'_> {
         self.local.state.take_named(named, feed);
         for session in self.following.open() {
             news |= self.read_session(&session).await?;
+            self.forget(&session).await;
         }
         if news {
             self.local.remember()?;
         }
         Ok(())
+    }
+
+    /// Drops `session` from those with calls that may be leaving, once its turn ended and nothing there
+    /// leaves or waits. One that cannot be looked at now is looked at before an address changes.
+    async fn forget(&mut self, session: &str) {
+        if self.following.follows(session) {
+            return;
+        }
+        let operator = self.reached.operator();
+        let leaving = operator.leaving(&self.reached.project, session).await;
+        if leaving == Ok(Leaving::Nothing) {
+            self.local.state.leaving.remove(session);
+        }
     }
 
     /// Shows what `session` kept since the last time; whether there was anything.

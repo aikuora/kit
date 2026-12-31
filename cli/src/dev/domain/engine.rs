@@ -49,7 +49,7 @@ pub struct State {
     #[serde(default)]
     pub waits: BTreeMap<String, Vec<String>>,
     /// The sessions where calls a person approved may still be leaving, which goes on after their turn
-    /// ended: each one the feed named, until its trace says nothing leaves.
+    /// ended: each one the feed named, until its trace says nothing leaves or waits.
     #[serde(default)]
     pub leaving: BTreeSet<String>,
 }

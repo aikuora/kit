@@ -19,14 +19,32 @@ const FEED: u64 = 7;
 
 struct Recorded {
     calling: bool,
+    /// The step that fails.
+    fails: Option<&'static str>,
     did: Vec<&'static str>,
     routes: Option<Routes>,
 }
 
+impl Recorded {
+    fn of(calling: bool, fails: Option<&'static str>) -> Self {
+        Self {
+            calling,
+            fails,
+            did: Vec::new(),
+            routes: None,
+        }
+    }
+
+    fn step(&mut self, step: &'static str) -> anyhow::Result<()> {
+        self.did.push(step);
+        anyhow::ensure!(self.fails != Some(step), "no docker");
+        Ok(())
+    }
+}
+
 impl Egress for Recorded {
     fn stop(&mut self) -> impl Future<Output = anyhow::Result<()>> {
-        self.did.push("stop");
-        ready(Ok(()))
+        ready(self.step("stop"))
     }
 
     fn calling(&mut self) -> impl Future<Output = bool> {
@@ -35,9 +53,8 @@ impl Egress for Recorded {
     }
 
     fn start(&mut self, routes: Routes) -> impl Future<Output = anyhow::Result<()>> {
-        self.did.push("start");
         self.routes = Some(routes);
-        ready(Ok(()))
+        ready(self.step("start"))
     }
 }
 
@@ -46,11 +63,7 @@ async fn a_call_approved_just_before_the_change_goes_where_it_would_have_gone() 
     let before = Routes::default();
     let after = Routes::new(BTreeMap::new(), &BTreeSet::from(["openai".to_owned()]));
     for (calling, reached) in [(true, &before), (false, &after)] {
-        let mut egress = Recorded {
-            calling,
-            did: Vec::new(),
-            routes: None,
-        };
+        let mut egress = Recorded::of(calling, None);
         let switched = switch(&mut egress, before.clone(), after.clone()).await;
         assert_eq!(switched.unwrap(), !calling);
         // Nothing can leave while it looks.
@@ -59,7 +72,22 @@ async fn a_call_approved_just_before_the_change_goes_where_it_would_have_gone() 
     }
 }
 
-/// A session named `…-calls` has a call that runs, and one named `broken` has no trace to give.
+#[tokio::test]
+async fn a_change_that_fails_says_whether_the_new_addresses_were_at_fault() {
+    for (calling, fails, going_back) in [
+        (true, "stop", false),
+        (false, "start", false),
+        (true, "start", true),
+    ] {
+        let mut egress = Recorded::of(calling, Some(fails));
+        let failed = switch(&mut egress, Routes::default(), Routes::default()).await;
+        assert_eq!(failed.unwrap_err().going_back, going_back, "{fails}");
+        // What cannot be stopped is not started with other addresses either.
+        assert_eq!(egress.did.last(), Some(&fails));
+    }
+}
+
+/// A session named `…-waits` has a call a person may approve, one named `…-calls` has a call that runs, and one named `broken` has no trace to give.
 async fn trace(Path(session): Path<String>) -> (StatusCode, axum::Json<Value>) {
     if session == "broken" {
         let error = json!({"error": "no trace now"});
@@ -67,6 +95,8 @@ async fn trace(Path(session): Path<String>) -> (StatusCode, axum::Json<Value>) {
     }
     let state = if session.ends_with("-calls") {
         "running"
+    } else if session.ends_with("-waits") {
+        "waiting"
     } else {
         "succeeded"
     };
@@ -140,6 +170,16 @@ async fn a_session_the_feed_is_past_is_looked_at_after_a_restart() {
     let mut state: State = serde_json::from_str(&kept).unwrap();
     assert_eq!(state.feed, FEED + 1);
     assert!(looked(&mut state, &[]).await.unwrap());
+}
+
+#[tokio::test]
+async fn a_session_that_waits_for_a_person_is_kept_and_stops_no_change() {
+    let mut state = State {
+        leaving: names(&["app-waits"]),
+        ..State::default()
+    };
+    assert!(!looked(&mut state, &[]).await.unwrap());
+    assert_eq!(state.leaving, names(&["app-waits"]));
 }
 
 #[tokio::test]

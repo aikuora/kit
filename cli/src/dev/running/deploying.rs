@@ -11,7 +11,7 @@ use super::super::domain::{
     Asked, ConnectorGoes, Declared, Deploy, Files, News, Question, Routes, TEST_KEY, blamed, tail,
 };
 use super::Run;
-use super::switching::{Egress, switch};
+use super::switching::{Egress, Failed, switch};
 use crate::deploy::{self, BUNDLE, Change, PlatformApi, Pnpm, Sleep};
 use crate::govern::Asking;
 use crate::projects::LocalFiles;
@@ -101,23 +101,26 @@ impl Run<'_> {
     /// their real system once the developer set its key. `egress` learns it only by starting again,
     /// which would cut a run under way: those end first.
     async fn connect(&mut self, declared: &Declared) -> anyhow::Result<()> {
+        if !self.went_back().await? {
+            return Ok(());
+        }
         let keyed = self.local.keyed_now()?;
         let places = self.local.beside.places(&declared.connectors, &keyed);
         let routes = Routes::new(places, &keyed);
-        if routes == self.local.state.routes
-            || self.refused.as_ref() == Some(&routes)
-            || self.following.running()
-            || self.calling().await
-        {
+        let settled = routes == self.local.state.routes || self.refused.as_ref() == Some(&routes);
+        if settled || self.moving().await {
             return Ok(());
         }
         let before = self.local.state.routes.clone();
         match switch(self, before.clone(), routes.clone()).await {
             Ok(true) => {}
             Ok(false) => return Ok(()),
-            Err(error) => {
-                self.local.state.routes = before.unknown();
-                self.refused = Some(routes);
+            Err(Failed { going_back, error }) => {
+                self.local.state.routes = before.clone().unknown();
+                self.back = Some(before);
+                self.stopped = Some(error.to_string());
+                // Only the new ones are not worth another try.
+                self.refused = (!going_back).then_some(routes);
                 self.ask_calls_again();
                 return Err(error);
             }
@@ -127,6 +130,31 @@ impl Run<'_> {
         // Where a call goes was said when it was asked about, and may have just changed.
         self.ask_calls_again();
         Ok(())
+    }
+
+    /// Whether a run is under way, or a call may still be leaving.
+    async fn moving(&mut self) -> bool {
+        self.following.running() || self.calling().await
+    }
+
+    /// Starts `egress` again where it was after a change that failed: the calls wait for it, and are lost
+    /// when it stays away. Whether it runs.
+    async fn went_back(&mut self) -> anyhow::Result<bool> {
+        let Some(before) = self.back.clone() else {
+            return Ok(true);
+        };
+        if let Err(error) = self.start(before.clone()).await {
+            self.local.state.routes = before.unknown();
+            let last = self.stopped.replace(error.to_string());
+            return if self.stopped == last {
+                Ok(false)
+            } else {
+                Err(error)
+            };
+        }
+        (self.back, self.stopped) = (None, None);
+        self.ask_calls_again();
+        Ok(true)
     }
 
     /// Deploys the project when it was saved, and otherwise connects what was added, or what a run

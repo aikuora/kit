@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use super::super::adapters::operator::Operator;
+use super::super::adapters::operator::{Leaving, Operator};
 use super::super::domain::{News, Routes, State};
 use super::Run;
 
@@ -16,6 +16,14 @@ pub(super) trait Egress {
     async fn start(&mut self, routes: Routes) -> anyhow::Result<()>;
 }
 
+/// A change that left `egress` stopped.
+#[derive(Debug)]
+pub(super) struct Failed {
+    /// Whether it was to start where it was, and not with the new addresses.
+    pub going_back: bool,
+    pub error: anyhow::Error,
+}
+
 /// Sends calls to `after`, and no more to `before`; whether it did. An app may have approved a call since
 /// it was last looked: that call waits in the engine while `egress` is stopped, and then goes where it
 /// would have gone.
@@ -23,10 +31,12 @@ pub(super) async fn switch(
     egress: &mut impl Egress,
     before: Routes,
     after: Routes,
-) -> anyhow::Result<bool> {
-    egress.stop().await?;
+) -> Result<bool, Failed> {
+    let failed = |going_back| move |error| Failed { going_back, error };
+    egress.stop().await.map_err(failed(false))?;
     let calling = egress.calling().await;
-    egress.start(if calling { before } else { after }).await?;
+    let routes = if calling { before } else { after };
+    egress.start(routes).await.map_err(failed(calling))?;
     Ok(!calling)
 }
 
@@ -56,8 +66,8 @@ impl Egress for Run<'_> {
     }
 }
 
-/// Leaves in `leaving` only the sessions with a call that runs or is about to; whether there is any. It
-/// looks too at the `open` ones, those that waited in an app, and those the feed named since it was last
+/// Whether a call runs or is about to. Leaves in `leaving` those sessions and the ones where a call waits:
+/// a person may approve it at any moment, and the feed does not name its session then. It looks too at the `open` ones, those that waited in an app, and those the feed named since it was last
 /// read, as during a build: a person may have approved there.
 async fn read_leaving(
     operator: &Operator<'_>,
@@ -69,12 +79,17 @@ async fn read_leaving(
     state.leaving.extend(named);
     state.leaving.extend(state.waits.keys().cloned());
     state.leaving.extend(open);
+    let mut calling = false;
     for session in state.leaving.clone() {
-        if !operator.calling(project, &session).await? {
-            state.leaving.remove(&session);
+        match operator.leaving(project, &session).await? {
+            Leaving::Now => calling = true,
+            Leaving::Waiting => {}
+            Leaving::Nothing => {
+                state.leaving.remove(&session);
+            }
         }
     }
-    Ok(!state.leaving.is_empty())
+    Ok(calling)
 }
 
 /// What to tell when what may be leaving cannot be known for the reason `now`, unless it was the reason

@@ -183,7 +183,7 @@ receive. `egress` learns its addresses only by starting again, so `dev` restarts
 and never while a run may be calling something, nor while calls approved in a list are still leaving, which
 goes on after a no to another list ended their script. It looks once more with `egress` stopped: a call an
 app approved meanwhile keeps the addresses as they were. One approved after that look goes to the new
-ones. `keys set` marks the key's name first, waits until
+ones, and so may one an app asked for outside a session, with `toolCalls.request`: no trace shows it. `keys set` marks the key's name first, waits until
 `egress` has the real address, and only then enters the key, sealed as every credential is, so no
 stand-in ever receives it. A `keys set` that fails after that leaves the calls there.
 

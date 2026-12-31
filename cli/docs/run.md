@@ -155,6 +155,9 @@ Leave `aikuora dev` running. In another terminal, in the same folder:
 aikuora keys set records
 ```
 
+Approve nothing in your app until the command ends: a write you approve meanwhile may go to the real
+host. The same goes for one you approved just before, if your app asked for it with `toolCalls.request`.
+
 It asks for the key, and does not show it. From then on, calls to `records` go to the real host. For a
 model, give the kind of its provider: `aikuora keys set anthropic`, or `aikuora keys set openai`.
 

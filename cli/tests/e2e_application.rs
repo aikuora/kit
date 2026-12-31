@@ -308,6 +308,7 @@ fn writes_are_approved_and_rejected(run: &mut Run) -> Result<()> {
     let listed = run.event("tool_result")?["output"].to_string();
     ensure!(listed.contains("buy bread"), "{listed}");
     ensure!(!listed.contains("sell bread"), "{listed}");
+    run.event("turn_ended")?;
     Ok(())
 }
 

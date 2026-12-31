@@ -126,7 +126,8 @@ HKDF-SHA256 and AES-128-GCM, no additional data, bytes in unpadded base64url).
 **deploy** checks that the folder holds a `package.json`, finds the project's id, checks that pnpm
 is installed and runs `pnpm install --config.engine-strict=true`, so pnpm refuses a Node outside
 `engines.node`, then `pnpm exec vite build`, with the builder's own pnpm; pnpm's output
-is shown as it runs, and a failure adds one line saying what failed. It reads
+is shown as it runs, and a failure adds one line saying what failed: for an install, that Node is outside
+the range, which package the registry does not have, or else pnpm's own error. It reads
 `.aikuora/build/project.js`, refuses one over 8 MiB, gets a deploy credential with the operator
 credential, uploads the bundle, and reads the version every second, up to 600 times, until it runs
 or was refused. The answer is one line per change that waits for a project admin, with host,

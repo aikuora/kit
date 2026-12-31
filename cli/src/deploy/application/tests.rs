@@ -247,17 +247,25 @@ async fn nothing_is_built_without_a_project_or_pnpm() {
 async fn a_failed_install_stops_with_one_line_of_context() {
     let journal = Journal::default();
     let mut ports = ports(&journal, project_files(Some("bundle")), vec![State::Active]);
-    ports.builder.install = Err(BuildFailure {
-        why: "exit status: 1".to_owned(),
-        said: String::new(),
-    });
-    let error = run(&ports, None).await.unwrap_err();
-    assert!(
-        error
-            .to_string()
-            .starts_with("pnpm install failed (exit status: 1): pnpm refuses a Node")
-    );
-    assert_eq!(*journal.borrow(), ["install aikuora"]);
+    for (said, line) in [
+        (
+            "[ERR_PNPM_NO_LOCKFILE] No lockfile\n",
+            "pnpm install failed (exit status: 1): ERR_PNPM_NO_LOCKFILE: No lockfile; its output is above",
+        ),
+        (
+            "killed\n",
+            "pnpm install failed (exit status: 1); its output is above",
+        ),
+    ] {
+        ports.builder.install = Err(BuildFailure {
+            why: "exit status: 1".to_owned(),
+            said: said.to_owned(),
+        });
+        let error = run(&ports, None).await.unwrap_err();
+        assert_eq!(error.to_string(), line);
+        assert_eq!(error.output(), said);
+    }
+    assert_eq!(*journal.borrow(), ["install aikuora", "install aikuora"]);
 }
 
 #[tokio::test]

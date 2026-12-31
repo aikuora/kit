@@ -205,5 +205,7 @@ installed them. `app` comes with the package an app uses.
 | `… already exists: aikuora init never writes over what a folder holds` | This folder has a project. Use another folder |
 | `pnpm is not installed` | Install pnpm |
 | `pnpm refuses a Node outside the range` | Update Node |
+| `pnpm could not download …` | If that package was just published, try again in a few minutes. If not, check its name and version in your `package.json` |
+| `pnpm install failed` with any other error | It is pnpm's own error. Read what pnpm says above it |
 | `Docker cannot write in this project's folder` | Move the project to a folder inside your home folder |
 | `This waits for a person, who answers it from a terminal` | Run `aikuora dev` in a terminal of your own, and answer there |

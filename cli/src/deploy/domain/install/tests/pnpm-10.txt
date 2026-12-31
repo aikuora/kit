@@ -1,0 +1,75 @@
+=== tarball
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +1
++
+ ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/@aikuora/sdk/-/sdk-0.4.0.tgz: Not Found - 404
+
+This error happened while installing a direct dependency of /projects/notes/aikuora
+
+No authorization header was set for the request.
+=== workspace
+Scope: all 2 workspace projects
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +1
++
+/projects/notes/aikuora/a:
+ ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/@aikuora/sdk/-/sdk-0.4.0.tgz: Not Found - 404
+
+This error happened while installing a direct dependency of /projects/notes/aikuora/a
+
+No authorization header was set for the request.
+=== absent
+ ERR_PNPM_FETCH_404  GET https://registry.npmjs.org/@aikuora%2Fabsent: Not Found - 404
+
+This error happened while installing a direct dependency of /projects/notes/aikuora
+
+@aikuora/absent is not in the npm registry, or you have no permission to fetch it.
+
+No authorization header was set for the request.
+=== node
+ ERR_PNPM_UNSUPPORTED_ENGINE  Unsupported environment (bad pnpm and/or Node.js version)
+
+Your Node version is incompatible with "/projects/notes/aikuora".
+
+Expected version: >=99
+Got: v24.24.0
+
+This is happening because the package's manifest has an engines.node field specified.
+To fix this issue, install the required Node version.
+=== dependency
+ ERR_PNPM_UNSUPPORTED_ENGINE  Unsupported environment (bad pnpm and/or Node.js version)
+
+This error happened while installing a direct dependency of /projects/notes/aikuora
+
+Your Node version is incompatible with "needs@0.4.0".
+
+Expected version: >=99
+Got: v24.24.0
+
+This is happening because the package's manifest has an engines.node field specified.
+To fix this issue, install the required Node version.
+=== pnpm
+ ERR_PNPM_UNSUPPORTED_ENGINE  Unsupported environment (bad pnpm and/or Node.js version)
+
+Your pnpm version is incompatible with "/projects/notes/aikuora".
+
+Expected version: >=99
+Got: 10.33.4
+
+This is happening because the package's manifest has an engines.pnpm field specified.
+To fix this issue, install the required pnpm version globally.
+
+To install the latest version of pnpm, run "pnpm i -g pnpm".
+To check your pnpm version, run "pnpm -v".
+=== version
+ ERR_PNPM_NO_MATCHING_VERSION  No matching version found for @aikuora/sdk@0.9.0 while fetching it from https://registry.npmjs.org/
+
+This error happened while installing a direct dependency of /projects/notes/aikuora
+
+The latest release of @aikuora/sdk is "0.4.0". Published at 12/31/2019
+
+If you need the full list of all 1 published versions run "pnpm view @aikuora/sdk versions".
+=== network
+ ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/@aikuora%2Fsdk: request to https://registry.npmjs.org/@aikuora%2Fsdk failed, reason: connect ECONNREFUSED 127.0.0.1:1
+
+This error happened while installing a direct dependency of /projects/notes/aikuora

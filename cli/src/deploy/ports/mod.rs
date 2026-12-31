@@ -7,8 +7,8 @@ use super::domain::Version;
 use crate::platform::PlatformError;
 use crate::session::{Credential, Session};
 
-/// Why pnpm did not finish its part. Its own output has already been shown, and is here too when it
-/// was not shown as it ran.
+/// Why pnpm did not finish its part. Its own output has already been shown, and is here too for an
+/// install, and for a build that was not shown as it ran.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("{why}")]
 pub struct BuildFailure {

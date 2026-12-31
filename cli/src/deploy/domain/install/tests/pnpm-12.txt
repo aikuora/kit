@@ -1,0 +1,64 @@
+=== tarball
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Error: ERR_PNPM_TARBALL_SIBLING_FETCH_FAILED
+
+  × installing dependencies
+  ╰─▶ Tarball server returned HTTP 404 for https://registry.npmjs.org/@aikuora/sdk/-/sdk-0.4.0.tgz
+
+=== workspace
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Error: ERR_PNPM_TARBALL_SIBLING_FETCH_FAILED
+
+  × installing dependencies
+  ╰─▶ Tarball server returned HTTP 404 for https://registry.npmjs.org/@aikuora/sdk/-/sdk-0.4.0.tgz
+
+=== absent
+Error: ERR_PNPM_FETCH_404
+
+  × installing dependencies
+  ╰─▶ Failed to resolve dependency tree: GET https://registry.npmjs.org/@aikuora%2Fabsent: Not Found - 404
+
+      Failed to resolve @aikuora/absent@0.4.0
+  help: @aikuora/absent is not in the npm registry, or you have no permission to fetch it.
+
+        No authorization header was set for the request.
+
+=== node
+Error: ERR_PNPM_UNSUPPORTED_ENGINE
+
+  × Unsupported engine for /projects/notes/aikuora: wanted: {"node":">=99"} (current: {"node":"24.24.0"})
+
+=== dependency
+Error: ERR_PNPM_UNSUPPORTED_ENGINE
+
+  × installing dependencies
+  ╰─▶ Unsupported engine for needs@0.4.0: wanted: {"node":">=99"} (current: {"node":"24.24.0"})
+
+=== pnpm
+Error: ERR_PNPM_UNSUPPORTED_ENGINE
+
+  × Unsupported engine for /projects/notes/aikuora: wanted: {"pnpm":">=99"} (current: {"node":"","pnpm":"12.29.0"})
+
+=== version
+Error: ERR_PNPM_NO_MATCHING_VERSION
+
+  × installing dependencies
+  ╰─▶ Failed to resolve dependency tree: No matching version found for @aikuora/sdk@0.9.0 while fetching it from https://registry.npmjs.org/
+
+      Failed to resolve @aikuora/sdk@0.9.0
+  help: The latest release of @aikuora/sdk is "0.4.0". Published at 12/31/2019
+
+        If you need the full list of all 1 published versions run "pnpm view @aikuora/sdk versions".
+
+=== network
+Error: ERR_PNPM_RESOLVING_NPM_RESOLVER_NETWORK_ERROR
+
+  × installing dependencies
+  ├─▶ Failed to resolve dependency tree: Failed to fetch metadata from https://registry.npmjs.org/@aikuora%2Fsdk: error sending request: client error (Connect): tcp connect error: Connection refused (os error 61)
+  │
+  │   Failed to resolve @aikuora/sdk@0.4.0
+  ├─▶ error sending request
+  ├─▶ client error (Connect)
+  ├─▶ tcp connect error
+  ╰─▶ Connection refused (os error 61)
+

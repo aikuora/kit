@@ -2,10 +2,11 @@
 //! `--config.engine-strict=true`, so pnpm refuses a Node outside the project's `engines.node`.
 
 use std::fs::OpenOptions;
-use std::io::Write;
+use std::io::{Write, stderr, stdout};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
+use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
 
 use super::super::ports::{BuildFailure, Builder};
@@ -34,7 +35,13 @@ impl Pnpm {
         }
     }
 
-    async fn run(&self, folder: &Path, arguments: &[&str]) -> Result<(), BuildFailure> {
+    /// Runs pnpm; what it printed is in the failure when it is `heard`, or not shown as it runs.
+    async fn run(
+        &self,
+        folder: &Path,
+        arguments: &[&str],
+        heard: bool,
+    ) -> Result<(), BuildFailure> {
         let mut command = Command::new(&self.program);
         command
             .args(arguments)
@@ -53,6 +60,16 @@ impl Pnpm {
                 let _ = kept.and_then(|mut kept| kept.write_all(&said));
             }
             output.status
+        } else if heard {
+            let mut child = command
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .map_err(unheard)?;
+            let (out, err) = (child.stdout.take(), child.stderr.take());
+            let (out, err) = tokio::join!(shown(out, stdout()), shown(err, stderr()));
+            said = [out, err].concat();
+            child.wait().await.map_err(unheard)?
         } else {
             command.status().await.map_err(unheard)?
         };
@@ -63,6 +80,21 @@ impl Pnpm {
             Err(failed(status.to_string(), said))
         }
     }
+}
+
+/// Writes what `from` gives in `to` as it comes; all of it.
+async fn shown(from: Option<impl AsyncRead + Unpin>, mut to: impl Write) -> Vec<u8> {
+    let mut all = Vec::new();
+    let Some(mut from) = from else {
+        return all;
+    };
+    let mut piece = [0; 4096];
+    while let Ok(read @ 1..) = from.read(&mut piece).await {
+        let _ = to.write_all(&piece[..read]);
+        let _ = to.flush();
+        all.extend_from_slice(&piece[..read]);
+    }
+    all
 }
 
 impl Builder for Pnpm {
@@ -78,12 +110,12 @@ impl Builder for Pnpm {
     }
 
     async fn install(&self, folder: &Path) -> Result<(), BuildFailure> {
-        self.run(folder, &["install", "--config.engine-strict=true"])
+        self.run(folder, &["install", "--config.engine-strict=true"], true)
             .await
     }
 
     async fn build(&self, folder: &Path) -> Result<(), BuildFailure> {
-        self.run(folder, &["exec", "vite", "build"]).await
+        self.run(folder, &["exec", "vite", "build"], false).await
     }
 }
 
@@ -153,5 +185,21 @@ mod tests {
         );
         std::fs::remove_dir_all(folder).unwrap();
         assert!(!Pnpm::new("/no/such/pnpm").available().await);
+    }
+
+    #[tokio::test]
+    async fn what_a_failed_install_printed_is_kept_though_it_was_shown() {
+        let folder = std::env::temp_dir().join(format!("aikuora-cli-heard-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let program = folder.join("pnpm.sh");
+        std::fs::write(&program, "#!/bin/sh\necho out\necho err >&2\nexit 1\n").unwrap();
+        std::process::Command::new("chmod")
+            .arg("+x")
+            .arg(&program)
+            .status()
+            .unwrap();
+        let failure = Pnpm::new(program).install(&folder).await.unwrap_err();
+        assert_eq!(failure.said, "out\nerr\n");
+        std::fs::remove_dir_all(folder).unwrap();
     }
 }

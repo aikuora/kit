@@ -1,10 +1,14 @@
 //! A version as the deploy API answers it, and the text the builder reads.
 
+mod install;
+
 use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+
+pub use install::why;
 
 /// Where the build writes the bundle, below the project's folder.
 pub const BUNDLE: &str = ".aikuora/build/project.js";

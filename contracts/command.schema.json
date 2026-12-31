@@ -13,7 +13,7 @@
       "$ref": "#/$defs/Response"
     }
   ],
-  "x-version": "1.2.0",
+  "x-version": "1.3.0",
   "$defs": {
     "Agent": {
       "type": "object",
@@ -76,6 +76,28 @@
       },
       "required": [
         "approved"
+      ]
+    },
+    "Answers": {
+      "description": "What answers for an agent on this machine.",
+      "type": "object",
+      "properties": {
+        "agent": {
+          "type": "string"
+        },
+        "by": {
+          "description": "`test_model`, `real_model`, or `unknown` while no call can leave the engine. It may gain values: with one a reader does not know, it is\nnot known what answers.",
+          "type": "string",
+          "examples": [
+            "test_model",
+            "real_model",
+            "unknown"
+          ]
+        }
+      },
+      "required": [
+        "agent",
+        "by"
       ]
     },
     "Approved": {
@@ -1340,7 +1362,7 @@
           ]
         },
         {
-          "description": "The agent messages go to from now on; none when the version declares none.",
+          "description": "The agent messages go to from now on; none when the version declares none. Sent again too when\nwhat answers for one of the agents changes, which starts no new conversation.",
           "type": "object",
           "properties": {
             "method": {
@@ -1350,6 +1372,13 @@
             "params": {
               "type": "object",
               "properties": {
+                "answers": {
+                  "description": "What answers for each agent of the version, in place of what was said before.",
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Answers"
+                  }
+                },
                 "name": {
                   "type": [
                     "string",

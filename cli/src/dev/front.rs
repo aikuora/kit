@@ -105,6 +105,13 @@ impl Front {
         self.transcript.write(&words);
     }
 
+    /// Tells a program what changed that has no words of its own, so no other place shows it.
+    pub fn tell_program(&mut self, news: &News) {
+        if let Who::Application(application) = &mut self.who {
+            application.tell(news);
+        }
+    }
+
     /// Says `words` at a terminal. They are about what is typed there, or were told already, so a
     /// program is not told them.
     pub fn note(&mut self, words: &str) {

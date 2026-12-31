@@ -285,11 +285,15 @@ fn of_sessions() -> Vec<(News, &'static str)> {
         (
             News::Agent {
                 name: Some("assistant".to_owned()),
+                answers: Vec::new(),
             },
             "Messages go to the agent assistant. /help says what else to type.\n",
         ),
         (
-            News::Agent { name: None },
+            News::Agent {
+                name: None,
+                answers: Vec::new(),
+            },
             "This version declares no agent to talk to.\n",
         ),
         (

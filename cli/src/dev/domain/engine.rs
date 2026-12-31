@@ -106,6 +106,41 @@ impl Declared {
         let provider = providers.find(|each| each.name == model.provider)?;
         Some(&provider.kind)
     }
+
+    /// What answers for each agent, its model's calls going where `routes` say; `None` while they are
+    /// not known to go anywhere.
+    pub fn answers(&self, routes: Option<&Routes>) -> Vec<Answers> {
+        let by = |agent: &Agent| match (routes, self.kind(&agent.name)) {
+            (Some(routes), Some(kind)) if routes.real(kind) => By::RealModel,
+            (Some(_), Some(_)) => By::TestModel,
+            _ => By::Unknown,
+        };
+        let answers = self.agents.iter().map(|agent| Answers {
+            agent: agent.name.clone(),
+            by: by(agent),
+        });
+        answers.collect()
+    }
+}
+
+/// What answers for an agent on this machine.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct Answers {
+    pub agent: String,
+    /// `test_model`, `real_model`, or `unknown` while no call can leave the engine. It may gain values: with one a reader does not know, it is
+    /// not known what answers.
+    #[schemars(with = "String", example = &"test_model", example = &"real_model", example = &"unknown")]
+    pub by: By,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum By {
+    /// The engine's own, which answers by fixed rules.
+    TestModel,
+    /// The model the project declares, at its provider's official address.
+    RealModel,
+    Unknown,
 }
 
 /// A system the tools may call, and the calls they may make to it.
@@ -253,6 +288,43 @@ mod tests {
             ..tested
         };
         assert!(!real.ends(true) && !real.ends(false));
+    }
+
+    #[test]
+    fn each_agent_says_what_answers_for_it() {
+        let declared: Declared = serde_json::from_value(json!({
+            "connectors": [],
+            "tools": [],
+            "agents": [
+                {"name": "support", "description": "Helps", "model": "small", "tools": []},
+                {"name": "billing", "description": "Bills", "model": "large", "tools": []},
+            ],
+            "models": [
+                {"name": "small", "provider": "main", "id": "a-model"},
+                {"name": "large", "provider": "other", "id": "b-model"},
+            ],
+            "providers": [
+                {"name": "main", "kind": "anthropic"},
+                {"name": "other", "kind": "openai"},
+            ],
+        }))
+        .unwrap();
+        for (keyed, support, billing) in [
+            (&[][..], "test_model", "test_model"),
+            (&["openai"][..], "test_model", "real_model"),
+            (&["anthropic", "openai"][..], "real_model", "real_model"),
+        ] {
+            let keyed = keyed.iter().map(|&kind| kind.to_owned()).collect();
+            let routes = Routes::new(BTreeMap::new(), &keyed);
+            let answers = serde_json::to_value(declared.answers(Some(&routes))).unwrap();
+            let said = json!([
+                {"agent": "support", "by": support},
+                {"agent": "billing", "by": billing},
+            ]);
+            assert_eq!(answers, said);
+        }
+        let stopped = declared.answers(None);
+        assert!(stopped.len() == 2 && stopped.iter().all(|each| each.by == By::Unknown));
     }
 
     #[test]

@@ -88,6 +88,14 @@ impl Routes {
         self.places.get(connector)?.goes(connector, host)
     }
 
+    /// Whether the calls to a model provider of this `kind` go to its official address, and not to the
+    /// test model.
+    pub fn real(&self, kind: &str) -> bool {
+        let official = MODELS.iter().find(|(each, ..)| each.as_str() == kind);
+        official
+            .is_some_and(|(.., address)| self.models.get(kind).is_some_and(|goes| goes == address))
+    }
+
     /// Where the calls of `name`, a connector or a kind of model provider whose key is set, go with
     /// that key, in words.
     pub fn key_goes(&self, name: &str) -> String {
@@ -256,6 +264,8 @@ mod tests {
         ];
         let models = models.map(|(kind, address)| (kind.to_owned(), address.to_owned()));
         assert_eq!(routes.models, models.into());
+        assert!(routes.real("openai"));
+        assert!(!routes.real("anthropic") && !routes.real("crm"));
 
         let goes = routes.goes("mail", "mail.example").unwrap();
         assert_eq!(goes.to, Destination::RealSystem);
@@ -279,5 +289,6 @@ mod tests {
     fn with_nothing_set_every_model_call_goes_to_the_test_model() {
         let kinds: Vec<_> = Routes::default().models.into_keys().collect();
         assert_eq!(kinds, ["anthropic", "openai"]);
+        assert!(!kinds.iter().any(|kind| Routes::default().real(kind)));
     }
 }

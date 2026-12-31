@@ -6,6 +6,7 @@ mod deploying;
 mod reading;
 mod serving;
 mod switching;
+mod talking;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -22,8 +23,8 @@ use super::adapters::compose;
 use super::adapters::folder;
 use super::beside::Programs;
 use super::domain::{
-    Calls, Declared, Desk, EngineState, Following, Id, News, Order, Origin, Routes, Talk, Watch,
-    unsettled,
+    Answers, Calls, Declared, Desk, EngineState, Following, Id, News, Order, Origin, Routes, Talk,
+    Watch, unsettled,
 };
 use super::front::{self, Front};
 use super::starting::{Local, Reached};
@@ -172,6 +173,8 @@ struct Run<'a> {
     /// The agent messages go to. The terminal's own session with it is opened by the first message
     /// and goes on at the next start.
     agent: Option<String>,
+    /// What answers for each agent, as it was last told.
+    answers: Vec<Answers>,
     /// The sessions left for another one with an agent that a program named, still this run's own: what
     /// waits in them is asked about too.
     left: BTreeSet<String>,
@@ -205,6 +208,7 @@ impl<'a> Run<'a> {
             back: None,
             stopped: None,
             agent: None,
+            answers: Vec::new(),
             left: BTreeSet::new(),
             failing: None,
             untraced: None,
@@ -241,6 +245,7 @@ impl<'a> Run<'a> {
                     self.follow().await;
                     let caught_up = self.catch_up().await;
                     self.say_failure(caught_up);
+                    self.tell_answers();
                 }
             }
         }
@@ -356,42 +361,5 @@ impl<'a> Run<'a> {
         self.talking.say(&session, text).await?;
         self.following.wake(&session);
         Ok(session)
-    }
-
-    /// Whether a real model answers for `agent`: the developer set the key of its provider's kind.
-    fn real(&self, agent: &str) -> bool {
-        let declared = self.declared.as_ref();
-        let kind = declared.and_then(|declared| declared.kind(agent));
-        kind.is_some_and(|kind| self.local.state.routes.keyed.contains(kind))
-    }
-
-    /// Talks to the agent `name` from now on, or lists them all.
-    fn choose(&mut self, name: Option<&str>) {
-        let text = match name.map(|name| (name, self.talk_to(name))) {
-            Some((name, Ok(()))) => format!("Messages go to the agent {name}.\n"),
-            Some((_, Err(error))) => format!("{error}\n"),
-            None => format!("The agents: {}\n", self.agents().join(", ")),
-        };
-        self.front.note(&text);
-    }
-
-    /// Talks to the agent `name` from now on, in a session of its own.
-    fn talk_to(&mut self, name: &str) -> anyhow::Result<()> {
-        let agents = self.agents();
-        anyhow::ensure!(
-            agents.contains(&name),
-            "No agent {name}; there are: {}",
-            agents.join(", ")
-        );
-        self.agent = Some(name.to_owned());
-        self.local.state.talk = None;
-        Ok(())
-    }
-
-    /// The names of the agents the version declares.
-    fn agents(&self) -> Vec<&str> {
-        let declared = self.declared.iter();
-        let agents = declared.flat_map(|declared| &declared.agents);
-        agents.map(|agent| agent.name.as_str()).collect()
     }
 }

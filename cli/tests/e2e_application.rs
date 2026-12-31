@@ -204,6 +204,7 @@ async fn a_program_runs_a_project_for_a_person() -> Result<()> {
     run.told("engine", &json!({"state": "running"}))?;
     let deployed = run.told("deploy", &json!({"state": "deployed"}))?;
     assert_eq!(deployed["declares"]["agents"][0]["name"], "assistant");
+    run.told("agent", &answered_by("test_model"))?;
     a_version_is_approved(&mut run, &waits)?;
     writes_are_approved_and_rejected(&mut run)?;
     a_screen_comes_with_its_text_and_its_tree(&mut run)?;
@@ -211,6 +212,13 @@ async fn a_program_runs_a_project_for_a_person() -> Result<()> {
     a_save_that_does_not_build_names_its_file(&project, &mut run)?;
 
     let kept = a_key_is_entered(&project, &mut run)?;
+    let kind = &deployed["declares"]["providers"][0]["kind"];
+    run.result("key", &json!({"name": kind, "key": KEY}))?;
+    run.read = 0;
+    run.told("agent", &answered_by("real_model"))?;
+    run.result("say", &json!({"text": "hello"}))?;
+    run.read = 0;
+    run.told("conversation", &json!({}))?;
     let stopped = run.result("stop", &json!({}))?;
     assert_eq!(stopped, json!({}));
     let last = run.said.get(run.read - 2).context("nothing before it")?;
@@ -218,7 +226,25 @@ async fn a_program_runs_a_project_for_a_person() -> Result<()> {
     let words = run.ended()? + &kept;
     ensure!(!words.contains(KEY), "the key was said");
     ensure!(project.engine().is_err(), "its containers remain");
+
+    let mut again = Run::of(&project, None)?;
+    again.result("initialize", &json!({"versions": [1]}))?;
+    let first = again.told("agent", &json!({"name": "assistant"}))?;
+    assert_eq!(first, answered_by("real_model"));
+    // As a `keys set` that fails leaves it.
+    let added = project.folder.join("aikuora/.aikuora/dev/added.json");
+    let mut kept: Value = serde_json::from_slice(&std::fs::read(&added)?)?;
+    kept["keyed"] = json!([]);
+    std::fs::write(&added, kept.to_string())?;
+    again.told("agent", &answered_by("test_model"))?;
+    again.result("stop", &json!({}))?;
+    ensure!(!again.ended()?.contains(KEY), "the key was said");
     holds_no_key(&project.folder)
+}
+
+/// Messages go to the project's one agent, and `by` answers for it.
+fn answered_by(by: &str) -> Value {
+    json!({"name": "assistant", "answers": [{"agent": "assistant", "by": by}]})
 }
 
 /// An agent's run refuses an answer and a key, and the end of its input stops its engine; the id of
@@ -282,6 +308,7 @@ fn writes_are_approved_and_rejected(run: &mut Run) -> Result<()> {
     let listed = run.event("tool_result")?["output"].to_string();
     ensure!(listed.contains("buy bread"), "{listed}");
     ensure!(!listed.contains("sell bread"), "{listed}");
+    run.event("turn_ended")?;
     Ok(())
 }
 

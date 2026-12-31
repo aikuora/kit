@@ -2,6 +2,7 @@
 // does: what each asks for and carries, each answer rebuilt from the fields checked, a refused
 // answer told apart from a turn under way, and an approval's tree drawn by `<Tree>` as it is read.
 
+import * as before from "client-before-lists";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, test } from "vite-plus/test";
@@ -17,7 +18,7 @@ import {
 import { Tree } from "../src/react.ts";
 import type { TreeComponents } from "../src/react.ts";
 import { PROJECT, TOKEN, closePlatforms, connect, json, platform } from "./platform.ts";
-import { addNote } from "./trees.ts";
+import { addNote, noteList } from "./trees.ts";
 
 const CALL = "5f3c2a10-9b1e-4d3a-8f61-2c7e9d4b8a22";
 const APPROVAL = "9d8e1b52-3f0a-4c6b-a1e7-7f2d5c3b9e10";
@@ -148,6 +149,52 @@ describe("approvals", () => {
     expect(html).toBe(
       '<section title="add_note"><p>Adds a note.</p><code>&quot;hello&quot;</code><button>approve</button><button>reject</button></section>',
     );
+  });
+});
+
+describe("a list of calls", () => {
+  const list = { id: APPROVAL, state: "pending", tree: noteList("one", "two") };
+
+  test("is read whole, and answered with the calls taken out, even none", async () => {
+    const { address, asked } = await answering(200, list);
+    const { approvals } = connect(address);
+    expect(await approvals.read(APPROVAL)).toEqual(list);
+    await approvals.answer(APPROVAL, "approve", 1, ["write-2"]);
+    await approvals.answer(APPROVAL, "approve", 1, []);
+    const sent = (out: string) =>
+      `POST ${APPROVALS}/${APPROVAL}/answer {"node":"approve","tree_version":1,"taken_out":${out}} Bearer ${TOKEN}`;
+    expect(asked.slice(1)).toEqual([sent('["write-2"]'), sent("[]")]);
+  });
+
+  test("is refused when it does not hold what it says", async () => {
+    const { root } = list.tree;
+    const [words, one, two, ...answers] = root.children ?? [];
+    for (const [count, children] of [
+      [3, root.children],
+      [2, [words, one, one, ...answers]],
+      [2, [words, one, two, { kind: "fact", id: "x", name: "x", in: "body", value: 1 }]],
+      [2, [words, one, two, { ...addNote("x").root, children: [root] }]],
+      [2, [words, one, two, { kind: "chart", id: "x" }]],
+      [2, null],
+    ]) {
+      const tree = { ...list.tree, root: { ...root, count, children } };
+      expect(approvalFrom({ ...list, tree }), JSON.stringify(children)).toBeUndefined();
+    }
+  });
+
+  test("is neither read nor approved by the client published before there were lists", async () => {
+    const asked: string[] = [];
+    // As the platform does, it refuses to approve a list for whoever does not say what is taken out.
+    const address = await platform((request, response, sent) => {
+      asked.push(`${request.method} ${sent}`);
+      const approves = request.method === "POST" && !sent.includes("taken_out");
+      json(response, approves ? 409 : 200, approves ? { error: "taken_out is missing" } : list);
+    });
+    const earlier = before.client({ platform: address, project: PROJECT, token: () => TOKEN });
+    await expect(earlier.approvals.read(APPROVAL)).rejects.toBeInstanceOf(before.UnexpectedAnswer);
+    const answer = earlier.approvals.answer(APPROVAL, "approve", 1);
+    await expect(answer).rejects.toBeInstanceOf(before.AnswerRefused);
+    expect(asked).toEqual(["GET ", 'POST {"node":"approve","tree_version":1}']);
   });
 });
 

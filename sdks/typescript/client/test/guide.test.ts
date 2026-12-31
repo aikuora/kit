@@ -31,7 +31,8 @@ import {
 } from "../../sdk/test/guide.ts";
 import { APPROVAL, SCRIPT, SETTINGS, standInPlatform, standInProvider } from "./app.ts";
 import { PROJECT, closePlatforms } from "./platform.ts";
-import { addNote } from "./trees.ts";
+import type { InterfaceTree } from "../src/react.ts";
+import { addNote, noteList } from "./trees.ts";
 
 const PACKAGE = fileURLToPath(new URL("../", import.meta.url));
 const page = readFileSync(join(PACKAGE, "docs/app.md"), "utf8");
@@ -134,15 +135,15 @@ function browser(address: string) {
     const location = response.headers.get("location");
     return location === null ? response : visit(new URL(location, url).href);
   };
-  const send = (path: string, form: Record<string, string>, origin = address) =>
+  const send = (path: string, form: Record<string, string> | URLSearchParams, origin = address) =>
     visit(path, { method: "POST", headers: { origin }, body: new URLSearchParams(form) });
   return { visit, send };
 }
 
 /** A person signed in to the app, who asked for an event. */
-async function asked(lifetime?: number, scripts?: boolean) {
+async function asked(lifetime?: number, scripts?: boolean, trees?: InterfaceTree[]) {
   const provider = await standInProvider(lifetime);
-  const platform = await standInPlatform(lifetime, scripts);
+  const platform = await standInPlatform(lifetime, scripts, trees);
   const settings = { AIKUORA_ISSUER: provider.issuer, AIKUORA_PLATFORM: platform.address };
   const { visit, send } = browser(await started(settings));
   expect(await (await visit("/")).text()).toContain("Sign in");
@@ -192,6 +193,41 @@ describe("the examples", () => {
     expect(ended).toContain("Not done: rejected");
   });
 
+  test("the app shows a list whole, and sends which calls the person took out", async () => {
+    const { platform, send, waiting } = await asked(undefined, true, [
+      noteList("one", "two", "three"),
+    ]);
+    expect(waiting).toContain("List 2 of 3: 3 of 120 calls");
+    for (const text of ["one", "two", "three"]) {
+      expect(waiting).toContain(`<pre>&#34;${text}&#34;</pre>`);
+    }
+    expect(waiting.match(/type="checkbox" name="leaves" value="write-\d" checked/g)).toHaveLength(
+      3,
+    );
+    const form = new URLSearchParams({ approval: APPROVAL, version: "1", button: "approve" });
+    form.append("leaves", "write-1");
+    form.append("leaves", "write-3");
+    await send("/answer", form);
+    expect(platform.answers).toEqual([
+      { node: "approve", tree_version: 1, taken_out: ["write-2"] },
+    ]);
+  });
+
+  test("after a no to one list, the app shows none of those that came with it", async () => {
+    const lists = [noteList("one"), noteList("two"), noteList("three")];
+    const { platform, send, waiting } = await asked(undefined, true, lists);
+    expect(waiting).toContain("&#34;one&#34;");
+    const next = { approval: APPROVAL, version: "1", leaves: "write-1" };
+    const second = await (await send("/answer", { ...next, button: "approve" })).text();
+    expect(second).toContain("&#34;two&#34;");
+    const approval = /name="approval" value="([^"]+)"/.exec(second)?.[1] ?? "";
+    const ended = await (await send("/answer", { ...next, approval, button: "reject" })).text();
+    expect(platform.answers).toHaveLength(2);
+    expect(ended).not.toContain("&#34;three&#34;");
+    expect(ended).toContain("Not done: rejected");
+    expect(ended).toContain('action="/say"');
+  });
+
   test("the app says an answer came late, and takes the next message", async () => {
     const { platform, send } = await asked();
     platform.expired = true;
@@ -231,6 +267,9 @@ describe("the examples", () => {
     expect(drawn).toContain("<pre>&quot;Demo&quot;</pre>");
     expect(drawn).toContain("Approve</button>");
     expect(drawn).toContain("Reject</button>");
+    const list = renderToStaticMarkup(createElement(Approval, { tree: noteList("one", "two") }));
+    expect(list).toContain("List 2 of 3: 2 of 120 calls");
+    expect(list.match(/type="checkbox" checked=""/g)).toHaveLength(2);
   });
 });
 

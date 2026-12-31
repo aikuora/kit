@@ -53,6 +53,13 @@
         "https://github.com/aikuora/engine"
       ],
       "groupName": "Engine"
+    },
+    {
+      "description": "The client published before there were lists of writes, which a test runs against one",
+      "matchDepNames": [
+        "client-before-lists"
+      ],
+      "enabled": false
     }
   ],
   "customManagers": [

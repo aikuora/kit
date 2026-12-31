@@ -69,8 +69,17 @@ export interface Approvals {
    * is `version`, as `<Tree>`'s `onAct` gives them; the approval as it stands then. An approval
    * answered, expired or cancelled, another version or a node that is no action of the tree is
    * refused with `AnswerRefused`.
+   *
+   * A list of calls also takes `takenOut`, the ids of the calls that must not leave, empty when all do.
+   * Approving one without it is refused, so an app that does not show lists never approves one. For one
+   * call alone, giving it is refused.
    */
-  answer(id: string, node: string, version: number): Promise<Approval>;
+  answer(
+    id: string,
+    node: string,
+    version: number,
+    takenOut?: readonly string[],
+  ): Promise<Approval>;
 }
 
 function nullOr<T>(value: unknown, is: (value: unknown) => value is T): value is T | null {
@@ -137,9 +146,13 @@ export function approvals({ platform, project, token }: Reach): Approvals {
       if (answer.status !== 200) throw refused(answer.status, answer.data);
       return approvalOf(answer.data);
     },
-    async answer(id, node, version) {
+    async answer(id, node, version, takenOut) {
       const path = uuid(id, "an approval's id");
-      const body = { node, tree_version: version };
+      const body = {
+        node,
+        tree_version: version,
+        ...(takenOut === undefined ? {} : { taken_out: [...takenOut] }),
+      };
       const answer = await answerApproval(project, path, body, { platform, token });
       if (answer.status === NOT_ANSWERABLE) throw new AnswerRefused(answer.data);
       if (answer.status !== 200) throw refused(answer.status, answer.data);

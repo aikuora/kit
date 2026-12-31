@@ -154,7 +154,7 @@ This file uses `@aikuora/client`. One `Person` is one person who signed in, with
 ```ts
 // person.ts
 import { AnswerRefused, client, exchange, PlatformError, TokenRefused } from "@aikuora/client";
-import type { InterfaceTree, PlatformToken, SessionEvent } from "@aikuora/client";
+import type { ApprovalState, InterfaceTree, PlatformToken, SessionEvent } from "@aikuora/client";
 import { ResponseBodyError } from "oauth4webapi";
 
 import { renew, setting, SignInOver } from "./sign-in.ts";
@@ -170,6 +170,13 @@ const app = { clientId: setting("AIKUORA_CLIENT_ID"), secret: setting("AIKUORA_A
 export interface Waiting {
   readonly approval: string;
   readonly tree: InterfaceTree;
+}
+
+/** The calls of a list the person took out. A write alone has none to take out. */
+function takenOut({ root }: InterfaceTree, leaves: readonly string[]): string[] | undefined {
+  if (root.kind !== "list") return undefined;
+  const calls = root.children.filter(({ kind }) => kind === "effect").map(({ id }) => id);
+  return calls.filter((id) => !leaves.includes(id));
 }
 
 /** Whether the sign-in is over, so only a new one helps. */
@@ -202,28 +209,40 @@ export class Person {
     await this.#follow(this.#session);
   }
 
-  /** Answers a write with the button the person pressed. */
-  async answer(approval: string, button: string, version: number): Promise<void> {
+  /** Answers with the button the person pressed. Of a list, `leaves` are the calls left in it. */
+  async answer(
+    approval: string,
+    button: string,
+    version: number,
+    leaves: readonly string[],
+  ): Promise<void> {
     const waiting = this.waiting;
     if (waiting?.approval !== approval || this.#session === undefined) return;
     // So a second press of the button does nothing.
     this.waiting = undefined;
     try {
-      await this.#aikuora.approvals.answer(approval, button, version);
+      await this.#aikuora.approvals.answer(
+        approval,
+        button,
+        version,
+        takenOut(waiting.tree, leaves),
+      );
     } catch (error) {
       this.waiting = waiting;
       if (!(error instanceof AnswerRefused)) throw error;
-      if (await this.#stillWaits(approval)) return;
+      // It may have expired.
+      const state = await this.#show(approval);
+      if (state === "pending") return;
+      this.lines.push(`Your answer came late. The write is ${state}.`);
     }
     await this.#follow(this.#session);
   }
 
-  /** Reads again a write whose answer was refused. It may have expired. */
-  async #stillWaits(approval: string): Promise<boolean> {
+  /** Shows an approval if it still waits, and says how it stands. */
+  async #show(approval: string): Promise<ApprovalState> {
     const { state, tree } = await this.#aikuora.approvals.read(approval);
     this.waiting = state === "pending" ? { approval, tree } : undefined;
-    if (state !== "pending") this.lines.push(`Your answer came late. The write is ${state}.`);
-    return state === "pending";
+    return state;
   }
 
   /** Reads what happens, from the last thing seen. */
@@ -231,19 +250,20 @@ export class Person {
     for await (const streamed of this.#aikuora.stream(session, this.#lastSeen)) {
       if (streamed.type === "text") continue;
       this.#lastSeen = streamed.event.seq;
-      if (this.#keep(streamed.event.event)) return;
+      if (await this.#keep(streamed.event.event)) return;
     }
   }
 
   /** Keeps what the person should see. True when there is nothing more to wait for. */
-  #keep(event: SessionEvent["event"]): boolean {
+  async #keep(event: SessionEvent["event"]): Promise<boolean> {
     switch (event.type) {
       case "answer":
         if (event.text !== "") this.lines.push(`Agent: ${event.text}`);
         return false;
       case "tool_waiting":
         this.waiting = { approval: event.approval_id, tree: event.tree };
-        return true;
+        // After a no to one list, the lists that came with it no longer wait.
+        return (await this.#show(event.approval_id)) === "pending";
       case "script":
         this.lines.push(`The agent wrote a script:\n${event.text}`);
         return false;
@@ -282,7 +302,8 @@ export class Person {
   `script_ended` says how it ended, as `tool_result` does for a tool. Only an agent with `scripts` writes
   one.
 - **`approvals.answer`** sends the person's answer. It names the button and the version they saw.
-- **`approvals.read`** says how a write stands. The app asks when an answer is refused.
+- **`approvals.read`** says how a write stands. The app asks before it shows one, since a no to a
+  list cancels those that came with it, and again when an answer is refused.
 
 ## 4. Show the page
 
@@ -319,12 +340,18 @@ function shown(value: unknown): string {
   });
 }
 
-/** One part of a write that waits. */
-function draw(node: TreeNode): string {
+/** One part of what waits. In a list, each call has a box that leaves it out. */
+function draw(node: TreeNode, listed = false): string {
   switch (node.kind) {
+    case "list": {
+      const which = `List ${node.number} of ${node.of}: ${node.count} of ${node.total_count} calls`;
+      return `<h2>${which}</h2>${node.children.map((child) => draw(child, true)).join("")}`;
+    }
     case "effect": {
       const sent = `${node.method} https://${node.host}${node.path}`;
-      return `<h2>${safe(node.tool)} wants to send</h2><p>${safe(sent)}</p>${node.children.map(draw).join("")}`;
+      const box = `<label><input type="checkbox" name="leaves" value="${safe(node.id)}" checked> Send it</label>`;
+      const parts = node.children.map((child) => draw(child)).join("");
+      return `<h2>${safe(node.tool)} wants to send</h2>${listed ? box : ""}<p>${safe(sent)}</p>${parts}`;
     }
     case "fact":
       return `<p>${safe(node.name)}:</p><pre>${safe(shown(node.value))}</pre>`;
@@ -416,7 +443,8 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
     case "POST /answer": {
       const form = await formOf(request);
       const [approval, button] = [form.get("approval") ?? "", form.get("button") ?? ""];
-      await person?.answer(approval, button, Number(form.get("version")));
+      const version = Number(form.get("version"));
+      await person?.answer(approval, button, version, form.getAll("leaves"));
       return go(response, "/");
     }
     default:
@@ -440,6 +468,11 @@ createServer((request, response) => {
 Run `aikuora dev` and open the address it prints. Sign in, and ask for an event. The page shows the
 write, with its two buttons. Nothing is sent until the person presses Approve.
 
+**Many writes at once are one list.** A script can ask for many calls together. The page shows each one
+with a box, and the person answers once. The calls without a mark are not sent. A list holds up to 50
+calls, so more come in more lists, one after another, and each says how many calls all of them have. If the
+person says no, the script ends, and the lists that still wait are cancelled.
+
 **The person who asked answers.** Your server never approves for them, and never on its own.
 
 This app keeps everything in memory, so it forgets it when it stops. It also waits for the whole
@@ -456,9 +489,23 @@ import { Tree } from "@aikuora/client/react";
 import type { InterfaceTree, TreeComponents } from "@aikuora/client/react";
 
 const components: TreeComponents = {
-  effect: ({ node, children }) => (
+  list: ({ node, leaving, children }) => (
+    <section>
+      <h2>
+        List {node.number} of {node.of}: {node.count} of {node.total_count} calls
+      </h2>
+      <p>{leaving} will be sent</p>
+      {children}
+    </section>
+  ),
+  effect: ({ node, choice, children }) => (
     <section>
       <h2>{node.tool} wants to send</h2>
+      {choice && (
+        <label>
+          <input type="checkbox" checked={choice.checked} onChange={choice.toggle} /> Send it
+        </label>
+      )}
       <p>
         {node.method} {node.host}
         {node.path}
@@ -482,20 +529,27 @@ const components: TreeComponents = {
 
 interface Props {
   readonly tree: InterfaceTree;
-  readonly onAnswer: (button: string, version: number) => void;
+  readonly onAnswer: (button: string, version: number, takenOut?: readonly string[]) => void;
 }
 
-/** A write that waits. `onAnswer` gets what `approvals.answer` needs. */
+/** What waits, a write or a list of them. `onAnswer` gets what `approvals.answer` needs. */
 export function Approval({ tree, onAnswer }: Props) {
   return (
     <Tree
       tree={tree}
       components={components}
-      onAct={(node, version) => onAnswer(node.id, version)}
+      onAct={(node, version, takenOut) => onAnswer(node.id, version, takenOut)}
     />
   );
 }
 ```
+
+- **`list`** draws many writes that are answered once. Without it, `Tree` draws no list, so nobody
+  approves one.
+- **`choice`** comes only with a write of a list. `checked` says whether it will be sent, and `toggle`
+  changes that.
+- **`takenOut`** has the ids of the writes taken out. Pass it on to `approvals.answer`: a list is not
+  approved without it.
 
 If the tree has a part this version does not know, `Tree` draws nothing. So a person never approves
 something they saw only in part.
@@ -565,7 +619,7 @@ connection breaks, call `send` again with the same id. The agent gets the messag
 | `TokenRefused` with `invalid_grant`           | The proof is old, or is not from your project's sign-in. Send the person to sign in again |
 | `TokenRefused` with `temporarily_unavailable` | Aikuora cannot reach the sign-in now. Try again in a moment                               |
 | `TurnUnderWay`                                | The agent is still working, or a write waits. Wait for `turn_ended`                       |
-| `AnswerRefused`                               | Someone answered already, or it expired. Read the approval again, and show how it ended   |
+| `AnswerRefused`                               | Someone answered already, it expired, or a list came without `takenOut`. Read the approval again, and show how it ended |
 | `PlatformError` with `status` 401             | The token expired, or the person signed out. Send them to sign in again                   |
 | `PlatformError` with `status` 404             | The agent's name is wrong, or this person cannot see it                                   |
 | `UnexpectedAnswer`                            | `AIKUORA_PLATFORM` may point to something else. If not, update the client                 |
@@ -584,6 +638,6 @@ You rarely need these. They are here so you do not have to guess.
 | `InterfaceTree`, `TreeNode`, `TreeAction`, `TreeTravel`                                            | The types of the tree of a write                                                                                    |
 | `eventFrom`, `approvalFrom`                                                                        | They check an event, or an approval, that your server passed to your page                                           |
 | `RECONNECT_MS`, `ANSWER_LIMIT_BYTES`, `TURN_UNDER_WAY`                                             | How long a stream waits to connect again, the largest answer the client reads, and the status behind `TurnUnderWay` |
-| `TreeComponents`, `TreeProps`, `NodeProps`, `FactProps`, `ActionProps`                             | In `@aikuora/client/react`: the types of what `Tree` takes, and of what it gives your components                    |
-| `EffectNode`, `FactNode`, `TextNode`, `ActionNode`                                                 | In `@aikuora/client/react`: the type of each part of a tree                                                         |
+| `TreeComponents`, `TreeProps`, `NodeProps`, `ListProps`, `EffectProps`, `Choice`, `FactProps`, `ActionProps`                             | In `@aikuora/client/react`: the types of what `Tree` takes, and of what it gives your components                    |
+| `ListNode`, `EffectNode`, `FactNode`, `TextNode`, `ActionNode`                                                 | In `@aikuora/client/react`: the type of each part of a tree                                                         |
 | `ScreenProps`, `ScreenAnswer`, `ScreenComponents`, `ScreenKinds`, `ScreenTextProps`, `ScreenValueProps`, `ScreenHolderProps`, `ScreenCollectionProps`, `ScreenValue` | In `@aikuora/client/react`: the types of what `Screen` takes, and of what it gives your `kinds` |

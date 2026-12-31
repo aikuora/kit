@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { PROJECT, SESSION, SESSIONS, json, kept, platform, streaming } from "./platform.ts";
+import type { InterfaceTree } from "../src/react.ts";
 import { addNote } from "./trees.ts";
 
 export const APPROVAL = "9d8e1b52-3f0a-4c6b-a1e7-7f2d5c3b9e10";
@@ -90,6 +91,11 @@ export async function standInProvider(
   return provider;
 }
 
+/** The id of the approval shown in the tree at `at`, `APPROVAL` for the first. */
+function approvalAt(at: number): string {
+  return at === 0 ? APPROVAL : `${APPROVAL.slice(0, -1)}${at}`;
+}
+
 /** The script that asks for the write, when one does. */
 export const SCRIPT = 'day = "<b>Friday</b>"\nadd_note(text=day)';
 
@@ -97,12 +103,21 @@ export const SCRIPT = 'day = "<b>Friday</b>"\nadd_note(text=day)';
  * What the platform kept of the session: a write that waits, asked for by a tool call or by a script,
  * and, once it `ended`, what followed.
  */
-function eventsOf(ended: string | undefined, scripts: boolean): Record<string, unknown>[] {
+function eventsOf(
+  ended: string | undefined,
+  scripts: boolean,
+  trees: readonly InterfaceTree[],
+): Record<string, unknown>[] {
   const call = { tool_call_id: "t1/a1/c1" };
   const before = [
     { type: "message", id: SESSION, text: "Add the demo" },
     ...(scripts ? [{ type: "script", ...call, text: SCRIPT }] : []),
-    { type: "tool_waiting", ...call, approval_id: APPROVAL, tree: addNote(TEXT) },
+    ...trees.map((tree, at) => ({
+      type: "tool_waiting",
+      ...call,
+      approval_id: approvalAt(at),
+      tree,
+    })),
   ];
   if (ended === undefined) return before;
   const approved = ended === "approved";
@@ -118,21 +133,60 @@ function eventsOf(ended: string | undefined, scripts: boolean): Record<string, u
   ];
 }
 
+type Route = (response: ServerResponse, text: string, request: IncomingMessage) => void;
+
+/** What the stand-in platform was answered, and whether every answer comes late. */
+interface Stood {
+  address: string;
+  readonly answers: unknown[];
+  expired: boolean;
+}
+
+/** The routes of the approvals shown in `trees`, and how what asked for them `ended`, once it did. */
+function approvalsOf(trees: readonly InterfaceTree[], stood: Stood) {
+  const states = trees.map(() => "pending");
+  const routes: Record<string, Route> = {};
+  const read = (response: ServerResponse, at: number) =>
+    json(response, 200, { id: approvalAt(at), state: states[at], tree: trees[at] });
+  const answer = (response: ServerResponse, text: string, at: number) => {
+    if (stood.expired) states[at] = "expired";
+    if (states[at] !== "pending") {
+      return json(response, 409, { error: `the approval is ${states[at]}` });
+    }
+    const given = JSON.parse(text) as { node: string };
+    stood.answers.push(given);
+    states[at] = given.node === "approve" ? "approved" : "rejected";
+    if (given.node === "reject") {
+      states.forEach((state, each) => (states[each] = state === "pending" ? "cancelled" : state));
+    }
+    return read(response, at);
+  };
+  trees.forEach((_, at) => {
+    const path = `/v1/projects/${PROJECT}/approvals/${approvalAt(at)}`;
+    routes[path] = (response) => read(response, at);
+    routes[`${path}/answer`] = (response, text) => answer(response, text, at);
+  });
+  const ended = (): string | undefined =>
+    states.includes("pending")
+      ? undefined
+      : (states.find((state) => state !== "approved") ?? "approved");
+  return { routes, ended };
+}
+
 /**
  * The platform of a project whose agent asks for one write, and the answers it was given; its tokens
- * last `lifetime` seconds, and with `scripts` it asks from a script. Once `expired`, it refuses any
- * answer.
+ * last `lifetime` seconds, and with `scripts` it asks from a script. It is shown in `trees`, one approval
+ * each, and a no to one cancels those that still wait. Once
+ * `expired`, it refuses any answer.
  */
 export async function standInPlatform(
   lifetime = HOUR,
   scripts = false,
-): Promise<{ address: string; answers: unknown[]; expired: boolean }> {
-  const stood = { address: "", answers: [] as unknown[], expired: false };
+  trees: readonly InterfaceTree[] = [addNote(TEXT)],
+): Promise<Stood> {
+  const stood: Stood = { address: "", answers: [], expired: false };
   const project = `/v1/projects/${PROJECT}`;
-  const approval = `${project}/approvals/${APPROVAL}`;
-  const tree = addNote(TEXT);
-  let ended: string | undefined;
-  type Route = (response: ServerResponse, text: string, request: IncomingMessage) => void;
+  const waiting = approvalsOf(trees, stood);
   const token: Route = (response, _, { headers }) => {
     const { AIKUORA_CLIENT_ID: id, AIKUORA_APP_SECRET: secret } = SETTINGS;
     if (pairOf(headers.authorization) !== `${id}:${secret}`) {
@@ -145,30 +199,18 @@ export async function standInPlatform(
       expires_in: lifetime,
     });
   };
-  const answer: Route = (response, text) => {
-    if (stood.expired) {
-      ended = "expired";
-      return json(response, 409, { error: "the approval expired" });
-    }
-    const given = JSON.parse(text) as { node: string };
-    stood.answers.push(given);
-    ended = given.node === "approve" ? "approved" : "rejected";
-    return json(response, 200, { id: APPROVAL, state: ended, tree });
-  };
   const routes: Record<string, Route> = {
     [SESSIONS]: (response, text) => {
       const { agent } = JSON.parse(text) as { agent: string };
       json(response, agent === "planner" ? 201 : 404, { id: SESSION });
     },
     [`${SESSIONS}/${SESSION}/messages`]: (response) => json(response, 202, { seq: 1 }),
-    [approval]: (response) =>
-      json(response, 200, { id: APPROVAL, state: ended ?? "pending", tree }),
-    [`${approval}/answer`]: answer,
   };
+  Object.assign(routes, waiting.routes);
   const stream: Route = (response, _, { headers }) => {
     streaming(response);
     const seen = Number(headers["last-event-id"]);
-    eventsOf(ended, scripts).forEach(
+    eventsOf(waiting.ended(), scripts, trees).forEach(
       (event, at) => at >= seen && response.write(kept(at + 1, event)),
     );
   };

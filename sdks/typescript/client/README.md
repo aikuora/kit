@@ -61,7 +61,9 @@ from the fields the platform API names, which `<Tree>` draws as it is. `approval
 version)` answers it with the id of an action node of that tree and the tree's version, as
 `<Tree>`'s `onAct` gives them, and answers the approval as it then stands; an approval already
 answered, expired or cancelled, another version, or a node that is no action of the tree is refused
-with `AnswerRefused` (409), after which reading the approval again says where it stands. An id that
+with `AnswerRefused` (409), after which reading the approval again says where it stands. An approval of
+many calls, a tree whose root is a `list`, is answered as `approvals.answer(id, node, version, takenOut)`,
+with the ids of the calls that must not leave, `[]` when all do. Approving one without `takenOut` is refused. An id that
 is not a UUID is refused before anything is sent. For an app whose server relays them to its pages,
 `eventFrom(value)` and `approvalFrom(value)` read a durable event and an approval as the stream and
 `approvals.read` do, answering `undefined` for anything else. `sessions.open(agent)` opens a session
@@ -121,7 +123,8 @@ and draws the text when there is no tree. What it draws by default has no style:
 
 **react** also offers `<Tree tree components onAct>`, which draws an interface tree, `{id, version,
 root}`, such as the exact effect of a write that waits for its person. Each node has an id, may have
-children, and is of one kind: `effect` (the tool, its connector and host, the method, the path, and
+children, and is of one kind: `list` (many calls answered once: which list it is, of how many, and how many
+calls it holds), `effect` (the tool, its connector and host, the method, the path, and
 whether it writes), `fact` (its name, where it travels, `in`, and its value, any JSON value), `text`
 (a text the project's developers wrote) or `action` (`approve` or `reject`). `Tree` draws each node
 with the component `components` gives for its kind, passing it the node and its children already
@@ -129,7 +132,14 @@ drawn, a fact's component also its value as the JSON text it leaves as (`"hello"
 and an action's component `act`, which calls `onAct(node, version)` with the tree's version. It adds
 no element or style of its own and never sets markup: every value reaches the app's components as
 data, which React draws as text. A tree holding a node of a kind it does not know is not drawn at
-all, so no answer is offered for an effect shown in part. React 19.3 is an optional peer dependency,
+all, so no answer is offered for an effect shown in part.
+
+A list is drawn only when `components` has `list`, which gets how many calls are `leaving`. Each call of it
+gets a `choice`, with `checked` and `toggle`, and `Tree` keeps what the person took out while that version
+of the tree is shown. Then `act` calls `onAct(node, version, takenOut)`. A list that does not hold as many
+calls as it says is not drawn, and the stream and `approvals.read` do not give it.
+
+React 19.3 is an optional peer dependency,
 needed only by this entry, so an app that draws nothing with it installs no React.
 
 The client's types and requests are generated from the token, tool-call, approval and session
@@ -161,7 +171,8 @@ cannot read whole; code in a datum drawn as words; and what a person sees while 
 it is opened again, in an app that draws and in one that only shows text: the screen once, never first
 as text) and the React adapter (each node drawn with the app's component for its kind and nothing of its own,
 markup in a text or a value drawn as text, an action answering with its node and the tree's version,
-a tree with a node of an unknown kind left undrawn, React imported by that entry alone, with
+a tree with a node of an unknown kind left undrawn, a list of calls taken out and put back, and what the
+client published before lists does with one, React imported by that entry alone, with
 React the package's only peer, optional, and no dependency at all). It also proves the guide,
 `docs/app.md` (`test/guide.test.ts`), whose blocks of code are complete files and the only copy of
 its examples: the test type-checks them, starts the app against a stand-in provider and a stand-in

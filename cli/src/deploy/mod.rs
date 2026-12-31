@@ -12,6 +12,7 @@ pub use adapters::platform::PlatformApi;
 pub use adapters::pnpm::Pnpm;
 pub use application::{DeployError, Ports, Target, deploy, version};
 pub use domain::{
-    BUNDLE, Change, State, Version, answer, line, refusal, refused, runs, without_colors,
+    BUNDLE, Built, Change, State, Version, answer, digest, line, refusal, refused, runs,
+    without_colors,
 };
 pub use ports::{BuildFailure, Builder};

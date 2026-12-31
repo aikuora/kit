@@ -1,6 +1,8 @@
 //! Starting a project's engine, the first time and every other: its keys, its containers, its
 //! project, the developer as its project admin, and the terminal as an app of it.
 
+mod last;
+
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::path::{Path, PathBuf};

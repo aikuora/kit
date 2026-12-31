@@ -512,3 +512,5 @@ async fn a_version_whose_manifest_cannot_be_read_is_never_made() {
     assert_eq!(platform.lock().unwrap().sent, 0);
     assert!(answered(&run, &[("on-anthropic", "test_model")]));
 }
+
+mod unchanged;

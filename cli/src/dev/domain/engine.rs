@@ -10,6 +10,7 @@ use serde_json::json;
 use sha2::{Digest, Sha256};
 
 use super::{GOVERNANCE_CLIENT, Images, Routes};
+use crate::deploy::Built;
 
 /// Where the kept ports are picked from: below the ports systems give to outgoing connections, which
 /// would otherwise take one while the project is stopped.
@@ -26,6 +27,9 @@ pub struct State {
     /// The operator's credential, which the engine shows only at its first start.
     pub operator: Option<String>,
     pub project: Option<String>,
+    /// The last version a run deployed.
+    #[serde(default)]
+    pub last: Option<Last>,
     /// The terminal app's secret at the platform, shown only when the app was added.
     pub app_secret: Option<String>,
     /// The terminal app's secret at the issuer.
@@ -61,6 +65,14 @@ impl State {
         self.leaving.extend(named);
         self.feed = feed;
     }
+}
+
+/// A version that was deployed, and the engine that built it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Last {
+    #[serde(flatten)]
+    pub built: Built,
+    pub engine: String,
 }
 
 /// A session of the terminal's own.

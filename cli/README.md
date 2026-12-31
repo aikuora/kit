@@ -155,7 +155,8 @@ for every command. Interface: `sessions`, `trace`, `listed`, `traced`, `Ports`, 
 or later, and the developer's Node and pnpm. Everything it keeps is in `aikuora/.aikuora/dev/`, which
 only its user reads and git ignores: the engine's Compose file, a copy of the engine's own; the
 installation's keys, which the engine's key maker writes; `state.json`, with the ports, the
-operator's credential, the project's id, the terminal's secrets as an app and what was shown last;
+operator's credential, the project's id, the last version deployed, the terminal's secrets as an app
+and what was shown last;
 and `added.json`, with the apps added, their secrets, and the names, never the values, of the keys
 set. A run holds the folder's lock, so a second one in the same project is refused. The images are the
 ones the engine's release published, each by its digest in
@@ -167,8 +168,14 @@ once, since the issuer's address is part of the project.
 
 The first start makes a project governed by the local issuer's one person, `developer`, whom it
 signs in with no password, and adds the terminal as an app of the project. A start that was cut
-short goes on where it stopped. Each start then deploys. The bundle's own manifest, read with
-Node before it is sent, names its agents and connectors. When the platform took a version in but did
+short goes on where it stopped. Each start then builds the project and deploys it. The bundle's own manifest, read with
+Node before it is sent, names its agents and connectors.
+
+A bundle that did not change makes no version: the run goes on with the last one, in a start as in a save. It must be the bundle that
+version was built from, by its SHA-256, on the same engine's images. The engine must also say that the version is active, and that it
+has none after it. A person sees no difference, except that it is ready sooner.
+
+When the platform took a version in but did
 not say how it stands, the run asks it again until it does: meanwhile no address changes, no version is
 offered for approval, and what answers for each agent is told as unknown. What the version may newly do is then shown and asked
 about: `y` approves, anything but `y`, `yes`, `n`, `no` or nothing asks again, and `/approve` shows

@@ -23,7 +23,8 @@ pub use blame::{Blamed, blamed, tail};
 pub use calls::{Calls, unsettled};
 pub use desk::{Desk, Order, Question};
 pub use engine::{
-    Answers, Connector, Declared, Installation, State, Talk, environment, first_port, project_name,
+    Answers, Connector, Declared, Installation, Last, State, Talk, environment, first_port,
+    project_name,
 };
 pub use following::Following;
 pub use images::Images;

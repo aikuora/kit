@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use super::domain::{BUNDLE, BUNDLE_MAX_BYTES, State, Version};
+use super::domain::{BUNDLE, BUNDLE_MAX_BYTES, State, Version, why};
 use super::ports::{BuildFailure, Builder, Pause, Platform};
 use crate::platform::PlatformError;
 use crate::projects::{Files, PortError, ProjectsError, project_id};
@@ -38,9 +38,7 @@ pub enum DeployError {
         "pnpm is not installed: aikuora deploy builds the project with pnpm (https://pnpm.io/installation)"
     )]
     NoPnpm,
-    #[error(
-        "pnpm install failed ({0}): pnpm refuses a Node outside the range package.json's engines.node declares; its output is above"
-    )]
+    #[error("pnpm install failed ({0}){cause}; its output is above", cause = cause(.0))]
     Install(BuildFailure),
     #[error("the build failed ({0}); its output is above")]
     Build(BuildFailure),
@@ -60,8 +58,13 @@ pub enum DeployError {
     StillBuilding(u32),
 }
 
+/// What pnpm's output says of the install that failed, as it follows in a sentence.
+fn cause(failure: &BuildFailure) -> String {
+    why(&failure.said).map_or_else(String::new, |why| format!(": {why}"))
+}
+
 impl DeployError {
-    /// What pnpm printed before it failed, when it was kept.
+    /// What pnpm printed before it failed. A build's is kept only when it was not shown as it ran.
     pub fn output(&self) -> &str {
         match self {
             Self::Install(failure) | Self::Build(failure) => &failure.said,

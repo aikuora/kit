@@ -3,6 +3,8 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
+use crate::deploy::without_colors;
+
 /// How much of what a build printed is told.
 const TOLD_BYTES: usize = 64 * 1024;
 
@@ -69,18 +71,6 @@ fn place(mention: &str) -> (&str, Option<u32>, Option<u32>) {
     let mut number = || parts.next().and_then(|part| part.parse().ok());
     let line = number();
     (path.trim_start_matches("./"), line, number())
-}
-
-/// `text` without the codes that color it.
-fn without_colors(text: &str) -> String {
-    let mut plain = String::with_capacity(text.len());
-    let mut pieces = text.split("\u{1b}[");
-    plain.push_str(pieces.next().unwrap_or_default());
-    for piece in pieces {
-        let end = piece.find(|character: char| character.is_ascii_alphabetic());
-        plain.push_str(end.map_or("", |end| &piece[end + 1..]));
-    }
-    plain
 }
 
 #[cfg(test)]

@@ -20,19 +20,15 @@ pub fn why(said: &str) -> Option<String> {
     if code == ENGINE && told.iter().any(|line| about_node(line)) {
         return Some("pnpm refuses a Node outside the range engines.node declares".to_owned());
     }
-    if let Some(what) = missing(&told) {
+    let help = told.iter().position(|line| line.starts_with("help:"));
+    let causes = &told[..if alone { 1 } else { help.unwrap_or(told.len()) }];
+    if let Some(what) = missing(causes, &told) {
         return Some(format!(
             "pnpm could not download {what}, whose address answered 404: if it was just published, try again in a few minutes"
         ));
     }
-    let causes = told
-        .into_iter()
-        .take_while(|line| !line.starts_with("help:"));
-    let own: Vec<&str> = (!code.is_empty())
-        .then_some(code)
-        .into_iter()
-        .chain(causes.take(if alone { 1 } else { usize::MAX }))
-        .collect();
+    let code = (!code.is_empty()).then_some(code);
+    let own: Vec<&str> = code.into_iter().chain(causes.iter().copied()).collect();
     Some(own.join(": "))
 }
 
@@ -66,11 +62,12 @@ fn about_node(line: &str) -> bool {
         || wanted.is_some_and(|(wanted, _)| wanted.contains("\"node\""))
 }
 
-/// What the error `told` says answered 404: the package, or the address of what is not a registry's.
-fn missing(told: &[&str]) -> Option<String> {
+/// What `causes` say answered 404: the package, which what else pnpm `told` may name, or the address of
+/// what is not a registry's.
+fn missing(causes: &[&str], told: &[&str]) -> Option<String> {
     let absent =
         |line: &&str| line.ends_with("Not Found - 404") || line.contains("returned HTTP 404 for ");
-    let line = told.iter().copied().find(absent)?;
+    let line = causes.iter().copied().find(absent)?;
     let unknown = told
         .iter()
         .find_map(|line| line.split_once(" is not in the npm registry"));

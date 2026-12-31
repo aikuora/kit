@@ -5,19 +5,60 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use super::super::adapters::files::files;
-use super::super::adapters::manifest::declared;
 use super::super::adapters::pnpm_builder::PnpmBuilder;
 use super::super::domain::{
     Asked, ConnectorGoes, Declared, Deploy, Files, News, Question, Routes, TEST_KEY, blamed, tail,
 };
 use super::Run;
 use super::switching::{Egress, Failed, switch};
-use crate::deploy::{self, BUNDLE, Change, PlatformApi, Pnpm, Sleep};
+use crate::deploy::{self, Change, DeployError, PlatformApi, Pnpm, Sleep, Version};
 use crate::govern::Asking;
 use crate::projects::LocalFiles;
 
 /// The pause between reads of a version that builds.
 const BUILD_POLL: Duration = Duration::from_millis(200);
+
+/// How a deploy ended.
+struct Deployed {
+    told: Deploy,
+    runs: Runs,
+}
+
+/// Which version runs after a deploy.
+enum Runs {
+    This(u32, Declared),
+    /// The one before; the number of the new one when it was refused.
+    Before(Option<u32>),
+    /// The new one or the one before; its number, when it is known, and what it declares.
+    Unsure(Option<u32>, Declared),
+}
+
+impl Deployed {
+    /// One that sent no version.
+    fn before(told: Deploy) -> Self {
+        let runs = Runs::Before(None);
+        Self { told, runs }
+    }
+
+    /// One the platform built or refused, which declares this.
+    fn built(version: &Version, declares: Declared) -> Self {
+        let number = version.number;
+        if let Some(reason) = deploy::refusal(version) {
+            let (version, reason) = (number, reason.to_owned());
+            return Self {
+                told: Deploy::Refused { version, reason },
+                runs: Runs::Before(Some(number)),
+            };
+        }
+        Self {
+            told: Deploy::Deployed {
+                version: number,
+                declares: declares.clone(),
+            },
+            runs: Runs::This(number, declares),
+        }
+    }
+}
 
 impl Run<'_> {
     /// Builds and deploys the project, points each connector at what answers it here, enters a test
@@ -30,11 +71,25 @@ impl Run<'_> {
         let deployed = self.build(&installed).await;
         self.watch
             .installed(installed.into_inner().unwrap_or_default());
-        let deployed = deployed.unwrap_or_else(|failed| (failed, None));
-        self.front.tell(&News::Deploy(deployed.0));
-        let Some(declared) = deployed.1 else {
-            return Ok(());
-        };
+        self.front.tell(&News::Deploy(deployed.told));
+        match deployed.runs {
+            Runs::This(number, declared) => return self.go_on_with(number, declared).await,
+            Runs::Before(Some(refused)) => self.versions.refused(refused),
+            Runs::Before(None) => {}
+            Runs::Unsure(number, declared) => self.may_run(number, declared),
+        }
+        Ok(())
+    }
+
+    /// Goes on with the version `number`, which runs and declares this.
+    pub(super) async fn go_on_with(
+        &mut self,
+        number: u32,
+        declared: Declared,
+    ) -> anyhow::Result<()> {
+        self.versions.runs(number);
+        // What failed at a version before may not fail now.
+        self.refused = None;
         let mut ready = self.connect(&declared).await;
         if ready.is_ok() {
             ready = self.enter_keys().await;
@@ -51,16 +106,15 @@ impl Run<'_> {
         self.offer().await
     }
 
-    /// Builds the project and sends it to the engine; how that ended, with what the version declares
-    /// when it runs. What its install wrote goes to `installed`.
-    async fn build(
-        &self,
-        installed: &OnceLock<Files>,
-    ) -> Result<(Deploy, Option<Declared>), Deploy> {
+    /// Builds the project and sends it to the engine; how that ended, and which version runs then. What
+    /// its install wrote goes to `installed`.
+    async fn build(&self, installed: &OnceLock<Files>) -> Deployed {
+        let manifest = OnceLock::new();
         let ports = deploy::Ports {
             builder: PnpmBuilder {
-                pnpm: Pnpm::new("pnpm").quiet(self.local.transcript_path()),
+                pnpm: Pnpm::new(&self.local.tools.pnpm).quiet(self.local.transcript_path()),
                 installed,
+                declares: &manifest,
             },
             platform: PlatformApi::new(self.reached.platform.clone()),
             files: LocalFiles,
@@ -73,28 +127,43 @@ impl Run<'_> {
         };
         // A version builds in `sandbox`: without it, the wait for the build would never end.
         let compose = self.local.compose();
-        let version = tokio::select! {
-            deployed = deploy::deploy(&ports, &target) => {
-                deployed.map_err(|error| self.failed(&error, error.output()))?
+        let deployed = tokio::select! {
+            deployed = deploy::deploy(&ports, &target) => Ok(deployed),
+            ended = compose.sandbox_ended() => Err(ended),
+        };
+        let declares = match manifest.into_inner() {
+            Some(Ok(declares)) => declares,
+            Some(Err(error)) => return Deployed::before(self.failed(&error, "")),
+            // Nothing was sent.
+            None => {
+                return Deployed::before(match deployed {
+                    Ok(Ok(_)) => self.failed(&"the build has no manifest", ""),
+                    Ok(Err(error)) => self.failed(&error, error.output()),
+                    Err(ended) => self.failed(&ended, ""),
+                });
             }
-            ended = compose.sandbox_ended() => return Err(self.failed(&ended, "")),
         };
-        let number = version.number;
-        if let Some(reason) = deploy::refusal(&version) {
-            let (version, reason) = (number, reason.to_owned());
-            return Ok((Deploy::Refused { version, reason }, None));
+        match deployed {
+            Ok(Ok(version)) => Deployed::built(&version, declares),
+            Ok(Err(error)) => {
+                let told = self.failed(&error, error.output());
+                match error {
+                    DeployError::Unsure { version, .. } => Deployed {
+                        told,
+                        runs: Runs::Unsure(version, declares),
+                    },
+                    _ => Deployed::before(told),
+                }
+            }
+            // It may have been sent already.
+            Err(ended) => Deployed {
+                told: self.failed(&ended, ""),
+                runs: Runs::Unsure(None, declares),
+            },
         }
-        let declares = declared(&self.local.project.join(BUNDLE))
-            .await
-            .map_err(|error| self.failed(&error, ""))?;
-        let deployed = Deploy::Deployed {
-            version: number,
-            declares: declares.clone(),
-        };
-        Ok((deployed, Some(declares)))
     }
 
-    /// A deploy that made no version, with what the build printed and the file it blames.
+    /// A deploy that failed, with what the build printed and the file it blames.
     fn failed(&self, error: &impl ToString, output: &str) -> Deploy {
         let project = &self.local.project;
         let name = project.file_name().unwrap_or_default().to_string_lossy();
@@ -109,15 +178,20 @@ impl Run<'_> {
     /// Sends each connector's and model provider's calls to what answers them on this machine, or to
     /// their real system once the developer set its key. `egress` learns it only by starting again,
     /// which would cut a run under way: those end first.
-    async fn connect(&mut self, declared: &Declared) -> anyhow::Result<()> {
+    pub(super) async fn connect(&mut self, declared: &Declared) -> anyhow::Result<()> {
         if !self.went_back().await? {
             return Ok(());
         }
         let keyed = self.local.keyed_now()?;
         let places = self.local.beside.places(&declared.connectors, &keyed);
         let routes = Routes::new(places, &keyed);
-        let settled = routes == self.local.state.routes || self.refused.as_ref() == Some(&routes);
-        if settled || self.moving().await {
+        if routes == self.local.state.routes {
+            // Nothing asks for those that failed any more, as when a key was not set: the next time they
+            // are tried again.
+            self.refused = None;
+            return Ok(());
+        }
+        if self.refused.as_ref() == Some(&routes) || self.moving().await {
             return Ok(());
         }
         let before = self.local.state.routes.clone();
@@ -135,10 +209,10 @@ impl Run<'_> {
             }
         }
         self.refused = None;
-        self.local.remember()?;
-        // Where a call goes was said when it was asked about, and may have just changed.
+        // Where a call goes was said when it was asked about, and just changed: what fails now must not
+        // leave a question that says otherwise.
         self.ask_calls_again();
-        Ok(())
+        self.local.remember()
     }
 
     /// Whether a run is under way, or a call may still be leaving.
@@ -148,7 +222,7 @@ impl Run<'_> {
 
     /// Starts `egress` again where it was after a change that failed: the calls wait for it, and are lost
     /// when it stays away. Whether it runs.
-    async fn went_back(&mut self) -> anyhow::Result<bool> {
+    pub(super) async fn went_back(&mut self) -> anyhow::Result<bool> {
         let Some(before) = self.back.clone() else {
             return Ok(true);
         };
@@ -171,6 +245,9 @@ impl Run<'_> {
     pub(super) async fn catch_up(&mut self) -> anyhow::Result<()> {
         if self.watch.saved(files(&self.local.project)) {
             return self.deploy().await;
+        }
+        if !self.versions.sure() {
+            return self.look_again().await;
         }
         match self.declared.clone() {
             Some(declared) => self.connect(&declared).await,
@@ -199,7 +276,7 @@ impl Run<'_> {
 
     /// Talks to the version's first agent when it has none, or no longer has the one in use; whether it
     /// chose one now.
-    fn meet(&mut self, declared: &Declared) -> bool {
+    pub(super) fn meet(&mut self, declared: &Declared) -> bool {
         let names = || declared.agents.iter().map(|agent| &agent.name);
         if let Some(agent) = &self.agent
             && names().any(|name| name == agent)
@@ -217,6 +294,10 @@ impl Run<'_> {
 
     /// Shows what waits for approval, and asks.
     pub(super) async fn offer(&mut self) -> anyhow::Result<()> {
+        if !self.versions.sure() {
+            self.tell_unsure();
+            return Ok(());
+        }
         let (waiting, grants) = self.reached.governance().waiting().await?;
         let version = waiting.version;
         if waiting.changes.is_empty() {

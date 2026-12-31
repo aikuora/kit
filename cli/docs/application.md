@@ -56,8 +56,8 @@ When your program ends, the command's input ends, and the engine stops too. It a
 | Method | What it tells |
 |---|---|
 | `engine` | The engine is `downloading`, `starting`, `running`, `stopping`, `stopped` or `failed` |
-| `deploy` | Your project is `started`, `deployed`, `refused` or `failed`. When it deployed, `declares` has its agents, tools, connectors and models. When it failed, `output` is what the build printed, and `file` is the file to open |
-| `agent` | Who the messages go to, in `name`. `answers` says what answers for each agent now: `test_model`, `real_model`, or `unknown` while no call can leave the engine. Take any other value as `unknown`. The message is sent again when that changes, as after a key is set, and `name` may then be the same: the conversation goes on |
+| `deploy` | Your project is `started`, `deployed`, `refused` or `failed`. When it deployed, `declares` has its agents, tools, connectors and models. When it failed, `output` is what the build printed, and `file` is the file to open. When it failed after your project was sent, the same version may still come to be `deployed` or `refused`, and is then told |
+| `agent` | Who the messages go to, in `name`. `answers` says what answers for each agent now: `test_model`, `real_model`, or `unknown` while no call can leave the engine or it is not known which version runs. Take any other value as `unknown`. The message is sent again when that changes, as after a key is set, and `name` may then be the same: the conversation goes on |
 | `question` | Something waits for the person. Its `kind` is `changes`, what a version may newly do, `call`, one write, or `calls`, many writes that are answered once |
 | `settled` | A question no longer waits. Take it off the screen |
 | `clear` | The version runs, and none of its changes waits |

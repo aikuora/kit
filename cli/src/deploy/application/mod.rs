@@ -7,10 +7,13 @@ use super::domain::{BUNDLE, BUNDLE_MAX_BYTES, State, Version, why};
 use super::ports::{BuildFailure, Builder, Pause, Platform};
 use crate::platform::PlatformError;
 use crate::projects::{Files, PortError, ProjectsError, project_id};
-use crate::session::Session;
+use crate::session::{Credential, Session};
 
 /// How many times a deploy asks whether its version was built, with a pause between each.
 pub const POLLS: u32 = 600;
+/// From this status on, an answer does not say that nothing was done.
+const FAILED: u16 = 500;
+const NOT_FOUND: u16 = 404;
 
 /// The ports a deploy needs, apart so the use case takes them as one.
 pub struct Ports<B, P, F, S> {
@@ -56,6 +59,13 @@ pub enum DeployError {
     Platform(#[from] PlatformError),
     #[error("version {0} is still building; run aikuora deploy again later to see its answer")]
     StillBuilding(u32),
+    /// The platform may have taken the version in, and it is not known how it stands; its number, when it
+    /// was told.
+    #[error("{error}")]
+    Unsure {
+        version: Option<u32>,
+        error: Box<DeployError>,
+    },
 }
 
 /// What pnpm's output says of the install that failed, as it follows in a sentence.
@@ -93,18 +103,54 @@ pub async fn deploy<B: Builder, P: Platform, F: Files, S: Pause>(
         .platform
         .deploy_credential(target.session, &project)
         .await?;
-    let number = ports.platform.upload(&credential, &project, bundle).await?;
+    let uploaded = ports.platform.upload(&credential, &project, bundle).await;
+    let number = uploaded.map_err(|error| {
+        let refused = matches!(error, PlatformError::Refused { status, .. } if status < FAILED);
+        let error = DeployError::from(error);
+        if refused {
+            return error;
+        }
+        DeployError::Unsure {
+            version: None,
+            error: Box::new(error),
+        }
+    })?;
+    let built = built(ports, (&credential, &project), number).await;
+    built.map_err(|error| DeployError::Unsure {
+        version: Some(number),
+        error: Box::new(error),
+    })
+}
+
+/// Waits until the platform built or refused the version `number`.
+async fn built<B, P: Platform, F, S: Pause>(
+    ports: &Ports<B, P, F, S>,
+    (credential, project): (&Credential, &str),
+    number: u32,
+) -> Result<Version, DeployError> {
     for _ in 0..POLLS {
-        let version = ports
-            .platform
-            .version(&credential, &project, number)
-            .await?;
+        let version = ports.platform.version(credential, project, number).await?;
         if version.state != State::Building {
             return Ok(version);
         }
         ports.pause.pause().await;
     }
     Err(DeployError::StillBuilding(number))
+}
+
+/// How the version `number` of `project` stands now; `None` when there is none.
+pub async fn version(
+    platform: &impl Platform,
+    (session, project): (&Session, &str),
+    number: u32,
+) -> Result<Option<Version>, PlatformError> {
+    let credential = platform.deploy_credential(session, project).await?;
+    match platform.version(&credential, project, number).await {
+        Err(PlatformError::Refused {
+            status: NOT_FOUND, ..
+        }) => Ok(None),
+        read => read.map(Some),
+    }
 }
 
 /// Installs and builds the project with pnpm; the bundle the build wrote.

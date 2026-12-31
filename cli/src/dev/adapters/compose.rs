@@ -62,6 +62,7 @@ pub enum ComposeError {
 
 /// One project's engine: its Compose project, its file and the settings the file reads.
 pub struct Compose<'a> {
+    pub docker: &'a Path,
     pub name: &'a str,
     pub file: &'a Path,
     pub settings: Vec<(String, String)>,
@@ -147,7 +148,7 @@ impl Compose<'_> {
         let named = self
             .run(&["--profile", "keys", "config", "--images"])
             .await?;
-        let held = Command::new("docker")
+        let held = Command::new(self.docker)
             .args(["image", "inspect", "--format", "{{.Id}}"])
             .args(named.split_whitespace())
             .stdin(Stdio::null())
@@ -296,7 +297,7 @@ impl Compose<'_> {
     }
 
     fn command(&self, arguments: &[&str]) -> Command {
-        let mut command = Command::new("docker");
+        let mut command = Command::new(self.docker);
         command
             .args(["compose", "--project-name", self.name, "--file"])
             .arg(self.file)

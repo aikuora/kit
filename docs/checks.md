@@ -96,7 +96,7 @@ Chromium, are left to `check` and the pull request, like the notes web app's tes
 
 `moon run repo:e2e` runs three tests, one after the other. `cli/tests/e2e_application.rs` plays a program
 that runs the notes template through `aikuora dev --stdio`. `cli/tests/e2e_dev.rs` plays a developer with
-`aikuora dev`: the starter and the notes template, with the published `@aikuora/sdk`, on the engine's images that `engine:images`
+`aikuora dev`: the starter and the notes template, and how long a developer waits for a project (`cli/tests/times.rs`), with the published `@aikuora/sdk`, on the engine's images that `engine:images`
 builds from the pinned commit. `cli/tests/e2e_deploy.rs` runs against the engine at the commit
 `tools/engine/engine.sh` pins, which `engine:fetch` checks out first, in Docker under a Compose
 project of its own, `kit-e2e-<pid>`, removed when the test ends: `aikuora` signs in as the engine's
@@ -107,10 +107,10 @@ first. [`cli`'s README](../cli/README.md#tests) says what it checks. It needs Do
 
 ## With no network
 
-`aikuora dev` needs no network once its images and npm packages are downloaded, and starts within 5
+`aikuora dev` needs no network once its images and npm packages are downloaded, and starts within 2
 minutes. [`tools/no-network.sh`](../tools/no-network.sh) proves it in `no-network.yml`: it runs the
 end-to-end test once with the network, which downloads them, and the test removes the engine it
 started; then it drops every other destination in the machine's firewall, for the containers too,
 checks that the npm registry no longer answers, and runs the test again. The test fails a start
-that takes over 5 minutes to reach its first question. Both times are in the run's summary. It
+that takes over 2 minutes to reach its first question. Both times are in the run's summary. It
 refuses to run anywhere but GitHub's Linux runners, since it changes the firewall.

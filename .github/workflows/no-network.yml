@@ -1,7 +1,7 @@
-# `aikuora dev` starts with no network once what it uses is downloaded, within 5 minutes: its
+# `aikuora dev` starts with no network once what it uses is downloaded, within 2 minutes: its
 # end-to-end test runs once with the network, which downloads the images and the npm packages, and
 # again with every destination dropped but the machine's own and Docker's networks. The test limits
-# each start to 5 minutes itself. It runs on `main` when a push changes what it starts, and by hand.
+# each start to 2 minutes itself. It runs on `main` when a push changes what it starts, and by hand.
 name: no network
 
 on:

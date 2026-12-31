@@ -17,7 +17,7 @@ pub const IMAGES: &str = "aikuora-kit-e2e/{name}:local";
 /// `aikuora dev` already ran in, so its packages are installed.
 const KEPT: &str = "AIKUORA_E2E_PROJECTS";
 /// The first start prepares the engine's database and keys, and installs the project's packages.
-pub const STARTED_WITHIN: Duration = Duration::from_secs(300);
+pub const STARTED_WITHIN: Duration = Duration::from_secs(120);
 pub const ANSWERED_WITHIN: Duration = Duration::from_secs(60);
 /// Some of the variables that coding agents set for what they run (`cli/src/dev/domain/agents.rs`).
 pub const AGENT_MARKS: [&str; 5] = [

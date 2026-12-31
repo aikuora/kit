@@ -29,7 +29,7 @@ impl Run<'_> {
 
     fn answers_now(&self) -> Vec<Answers> {
         // While `egress` is stopped after a change that failed, nothing answers.
-        let known = self.back.is_none() && self.versions.sure();
+        let known = self.back.is_none() && self.versions.sure() && !self.arriving;
         let routes = known.then_some(&self.local.state.routes);
         let declared = self.declared.as_ref();
         declared.map_or_else(Vec::new, |declared| declared.answers(routes))

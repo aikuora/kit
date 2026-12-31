@@ -192,6 +192,8 @@ async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
     assert_eq!(received[0]["path"], "/records");
     assert_eq!(received[0]["body"], json!({"text": "my first record"}));
 
+    a_list_leaves_without_what_is_taken_out(&project, &mut dev).await?;
+
     // A save is deployed on its own; what was approved stays approved.
     let tool = project.folder.join("aikuora/tools/save.ts");
     let saved = std::fs::read_to_string(&tool)? + "// saved\n";
@@ -203,8 +205,9 @@ async fn a_starter_runs_governed_on_one_machine() -> Result<()> {
     a_set_key_ends_the_stand_in(&project, &mut dev).await?;
 
     let engine = project.engine()?;
-    dev.line("save a fourth one")?;
-    dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
+    dev.line(&saves_together("a fourth one", 51))?;
+    dev.until("waits: list 2 of 2", ANSWERED_WITHIN)?;
+    dev.until("Approve these 50 calls of list 1 of 2? ", ANSWERED_WITHIN)?;
     dev.stop()?;
     a_start_that_cannot_deploy_says_where_a_call_goes(&project)?;
     ensure!(
@@ -365,8 +368,19 @@ fn set_key(project: &Project, name: &str) -> Result<()> {
 /// Once its key is set, a connector's calls go to the host it declares, which does not exist here,
 /// and no more to the stand-in, which never saw the key.
 async fn a_set_key_ends_the_stand_in(project: &Project, dev: &mut Dev) -> Result<()> {
+    // What was approved leaves to where it was said, even after its script ended.
+    dev.line(&saves_together("approved before", 51))?;
+    dev.until("waits: list 2 of 2", ANSWERED_WITHIN)?;
     let before = project.received().await?.len();
+    dev.until("Approve these 50 calls of list 1 of 2? ", ANSWERED_WITHIN)?;
+    dev.line("y")?;
+    dev.until("Approve this call of list 2 of 2? ", ANSWERED_WITHIN)?;
+    dev.line("n")?;
+    dev.until("turn ended", ANSWERED_WITHIN)?;
     set_key(project, "records")?;
+    let sent = project.received().await?.len();
+    assert_eq!(sent, before + 50, "an approved call left to another place");
+    let before = sent;
     dev.line("save a third one")?;
     let asked = dev.until("Approve this call? [y/N] ", ANSWERED_WITHIN)?;
     ensure!(asked.contains("records.example itself"), "{asked}");
@@ -377,16 +391,56 @@ async fn a_set_key_ends_the_stand_in(project: &Project, dev: &mut Dev) -> Result
     Ok(())
 }
 
-/// A call that waited for the real system is still said to go there when the code no longer builds,
-/// so nothing new was deployed.
+/// The line that has the test model write a script which saves `count` records at once.
+fn saves_together(text: &str, count: usize) -> String {
+    let script =
+        format!("together(save, [{{'text': f'{text} {{n}}'}} for n in range(1, {count} + 1)])");
+    format!("/run_script {}", json!({"script": script}))
+}
+
+/// Many writes are shown under their numbers and answered once; one is taken out by its number.
+async fn a_list_leaves_without_what_is_taken_out(project: &Project, dev: &mut Dev) -> Result<()> {
+    dev.line(&saves_together("many", 3))?;
+    let asked = dev.until("Approve these 3 calls? ", ANSWERED_WITHIN)?;
+    for said in [
+        "waits: one list of 3 calls (host records.example)",
+        "    1. POST /records {\"text\":\"many 1\"}",
+        "    2. POST /records {\"text\":\"many 2\"}",
+        "    3. POST /records {\"text\":\"many 3\"}",
+        "If you approve them, they go to a stand-in system, never to records.example.",
+    ] {
+        ensure!(asked.contains(said), "{said:?} is not in: {asked}");
+    }
+    dev.line("2")?;
+    dev.until("Approve 2 of these 3 calls, without 2? ", ANSWERED_WITHIN)?;
+    dev.line("y")?;
+    let ended = dev.until("turn ended: answered", ANSWERED_WITHIN)?;
+    ensure!(ended.contains("taken_out"), "{ended}");
+    let bodies = project.received().await?.into_iter().skip(1);
+    let bodies: Vec<_> = bodies.map(|each| each["body"].clone()).collect();
+    assert_eq!(
+        bodies,
+        [json!({"text": "many 1"}), json!({"text": "many 3"})]
+    );
+    Ok(())
+}
+
+/// Every list that waited for the real system is asked about again, and still said to go there when the
+/// code no longer builds, so nothing new was deployed. A no to one ends the other too.
 fn a_start_that_cannot_deploy_says_where_a_call_goes(project: &Project) -> Result<()> {
     let entry = project.folder.join("aikuora/index.ts");
     let declared = std::fs::read_to_string(&entry)?;
     std::fs::write(&entry, "not a project")?;
     let mut dev = Dev::in_terminal(project)?;
-    let asked = dev.until("Approve this call? [y/N] ", STARTED_WITHIN)?;
-    ensure!(asked.contains("a fourth one"), "{asked}");
-    ensure!(asked.contains("records.example itself"), "{asked}");
+    let asked = dev.until("waits: list 2 of 2", STARTED_WITHIN)?;
+    for said in [
+        "waits: list 1 of 2, with 50 of 51 calls",
+        "a fourth one 50",
+        "records.example itself",
+    ] {
+        ensure!(asked.contains(said), "{said:?} is not in: {asked}");
+    }
+    dev.until("Approve these 50 calls of list 1 of 2? ", ANSWERED_WITHIN)?;
     dev.line("n")?;
     dev.until("turn ended", ANSWERED_WITHIN)?;
     std::fs::write(&entry, declared)?;

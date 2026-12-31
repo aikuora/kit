@@ -43,6 +43,8 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "client-before-lists": "npm:@aikuora/client@0.2.0",
+    "happy-dom": "21.0.4",
     "oauth4webapi": "3.8.9",
     "orval": "8.53.0",
     "react": "19.3.1",

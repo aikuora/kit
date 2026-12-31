@@ -90,6 +90,12 @@ impl Run<'_> {
         self.versions.runs(number);
         // What failed at a version before may not fail now.
         self.refused = None;
+        self.arriving = true;
+        // What was told no longer holds when this one uses another provider, though no address changes.
+        let answers = declared.answers(Some(&self.local.state.routes));
+        if self.answers.iter().any(|each| !answers.contains(each)) {
+            self.tell_answers();
+        }
         let mut ready = self.connect(&declared).await;
         if ready.is_ok() {
             ready = self.enter_keys().await;
@@ -97,6 +103,7 @@ impl Run<'_> {
         // The version runs even when its calls or its keys are not ready, so it is the one to go on with.
         let met = self.meet(&declared);
         self.declared = Some(declared);
+        self.arriving = false;
         if met {
             self.tell_agent();
         } else {
@@ -194,6 +201,8 @@ impl Run<'_> {
         if self.refused.as_ref() == Some(&routes) || self.moving().await {
             return Ok(());
         }
+        // It takes seconds, and what answered for the version before no longer does.
+        self.tell_answers();
         let before = self.local.state.routes.clone();
         match switch(self, before.clone(), routes.clone()).await {
             Ok(true) => {}

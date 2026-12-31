@@ -29,6 +29,8 @@ struct Versions {
     /// Whether it can say how a version stands, and what it says.
     silent: bool,
     state: &'static str,
+    /// Where it writes that it was asked for anything else, such as the keys that are missing.
+    asked: Option<Told>,
 }
 
 type Platform = Arc<Shared<Versions>>;
@@ -48,6 +50,16 @@ impl Write for Told {
     }
 }
 
+/// Writes that it was asked, once what the run had told by then was surely written.
+async fn other(Kept(platform): Kept<Platform>) -> StatusCode {
+    let asked = platform.lock().unwrap().asked.clone();
+    if let Some(mut asked) = asked {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        asked.write_all(b"{\"method\":\"asked\"}\n").unwrap();
+    }
+    StatusCode::NOT_FOUND
+}
+
 /// Every deploy, trouble and answer `run` told, in order.
 async fn told(run: &mut Run<'_>, told: &Told) -> Vec<String> {
     run.front.tell(&News::Conversation {});
@@ -65,7 +77,7 @@ fn briefly(line: &str) -> Option<String> {
     let params = &told["params"];
     match told["method"].as_str()? {
         "deploy" => Some(params["state"].as_str()?.to_owned()),
-        "trouble" => Some("trouble".to_owned()),
+        method @ ("trouble" | "asked") => Some(method.to_owned()),
         "agent" => {
             let each = params["answers"].as_array()?.iter();
             let each = each.map(|each| format!("{}: {}", each["agent"], each["by"]));
@@ -161,6 +173,7 @@ impl Project {
             )
             .route("/v1/projects/{project}/versions", post(upload))
             .route("/v1/projects/{project}/versions/{number}", get(version))
+            .fallback(other)
             .with_state(platform.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
@@ -317,6 +330,55 @@ async fn what_answers_is_unknown_until_it_is_known_which_version_runs() {
             "on-anthropic: unknown",
             "deployed",
             "on-openai: real_model",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn what_answers_is_unknown_while_a_deploy_changes_addresses() {
+    let mut project = Project::of("changes").await;
+    let program = project.told.clone();
+    project.builds(&declares(&["openai"]));
+    let mut run = goes_on(&mut project, &["anthropic"]).await;
+    run.local.keyed("openai", true).unwrap();
+    let _ = run.deploy().await;
+    // The next one changes none.
+    let _ = run.deploy().await;
+    assert_eq!(
+        told(&mut run, &program).await,
+        [
+            "on-anthropic: test_model",
+            "started",
+            "deployed",
+            "on-anthropic: unknown",
+            "on-openai: real_model",
+            "started",
+            "deployed",
+        ]
+    );
+}
+
+#[tokio::test]
+async fn what_answers_is_unknown_as_soon_as_a_deploy_changes_it() {
+    let mut project = Project::of("same-addresses").await;
+    let program = project.told.clone();
+    // The key was there before, so the version that uses it changes no address.
+    project.local.keyed("openai", true).unwrap();
+    let mut second = declares(&["openai"]);
+    second["agents"][0]["name"] = json!("on-anthropic");
+    project.builds(&second);
+    project.platform.lock().unwrap().asked = Some(program.clone());
+    let mut run = goes_on(&mut project, &["anthropic"]).await;
+    let _ = run.deploy().await;
+    assert_eq!(
+        told(&mut run, &program).await,
+        [
+            "on-anthropic: test_model",
+            "started",
+            "deployed",
+            "on-anthropic: unknown",
+            "asked",
+            "on-anthropic: real_model",
         ]
     );
 }

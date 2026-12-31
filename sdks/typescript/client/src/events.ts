@@ -12,6 +12,7 @@ import type {
   TreeNode,
   TreeTravel,
 } from "./generated/platform.ts";
+import { isWholeList } from "./list.ts";
 
 type Fields = Record<string, unknown>;
 type Kind = SessionEventKind["type"];
@@ -58,8 +59,9 @@ const ACTIONS: { readonly [A in TreeAction]: true } = { approve: true, reject: t
 
 type NodeOf<K extends TreeNode["kind"]> = Extract<TreeNode, { kind: K }>;
 
-function isNode(node: TreeNode | undefined): node is TreeNode {
-  return node !== undefined;
+/** Whether it was read, and may be inside another node, which a list never is. */
+function isChild(node: TreeNode | undefined): node is TreeNode {
+  return node !== undefined && node.kind !== "list";
 }
 
 /** An effect, its children each read as a node; `undefined` when one is not. */
@@ -78,8 +80,20 @@ function effectNode(id: string, fields: Fields): NodeOf<"effect"> | undefined {
     return undefined;
   }
   const read = children.map(treeNode);
-  return read.every(isNode)
+  return read.every(isChild)
     ? { kind: "effect", id, tool, connector, host, method, path, write, children: read }
+    : undefined;
+}
+
+/** A list of calls; `undefined` when it does not hold as many as it says, or holds something else. */
+function listNode(id: string, fields: Fields): NodeOf<"list"> | undefined {
+  const { number, of, count, total_count, children } = fields;
+  if (!isCount(number) || !isCount(of) || !isCount(count) || !isCount(total_count)) {
+    return undefined;
+  }
+  const read = Array.isArray(children) ? children.map(treeNode) : [undefined];
+  return read.every(isChild) && isWholeList(count, read)
+    ? { kind: "list", id, number, of, count, total_count, children: read }
     : undefined;
 }
 
@@ -87,6 +101,7 @@ function effectNode(id: string, fields: Fields): NodeOf<"effect"> | undefined {
 const NODES: {
   readonly [K in TreeNode["kind"]]: (id: string, fields: Fields) => NodeOf<K> | undefined;
 } = {
+  list: listNode,
   effect: effectNode,
   fact: (id, fields) =>
     typeof fields.name === "string" && oneOf(TRAVELS, fields.in) && Object.hasOwn(fields, "value")

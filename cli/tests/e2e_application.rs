@@ -191,6 +191,7 @@ impl Drop for Run {
 #[tokio::test]
 async fn a_program_runs_a_project_for_a_person() -> Result<()> {
     let project = Project::of("notes")?;
+    its_agent_writes_scripts(&project)?;
     let waits = an_agent_answers_nothing(&project)?;
 
     let mut run = Run::of(&project, None)?;
@@ -207,6 +208,7 @@ async fn a_program_runs_a_project_for_a_person() -> Result<()> {
     run.told("agent", &answered_by("test_model"))?;
     a_version_is_approved(&mut run, &waits)?;
     writes_are_approved_and_rejected(&mut run)?;
+    a_list_is_approved_only_with_what_is_taken_out(&mut run)?;
     a_screen_comes_with_its_text_and_its_tree(&mut run)?;
     assert_eq!(project.received().await?, [] as [Value; 0]);
     a_save_that_does_not_build_names_its_file(&project, &mut run)?;
@@ -309,6 +311,58 @@ fn writes_are_approved_and_rejected(run: &mut Run) -> Result<()> {
     ensure!(listed.contains("buy bread"), "{listed}");
     ensure!(!listed.contains("sell bread"), "{listed}");
     run.event("turn_ended")?;
+    Ok(())
+}
+
+fn its_agent_writes_scripts(project: &Project) -> Result<()> {
+    let agent = project.folder.join("aikuora/agents/assistant.ts");
+    let declared = std::fs::read_to_string(&agent)?;
+    let tools = "tools: [addNote, listNotes],";
+    ensure!(declared.contains(tools), "{declared}");
+    let scripts = declared.replace(tools, &format!("{tools}\n  scripts: true,"));
+    Ok(std::fs::write(&agent, scripts)?)
+}
+
+/// Many writes are one question, never one of kind `call`, which a program that knows no list cannot
+/// approve.
+fn a_list_is_approved_only_with_what_is_taken_out(run: &mut Run) -> Result<()> {
+    let script = "together(add_note, [{'text': f'many {n}'} for n in range(1, 4)])";
+    let line = format!("/run_script {}", json!({"script": script}));
+    run.result("say", &json!({"text": line}))?;
+    let question = run.told("question", &json!({}))?;
+    assert_eq!(question["kind"], "calls");
+    assert_eq!(
+        (&question["count"], &question["of"]),
+        (&json!(3), &json!(1))
+    );
+    assert_eq!(
+        question["calls"][1]["call"],
+        r#"POST /notes {"text":"many 2"}"#
+    );
+    let answer = |more: Value| {
+        let mut answer = json!({"question": question["id"], "approve": true});
+        answer
+            .as_object_mut()
+            .context("no object")?
+            .extend(more.as_object().context("no object")?.clone());
+        anyhow::Ok(answer)
+    };
+    run.refused("answer", &answer(json!({}))?, -32602)?;
+    run.refused("answer", &answer(json!({"taken_out": ["gone"]}))?, -32602)?;
+    let offered = run.result("offer", &json!({}))?;
+    assert_eq!(offered["questions"], json!([question["id"]]));
+    let second = &question["calls"][1]["id"];
+    let answered = run.result("answer", &answer(json!({"taken_out": [second]}))?)?;
+    assert_eq!(answered, json!({"approved": true}));
+    assert_eq!(run.event("script_ended")?["state"], "succeeded");
+    run.event("turn_ended")?;
+    run.result("say", &json!({"text": "/list_notes {}"}))?;
+    let listed = run.event("tool_result")?["output"].to_string();
+    ensure!(
+        listed.contains("many 1") && listed.contains("many 3"),
+        "{listed}"
+    );
+    ensure!(!listed.contains("many 2"), "{listed}");
     Ok(())
 }
 
